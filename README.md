@@ -40,7 +40,7 @@ flowchart LR
 
 3. **Option-Value Timeout Model (`models/win_prob.py`):**
    - Naive single-play regressions underestimate 3rd-quarter timeout value due to late-game reverse causality.
-   - Instead, we price a 2nd-half timeout via option value:
+   - Instead, I price a 2nd-half timeout via option value:
      $$\Delta\text{WP}_{\text{TO}} = P(\text{within } \le 8\text{ pts in final 4 min} \mid s, t, \text{spread}) \times V_{\text{late-Q4}} \times m_k$$
    - Both components are fitted directly on 2016–2026 `nflverse` games (`test = 111,650` plays; WP Brier `0.15071` vs. `nflverse` `vegas_wp` `0.14892`).
 
