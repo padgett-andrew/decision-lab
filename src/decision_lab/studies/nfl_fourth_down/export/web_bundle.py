@@ -10,12 +10,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from sports_decision_lab.config import ARTIFACTS_DIR, PROCESSED_DIR
-from sports_decision_lab.ingest.metar import STANDARD_DOME_AIR_DENSITY
-from sports_decision_lab.ingest.nflverse import load_stadiums
-from sports_decision_lab.models.ewpa import evaluate_fourth_down_decision
-from sports_decision_lab.models.kicking import HierarchicalKickModel
-from sports_decision_lab.models.win_prob import GameDecisionModels
+from decision_lab.studies.nfl_fourth_down.config import ARTIFACTS_DIR, PROCESSED_DIR
+from decision_lab.studies.nfl_fourth_down.ingest.metar import STANDARD_DOME_AIR_DENSITY
+from decision_lab.studies.nfl_fourth_down.ingest.nflverse import load_stadiums
+from decision_lab.studies.nfl_fourth_down.models.ewpa import evaluate_fourth_down_decision
+from decision_lab.studies.nfl_fourth_down.models.kicking import HierarchicalKickModel
+from decision_lab.studies.nfl_fourth_down.models.win_prob import GameDecisionModels
 
 
 def _empirical_grid(kicks: pd.DataFrame, min_season: int) -> list[dict]:
@@ -228,7 +228,7 @@ def _build_season_2026_explorer(
 def export_web_bundle(out_path: Path) -> Path:
     models_path = ARTIFACTS_DIR / "models.pkl"
     if not models_path.exists():
-        raise FileNotFoundError(f"{models_path} missing. Run `sports-lab fit` first.")
+        raise FileNotFoundError(f"{models_path} missing. Run `decision-lab nfl fit` first.")
 
     with models_path.open("rb") as f:
         bundle = pickle.load(f)

@@ -4,15 +4,15 @@ import pickle
 
 import pytest
 
-from sports_decision_lab.config import ARTIFACTS_DIR
-from sports_decision_lab.models.ewpa import evaluate_fourth_down_decision
+from decision_lab.studies.nfl_fourth_down.config import ARTIFACTS_DIR
+from decision_lab.studies.nfl_fourth_down.models.ewpa import evaluate_fourth_down_decision
 
 
 @pytest.fixture(scope="module")
 def fitted_models():
     path = ARTIFACTS_DIR / "models.pkl"
     if not path.exists():
-        pytest.skip("Fitted models.pkl not found; run `sports-lab fit` first.")
+        pytest.skip("Fitted models.pkl not found; run `decision-lab nfl fit` first.")
     with path.open("rb") as f:
         return pickle.load(f)
 

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from sports_decision_lab.models.kicking import HierarchicalKickModel
-from sports_decision_lab.models.win_prob import GameDecisionModels
+from decision_lab.studies.nfl_fourth_down.models.kicking import HierarchicalKickModel
+from decision_lab.studies.nfl_fourth_down.models.win_prob import GameDecisionModels
 
 
 def evaluate_fourth_down_decision(

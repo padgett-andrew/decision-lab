@@ -1,17 +1,12 @@
-"""Central configuration and path constants for Sports Decision Lab."""
+"""Configuration and path constants for the NFL 4th-Down study."""
 
-from pathlib import Path
+from decision_lab.config import DATA_DIR, PROCESSED_DIR, RAW_DIR, REFERENCE_DIR, ROOT_DIR
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-DATA_DIR = ROOT_DIR / "data"
-RAW_DIR = DATA_DIR / "raw"
 NFLVERSE_DIR = RAW_DIR / "nflverse"
 METAR_DIR = RAW_DIR / "metar"
-PROCESSED_DIR = DATA_DIR / "processed"
-REFERENCE_DIR = DATA_DIR / "reference"
 ARTIFACTS_DIR = PROCESSED_DIR / "artifacts"
 
-STADIUMS_PATH = REFERENCE_DIR / "stadiums.json"
+STADIUMS_PATH = REFERENCE_DIR / "nfl" / "stadiums.json"
 
 START_SEASON = 2016
 END_SEASON = 2026
@@ -27,3 +22,23 @@ IEM_ASOS_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 def ensure_dirs() -> None:
     for d in (NFLVERSE_DIR, METAR_DIR, PROCESSED_DIR, ARTIFACTS_DIR):
         d.mkdir(parents=True, exist_ok=True)
+
+
+__all__ = [
+    "ARTIFACTS_DIR",
+    "DATA_DIR",
+    "END_SEASON",
+    "IEM_ASOS_URL",
+    "METAR_DIR",
+    "MODERN_ERA_START",
+    "NFLVERSE_DIR",
+    "NFLVERSE_PBP_URL",
+    "PROCESSED_DIR",
+    "RAW_DIR",
+    "REFERENCE_DIR",
+    "ROOT_DIR",
+    "STADIUMS_PATH",
+    "START_SEASON",
+    "TRAIN_CUTOFF_SEASON",
+    "ensure_dirs",
+]

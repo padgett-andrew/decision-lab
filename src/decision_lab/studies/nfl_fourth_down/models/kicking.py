@@ -9,16 +9,16 @@ import pandas as pd
 from scipy.special import expit
 from sklearn.metrics import brier_score_loss, log_loss
 
-from sports_decision_lab.config import TRAIN_CUTOFF_SEASON
-from sports_decision_lab.ingest.metar import (
+from decision_lab.studies.nfl_fourth_down.config import TRAIN_CUTOFF_SEASON
+from decision_lab.studies.nfl_fourth_down.ingest.metar import (
     compute_air_density_kg_m3,
     decompose_wind_vectors,
 )
-from sports_decision_lab.models.kicking_features import (
+from decision_lab.studies.nfl_fourth_down.models.kicking_features import (
     FEATURE_NAMES,
     build_kick_feature_matrix,
 )
-from sports_decision_lab.models.kicking_laplace import (
+from decision_lab.studies.nfl_fourth_down.models.kicking_laplace import (
     _compute_calibration_bins,
     _compute_selection_diagnostics,
     _fit_laplace_given_tau,

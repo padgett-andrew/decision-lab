@@ -11,7 +11,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-from sports_decision_lab.config import (
+from decision_lab.studies.nfl_fourth_down.config import (
     END_SEASON,
     NFLVERSE_DIR,
     NFLVERSE_PBP_URL,

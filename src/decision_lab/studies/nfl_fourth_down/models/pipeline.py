@@ -1,4 +1,4 @@
-"""Orchestrate fitting and persisting all Sports Decision Lab models."""
+"""Orchestrate fitting and persisting all Decision Lab (NFL 4th-Down Study) models."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from sports_decision_lab.config import ARTIFACTS_DIR, PROCESSED_DIR, ensure_dirs
-from sports_decision_lab.models.kicking import fit_hierarchical_kick_model
-from sports_decision_lab.models.win_prob import fit_game_decision_models
+from decision_lab.studies.nfl_fourth_down.config import ARTIFACTS_DIR, PROCESSED_DIR, ensure_dirs
+from decision_lab.studies.nfl_fourth_down.models.kicking import fit_hierarchical_kick_model
+from decision_lab.studies.nfl_fourth_down.models.win_prob import fit_game_decision_models
 
 
 def run_all_models() -> Path:
@@ -18,7 +18,7 @@ def run_all_models() -> Path:
     fd_path = PROCESSED_DIR / "fourth_downs.parquet"
     if not kicks_path.exists():
         raise FileNotFoundError(
-            f"{kicks_path} missing. Run `sports-lab ingest && sports-lab enrich-metar` first."
+            f"{kicks_path} missing. Run `decision-lab nfl ingest && decision-lab nfl enrich-metar` first."
         )
 
     kicks = pd.read_parquet(kicks_path)

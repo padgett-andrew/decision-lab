@@ -10,20 +10,20 @@ import pandas as pd
 import pytest
 from scipy.special import expit
 
-from sports_decision_lab.ingest.metar import (
+from decision_lab.studies.nfl_fourth_down.ingest.metar import (
     STANDARD_DOME_AIR_DENSITY,
     compute_air_density_kg_m3,
     decompose_wind_vectors,
 )
-from sports_decision_lab.models.ewpa import evaluate_fourth_down_decision
-from sports_decision_lab.models.kicking import (
+from decision_lab.studies.nfl_fourth_down.models.ewpa import evaluate_fourth_down_decision
+from decision_lab.studies.nfl_fourth_down.models.kicking import (
     FEATURE_NAMES,
     HierarchicalKickModel,
     _fit_laplace_given_tau,
     build_kick_feature_matrix,
     fit_hierarchical_kick_model,
 )
-from sports_decision_lab.models.win_prob import WP_FEATURE_NAMES, GameDecisionModels
+from decision_lab.studies.nfl_fourth_down.models.win_prob import WP_FEATURE_NAMES, GameDecisionModels
 
 # --- 1. Atmospheric & Wind-Vector Physics Tests ---
 
@@ -430,8 +430,8 @@ def test_pickle_module_paths_and_round_trip_exact_parity(
     gm = synthetic_game_models
 
     # Dataclass module paths must stay pinned for models.pkl backward/forward compatibility
-    assert GameDecisionModels.__module__ == "sports_decision_lab.models.win_prob"
-    assert HierarchicalKickModel.__module__ == "sports_decision_lab.models.kicking"
+    assert GameDecisionModels.__module__ == "decision_lab.studies.nfl_fourth_down.models.win_prob"
+    assert HierarchicalKickModel.__module__ == "decision_lab.studies.nfl_fourth_down.models.kicking"
 
     # Round-trip GameDecisionModels through pickle
     gm_rt: GameDecisionModels = pickle.loads(pickle.dumps(gm))

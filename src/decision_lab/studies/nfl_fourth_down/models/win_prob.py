@@ -10,13 +10,13 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit
 
-from sports_decision_lab.config import END_SEASON, NFLVERSE_DIR, START_SEASON
-from sports_decision_lab.models.wp_features import (
+from decision_lab.studies.nfl_fourth_down.config import END_SEASON, NFLVERSE_DIR, START_SEASON
+from decision_lab.studies.nfl_fourth_down.models.wp_features import (
     WP_FEATURE_NAMES,
     _build_wp_features_array,
     _build_wp_features_single,
 )
-from sports_decision_lab.models.wp_fitting import (
+from decision_lab.studies.nfl_fourth_down.models.wp_fitting import (
     _build_punt_distributions,
     _fit_conversion_submodel,
     _fit_timeout_submodels,

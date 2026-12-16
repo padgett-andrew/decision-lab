@@ -2,12 +2,12 @@
 
 import math
 
-from sports_decision_lab.ingest.metar import (
+from decision_lab.studies.nfl_fourth_down.ingest.metar import (
     STANDARD_DOME_AIR_DENSITY,
     compute_air_density_kg_m3,
     decompose_wind_vectors,
 )
-from sports_decision_lab.ingest.nflverse import parse_weather_string
+from decision_lab.studies.nfl_fourth_down.ingest.nflverse import parse_weather_string
 
 
 def test_parse_weather_string_lambeau():
