@@ -10,20 +10,20 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sports_decision_lab.export import web_bundle
-from sports_decision_lab.export.web_bundle import (
+from decision_lab.studies.nfl_fourth_down.export import web_bundle
+from decision_lab.studies.nfl_fourth_down.export.web_bundle import (
     _build_season_2026_explorer,
     _empirical_grid,
     _select_featured_kickers,
     export_web_bundle,
 )
-from sports_decision_lab.ingest.metar import (
+from decision_lab.studies.nfl_fourth_down.ingest.metar import (
     STANDARD_DOME_AIR_DENSITY,
     compute_air_density_kg_m3,
     decompose_wind_vectors,
 )
-from sports_decision_lab.models.kicking import FEATURE_NAMES, HierarchicalKickModel
-from sports_decision_lab.models.win_prob import WP_FEATURE_NAMES, GameDecisionModels
+from decision_lab.studies.nfl_fourth_down.models.kicking import FEATURE_NAMES, HierarchicalKickModel
+from decision_lab.studies.nfl_fourth_down.models.win_prob import WP_FEATURE_NAMES, GameDecisionModels
 
 
 def _make_synthetic_models() -> tuple[HierarchicalKickModel, GameDecisionModels]:

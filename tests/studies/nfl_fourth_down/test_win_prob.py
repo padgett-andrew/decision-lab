@@ -10,8 +10,8 @@ import pandas as pd
 import pytest
 from scipy.special import expit
 
-from sports_decision_lab.models import win_prob
-from sports_decision_lab.models.win_prob import (
+from decision_lab.studies.nfl_fourth_down.models import win_prob
+from decision_lab.studies.nfl_fourth_down.models.win_prob import (
     WP_FEATURE_NAMES,
     GameDecisionModels,
     _build_wp_features_array,

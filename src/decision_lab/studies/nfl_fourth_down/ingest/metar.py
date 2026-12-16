@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from sports_decision_lab.config import (
+from decision_lab.studies.nfl_fourth_down.config import (
     END_SEASON,
     IEM_ASOS_URL,
     METAR_DIR,
@@ -21,7 +21,7 @@ from sports_decision_lab.config import (
     START_SEASON,
     ensure_dirs,
 )
-from sports_decision_lab.ingest.nflverse import load_stadiums
+from decision_lab.studies.nfl_fourth_down.ingest.nflverse import load_stadiums
 
 # Physical constants for moist-air density calculation
 R_DRY = 287.058  # J / (kg * K)
@@ -119,7 +119,7 @@ def fetch_station_metar(
     for attempt in range(4):
         try:
             req = urllib.request.Request(
-                url, headers={"User-Agent": "sports-decision-lab/0.1 (research; apadgett.com)"}
+                url, headers={"User-Agent": "decision-lab/0.2 (research; apadgett.com)"}
             )
             with urllib.request.urlopen(req, timeout=60) as resp:
                 raw = resp.read().decode("utf-8", errors="ignore")
@@ -200,7 +200,7 @@ def enrich_kicks_with_metar(force_fetch: bool = False) -> Path:
     ensure_dirs()
     kicks_path = PROCESSED_DIR / "kicks.parquet"
     if not kicks_path.exists():
-        raise FileNotFoundError(f"{kicks_path} not found. Run `sports-lab ingest` first.")
+        raise FileNotFoundError(f"{kicks_path} not found. Run `decision-lab nfl ingest` first.")
 
     kicks = pd.read_parquet(kicks_path)
     stadiums = load_stadiums()

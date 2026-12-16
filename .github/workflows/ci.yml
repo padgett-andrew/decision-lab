@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-sports-decision-lab-${{ github.ref }}
+  group: ci-decision-lab-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

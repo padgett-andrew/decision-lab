@@ -9,8 +9,8 @@ from scipy.optimize import minimize
 from scipy.special import expit
 from sklearn.metrics import brier_score_loss, log_loss
 
-from sports_decision_lab.config import TRAIN_CUTOFF_SEASON
-from sports_decision_lab.models.wp_features import build_wp_features_array
+from decision_lab.studies.nfl_fourth_down.config import TRAIN_CUTOFF_SEASON
+from decision_lab.studies.nfl_fourth_down.models.wp_features import build_wp_features_array
 
 
 def _fit_wp_submodel(

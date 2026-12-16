@@ -1,16 +1,17 @@
 """Schema & sanity tests for the exported apadgett-com JSON artifact."""
 
 import json
-from pathlib import Path
 
 import pytest
 
-EXPORT_PATH = Path(__file__).resolve().parents[2] / "apadgett-com" / "src" / "data" / "sports-decision-lab.json"
+from decision_lab.config import DEFAULT_WEB_DATA_DIR
+
+EXPORT_PATH = DEFAULT_WEB_DATA_DIR / "decision-lab-nfl.json"
 
 
 def test_exported_web_bundle_contract():
     if not EXPORT_PATH.exists():
-        pytest.skip("Exported JSON bundle not found yet; run `sports-lab export`.")
+        pytest.skip("Exported JSON bundle not found yet; run `decision-lab nfl export`.")
 
     data = json.loads(EXPORT_PATH.read_text(encoding="utf-8"))
     for key in ("meta", "flagship", "validation", "interactive", "season_2026_explorer"):

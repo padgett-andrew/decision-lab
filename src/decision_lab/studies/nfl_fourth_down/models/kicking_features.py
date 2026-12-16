@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from sports_decision_lab.ingest.metar import STANDARD_DOME_AIR_DENSITY
+from decision_lab.studies.nfl_fourth_down.ingest.metar import STANDARD_DOME_AIR_DENSITY
 
 FEATURE_NAMES = [
     "intercept",

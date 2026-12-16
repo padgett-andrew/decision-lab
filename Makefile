@@ -1,21 +1,24 @@
-.PHONY: setup ingest metar fit export all test lint check-sizes check
+.PHONY: setup list nfl-ingest nfl-metar nfl-fit nfl-export nfl-all test lint check-sizes check
 
 setup:
 	uv sync
 
-ingest:
-	uv run sports-lab ingest
+list:
+	uv run decision-lab list
 
-metar:
-	uv run sports-lab enrich-metar
+nfl-ingest:
+	uv run decision-lab nfl ingest
 
-fit:
-	uv run sports-lab fit
+nfl-metar:
+	uv run decision-lab nfl enrich-metar
 
-export:
-	uv run sports-lab export --out ../apadgett-com/src/data/sports-decision-lab.json
+nfl-fit:
+	uv run decision-lab nfl fit
 
-all: ingest metar fit export
+nfl-export:
+	uv run decision-lab nfl export --out ../apadgett-com/src/data/decision-lab-nfl.json
+
+nfl-all: nfl-ingest nfl-metar nfl-fit nfl-export
 
 test:
 	uv run pytest -v
