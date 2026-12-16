@@ -1,4 +1,4 @@
-.PHONY: setup ingest metar fit export all test lint check
+.PHONY: setup ingest metar fit export all test lint check-sizes check
 
 setup:
 	uv sync
@@ -21,6 +21,9 @@ test:
 	uv run pytest -v
 
 lint:
-	uv run ruff check src tests
+	uv run ruff check src tests scripts
 
-check: lint test
+check-sizes:
+	uv run python scripts/check_file_sizes.py
+
+check: lint check-sizes test
