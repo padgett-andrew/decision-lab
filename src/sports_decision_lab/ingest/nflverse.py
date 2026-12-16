@@ -206,6 +206,7 @@ def build_base_tables(
             wind,
             weather,
             spread_line,
+            total_line,
             qtr,
             time,
             half_seconds_remaining,

@@ -31,6 +31,7 @@ def evaluate_fourth_down_decision(
     kicker_id: str | None = None,
     burned_timeout_to_kick: bool = False,
     kick_distance_override: float | None = None,
+    total_line: float = 45.0,
 ) -> dict:
     """Evaluate Kick (keep or burn TO) vs. Delay+Punt vs. Punt vs. Go For It with 90% CIs."""
     # Modern NFL field goals snap 8 yds behind LOS (+ 10 yd endzone = yardline_100 + 18)
@@ -96,6 +97,7 @@ def evaluate_fourth_down_decision(
         defteam_timeouts=to_keep,
         down=1,
         ydstogo=10,
+        total_line=total_line,
     )
     # Option-value timeout cost if a timeout was burned before making the kick (slightly lower if up +3 more)
     to_cost_make = game_models.timeout_value_wp(
@@ -122,6 +124,7 @@ def evaluate_fourth_down_decision(
         defteam_timeouts=to_keep,
         down=1,
         ydstogo=10,
+        total_line=total_line,
     )
     wp_miss_burn_to = max(0.0, wp_miss_keep_to - timeout_cost_if_burned)
 
@@ -133,6 +136,7 @@ def evaluate_fourth_down_decision(
         posteam_spread=posteam_spread,
         posteam_timeouts=to_keep,
         defteam_timeouts=defteam_timeouts,
+        total_line=total_line,
     )
     punt_delay = game_models.expected_punt_wp(
         score_diff=score_diff,
@@ -141,10 +145,16 @@ def evaluate_fourth_down_decision(
         posteam_spread=posteam_spread,
         posteam_timeouts=to_keep,
         defteam_timeouts=defteam_timeouts,
+        total_line=total_line,
     )
 
     # 5. Go-for-it option (keeping timeout)
-    p_conv = game_models.predict_fourth_down_conversion(ydstogo, yardline_100)
+    p_conv = game_models.predict_fourth_down_conversion(
+        ydstogo,
+        yardline_100,
+        posteam_spread=posteam_spread,
+        total_line=total_line,
+    )
     conv_yl100 = max(1.0, float(yardline_100 - ydstogo - 3))
     wp_conv = game_models.predict_wp(
         score_diff=score_diff,
@@ -155,6 +165,7 @@ def evaluate_fourth_down_decision(
         defteam_timeouts=defteam_timeouts,
         down=1,
         ydstogo=10,
+        total_line=total_line,
     )
     wp_fail_go = 1.0 - game_models.predict_wp(
         score_diff=-score_diff,
@@ -165,6 +176,7 @@ def evaluate_fourth_down_decision(
         defteam_timeouts=to_keep,
         down=1,
         ydstogo=10,
+        total_line=total_line,
     )
     ewp_go = p_conv * wp_conv + (1.0 - p_conv) * wp_fail_go
 

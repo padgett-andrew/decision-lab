@@ -26,6 +26,7 @@ class GameDecisionModels:
     punt_distributions: dict[int, np.ndarray]  # yardline_100 -> array of opp_yardline_100
     punt_touchback_rates: dict[int, float]
     conv_beta: np.ndarray  # logistic regression for 4th-down conversion rate
+    conv_validation: dict[str, float]
 
     def predict_wp(
         self,
@@ -37,8 +38,19 @@ class GameDecisionModels:
         defteam_timeouts: int,
         down: int = 1,
         ydstogo: int = 10,
+        total_line: float = 45.0,
+        half_seconds_remaining: float | None = None,
     ) -> float:
-        """Predict possession team's Win Probability (0..1) including explicit timeout terms."""
+        """Predict possession team's Win Probability (0..1) including explicit timeout & structural terms."""
+        hsr = (
+            float(half_seconds_remaining)
+            if half_seconds_remaining is not None
+            else (
+                float(game_seconds_remaining - 1800.0)
+                if game_seconds_remaining > 1800.0
+                else float(game_seconds_remaining)
+            )
+        )
         x = _build_wp_features_single(
             score_diff=score_diff,
             gsr=game_seconds_remaining,
@@ -48,6 +60,8 @@ class GameDecisionModels:
             defteam_timeouts=defteam_timeouts,
             down=down,
             ydstogo=ydstogo,
+            total_line=total_line,
+            half_seconds_remaining=hsr,
         )
         return float(expit(x @ self.wp_beta))
 
@@ -108,6 +122,7 @@ class GameDecisionModels:
         posteam_spread: float,
         posteam_timeouts: int,
         defteam_timeouts: int,
+        total_line: float = 45.0,
     ) -> dict[str, float]:
         """Integrate opponent's WP over empirical net-punt landing outcomes from `yardline_100`."""
         yl_clamped = int(np.clip(round(yardline_100), 30, 80))
@@ -132,6 +147,7 @@ class GameDecisionModels:
                     defteam_timeouts=posteam_timeouts,
                     down=1,
                     ydstogo=10,
+                    total_line=total_line,
                 )
                 for opp_yl in samples
             ]
@@ -144,8 +160,24 @@ class GameDecisionModels:
             "n_punts": int(len(samples)),
         }
 
-    def predict_fourth_down_conversion(self, ydstogo: float, yardline_100: float) -> float:
-        x = np.array([1.0, float(ydstogo), np.log1p(float(ydstogo)), float(yardline_100) / 100.0])
+    def predict_fourth_down_conversion(
+        self,
+        ydstogo: float,
+        yardline_100: float,
+        posteam_spread: float = 0.0,
+        total_line: float = 45.0,
+    ) -> float:
+        """Predict 4th-down conversion probability adjusted for Vegas-implied offensive scoring."""
+        implied_pos_pts = 0.5 * (float(total_line) + float(posteam_spread))
+        x = np.array(
+            [
+                1.0,
+                float(ydstogo),
+                np.log1p(float(ydstogo)),
+                float(yardline_100) / 100.0,
+                (implied_pos_pts - 22.5) / 5.0,
+            ]
+        )
         return float(expit(x @ self.conv_beta))
 
 
@@ -159,6 +191,10 @@ WP_FEATURE_NAMES = [
     "ydstogo_penalty",
     "timeout_diff_equity",
     "late_off_to_bonus",
+    "scoring_zone_fp_sq",
+    "field_pos_late_q4",
+    "two_min_scoring_fp",
+    "score_total_interaction",
 ]
 
 
@@ -171,8 +207,16 @@ def _build_wp_features_array(
     defteam_timeouts: np.ndarray,
     down: np.ndarray,
     ydstogo: np.ndarray,
+    total_line: np.ndarray | None = None,
+    half_seconds_remaining: np.ndarray | None = None,
 ) -> np.ndarray:
     t_frac = np.clip(gsr / 3600.0, 0.002, 1.0)
+    tot = np.full_like(score_diff, 45.0, dtype=float) if total_line is None else total_line
+    hsr = (
+        np.where(gsr > 1800.0, gsr - 1800.0, gsr)
+        if half_seconds_remaining is None
+        else half_seconds_remaining
+    )
     # Standard Brownian-bridge scaling: lead matters proportionally to score_diff / sqrt(time_remaining)
     score_time_scaled = score_diff / np.sqrt(gsr + 45.0)
     spread_time_scaled = posteam_spread * np.sqrt(t_frac)
@@ -201,6 +245,17 @@ def _build_wp_features_array(
         * late_q4
     )
 
+    # Walk-forward validated structural & scoring-environment terms:
+    # - Red-zone / opponent-territory non-linearity (positive half only)
+    # - Exponential late-Q4 field-position urgency (avoids smearing into Q3)
+    # - 2-minute half-end boost in opponent scoring territory only
+    # - Scoring-environment (Vegas O/U) lead-safety scaling
+    scoring_zone_fp = np.maximum(0.0, field_pos_adv)
+    scoring_zone_fp_sq = scoring_zone_fp**2
+    field_pos_late_q4 = field_pos_adv * np.exp(-gsr / 450.0)
+    two_min_scoring_fp = (hsr <= 120.0).astype(float) * scoring_zone_fp
+    score_total_interaction = score_time_scaled * ((tot - 45.0) / 10.0)
+
     return np.column_stack(
         [
             np.ones_like(score_diff, dtype=float),
@@ -212,6 +267,10 @@ def _build_wp_features_array(
             ydstogo_penalty,
             timeout_diff_equity,
             late_off_to_bonus,
+            scoring_zone_fp_sq,
+            field_pos_late_q4,
+            two_min_scoring_fp,
+            score_total_interaction,
         ]
     )
 
@@ -225,7 +284,14 @@ def _build_wp_features_single(
     defteam_timeouts: int,
     down: int,
     ydstogo: int,
+    total_line: float = 45.0,
+    half_seconds_remaining: float | None = None,
 ) -> np.ndarray:
+    hsr = (
+        float(half_seconds_remaining)
+        if half_seconds_remaining is not None
+        else (gsr - 1800.0 if gsr > 1800.0 else gsr)
+    )
     return _build_wp_features_array(
         np.array([score_diff], dtype=float),
         np.array([gsr], dtype=float),
@@ -235,6 +301,8 @@ def _build_wp_features_single(
         np.array([defteam_timeouts], dtype=float),
         np.array([down], dtype=float),
         np.array([ydstogo], dtype=float),
+        np.array([total_line], dtype=float),
+        np.array([hsr], dtype=float),
     )[0]
 
 
@@ -258,8 +326,10 @@ def fit_game_decision_models(
             season,
             score_differential,
             game_seconds_remaining,
+            half_seconds_remaining,
             yardline_100,
             CASE WHEN posteam = home_team THEN spread_line ELSE -spread_line END AS posteam_spread,
+            COALESCE(total_line, 45.0) AS total_line,
             posteam_timeouts_remaining,
             defteam_timeouts_remaining,
             down,
@@ -276,6 +346,7 @@ def fit_game_decision_models(
           AND result IS NOT NULL AND result != 0
           AND score_differential IS NOT NULL
           AND game_seconds_remaining IS NOT NULL
+          AND half_seconds_remaining IS NOT NULL
           AND yardline_100 IS NOT NULL
           AND spread_line IS NOT NULL
           AND posteam_timeouts_remaining IS NOT NULL
@@ -294,6 +365,8 @@ def fit_game_decision_models(
             df["defteam_timeouts_remaining"].to_numpy(dtype=float),
             df["down"].to_numpy(dtype=float),
             df["ydstogo"].to_numpy(dtype=float),
+            df["total_line"].to_numpy(dtype=float),
+            df["half_seconds_remaining"].to_numpy(dtype=float),
         )
 
     def fit_constrained_wp(X: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -464,15 +537,26 @@ def fit_game_decision_models(
         punt_dists[int(yl)] = arr
         punt_tb[int(yl)] = float(np.mean(arr == 80.0))
 
-    # 4th-down conversion logistic model (2021..2026)
+    # 4th-down conversion logistic model (2016..2026) with Vegas-implied team scoring
     goes = fourth_downs[
-        (fourth_downs["season"] >= 2021)
-        & (fourth_downs["down"] == 4)
+        (fourth_downs["down"] == 4)
         & (fourth_downs["play_type"].isin(["pass", "run"]))
         & (fourth_downs["first_down"].notna())
         & (fourth_downs["ydstogo"].between(1, 25))
     ].copy()
-    X_go = np.column_stack(
+    go_sp = np.where(
+        goes["posteam"] == goes["home_team"],
+        goes["spread_line"].fillna(0.0).to_numpy(dtype=float),
+        -goes["spread_line"].fillna(0.0).to_numpy(dtype=float),
+    )
+    go_tot = (
+        goes["total_line"].fillna(45.0).to_numpy(dtype=float)
+        if "total_line" in goes.columns
+        else np.full(len(goes), 45.0, dtype=float)
+    )
+    implied_pos_pts = 0.5 * (go_tot + go_sp)
+
+    X_go_base = np.column_stack(
         [
             np.ones(len(goes)),
             goes["ydstogo"].to_numpy(dtype=float),
@@ -480,17 +564,38 @@ def fit_game_decision_models(
             goes["yardline_100"].to_numpy(dtype=float) / 100.0,
         ]
     )
+    X_go = np.column_stack([X_go_base, (implied_pos_pts - 22.5) / 5.0])
     y_go = goes["first_down"].to_numpy(dtype=float)
 
-    def go_obj(b: np.ndarray) -> tuple[float, np.ndarray]:
-        eta = X_go @ b
-        nll = float(np.mean(np.logaddexp(0.0, eta) - y_go * eta)) + 1e-4 * float(np.sum(b[1:] ** 2))
-        p = expit(eta)
-        g = (X_go.T @ (p - y_go)) / len(y_go)
-        g[1:] += 2e-4 * b[1:]
-        return nll, g
+    def fit_go(X_mat: np.ndarray, y_vec: np.ndarray) -> np.ndarray:
+        def go_obj(b: np.ndarray) -> tuple[float, np.ndarray]:
+            eta = X_mat @ b
+            nll = float(np.mean(np.logaddexp(0.0, eta) - y_vec * eta)) + 5e-4 * float(
+                np.sum(b[1:] ** 2)
+            )
+            p = expit(eta)
+            g = (X_mat.T @ (p - y_vec)) / len(y_vec)
+            g[1:] += 1e-3 * b[1:]
+            return nll, g
 
-    conv_beta = minimize(go_obj, np.zeros(4), jac=True, method="L-BFGS-B").x
+        return minimize(go_obj, np.zeros(X_mat.shape[1]), jac=True, method="L-BFGS-B").x
+
+    # Walk-forward validation on 2024..2026 4th-down attempts
+    go_tr = (goes["season"] <= TRAIN_CUTOFF_SEASON).to_numpy()
+    go_te = ~go_tr
+    b_go_base_tr = fit_go(X_go_base[go_tr], y_go[go_tr])
+    b_go_full_tr = fit_go(X_go[go_tr], y_go[go_tr])
+    p_go_base_te = expit(X_go_base[go_te] @ b_go_base_tr)
+    p_go_full_te = expit(X_go[go_te] @ b_go_full_tr)
+    conv_val = {
+        "test_plays": int(go_te.sum()),
+        "brier_full": round(float(brier_score_loss(y_go[go_te], p_go_full_te)), 5),
+        "brier_dist_only": round(float(brier_score_loss(y_go[go_te], p_go_base_te)), 5),
+        "logloss_full": round(float(log_loss(y_go[go_te], p_go_full_te)), 5),
+        "logloss_dist_only": round(float(log_loss(y_go[go_te], p_go_base_te)), 5),
+    }
+
+    conv_beta = fit_go(X_go, y_go)
 
     return GameDecisionModels(
         wp_beta=beta_full,
@@ -501,4 +606,5 @@ def fit_game_decision_models(
         punt_distributions=punt_dists,
         punt_touchback_rates=punt_tb,
         conv_beta=conv_beta,
+        conv_validation=conv_val,
     )

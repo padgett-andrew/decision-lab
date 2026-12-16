@@ -32,6 +32,7 @@ def run_all_models() -> Path:
     print("Fitting outcome-calibrated Win Probability, Timeout Value, Punt, and 4th-Down models...")
     game_models = fit_game_decision_models(fourth_downs)
     print("  WP 2024-2026 walk-forward validation:", game_models.wp_validation)
+    print("  4th-down conv 2024-2026 walk-forward validation:", game_models.conv_validation)
 
     out_path = ARTIFACTS_DIR / "models.pkl"
     with out_path.open("wb") as f:

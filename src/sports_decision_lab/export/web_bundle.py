@@ -132,6 +132,7 @@ def _build_season_2026_explorer(
             continue
         sp = float(r["spread_line"]) if pd.notna(r["spread_line"]) else 0.0
         posteam_spread = sp if r["posteam"] == r["home_team"] else -sp
+        tot_line = float(r["total_line"]) if pd.notna(r["total_line"]) else 45.0
         burned_to = (r["game_id"], int(r["qtr"]), str(r["time"]), str(r["posteam"])) in to_set
         to_rem = (
             int(r["posteam_timeouts_remaining"])
@@ -168,6 +169,7 @@ def _build_season_2026_explorer(
             kicker_id=str(r["kicker_player_id"]) if pd.notna(r["kicker_player_id"]) else None,
             burned_timeout_to_kick=burned_to,
             kick_distance_override=float(r["kick_distance"]),
+            total_line=tot_line,
         )
         records.append(
             {
@@ -180,6 +182,8 @@ def _build_season_2026_explorer(
                 "qtr": int(r["qtr"]),
                 "time": str(r["time"]),
                 "score_diff": int(r["score_differential"]),
+                "posteam_spread": round(posteam_spread, 1),
+                "total_line": round(tot_line, 1),
                 "yardline_100": yl,
                 "ydstogo": int(r["ydstogo"]) if pd.notna(r["ydstogo"]) else 8,
                 "kick_distance": int(r["kick_distance"]),
@@ -264,6 +268,7 @@ def export_web_bundle(out_path: Path) -> Path:
         season=2026,
         kicker_id=smack_id,
         kick_distance_override=float(gb_target["kick_distance"]),
+        total_line=float(gb_target["total_line"]) if pd.notna(gb_target["total_line"]) else 45.0,
     )
 
     gb_actual_burn_to = evaluate_fourth_down_decision(**common_gb, burned_timeout_to_kick=True)
@@ -442,6 +447,7 @@ def export_web_bundle(out_path: Path) -> Path:
             "kick_walkforward": kick_model.validation_metrics,
             "kick_calibration_bins": kick_model.calibration_bins,
             "wp_walkforward": game_models.wp_validation,
+            "conv_walkforward": game_models.conv_validation,
             "selection_diagnostics": kick_model.selection_diagnostics,
             "empirical_modern_2021_2026": _empirical_grid(kicks, 2021),
             "kick_coefficients": [

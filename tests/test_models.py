@@ -82,3 +82,23 @@ def test_walkforward_beats_or_matches_distance_only(fitted_models):
     val = fitted_models["kick_model"].validation_metrics
     assert val["brier_full"] <= val["brier_dist_only"] + 0.002
     assert 0.10 < val["brier_full"] < 0.22
+
+
+def test_fourth_down_conversion_and_wp_refinements(fitted_models):
+    gm = fitted_models["game_models"]
+
+    # Stronger implied offense (higher O/U + favorable spread) should raise 4th-down conversion odds
+    p_weak = gm.predict_fourth_down_conversion(ydstogo=3, yardline_100=40, posteam_spread=-7.0, total_line=38.0)
+    p_strong = gm.predict_fourth_down_conversion(ydstogo=3, yardline_100=40, posteam_spread=7.0, total_line=52.0)
+    assert p_strong > p_weak + 0.03
+
+    # Walk-forward conversion model with Vegas implied points must beat distance-only baseline
+    cval = gm.conv_validation
+    assert cval["logloss_full"] < cval["logloss_dist_only"]
+    assert cval["brier_full"] < cval["brier_dist_only"]
+
+    # Walk-forward WP model should stay tightly calibrated near nflverse vegas_wp
+    wval = gm.wp_validation
+    assert wval["brier_model"] < 0.1510
+    assert wval["logloss_model"] < 0.4545
+

@@ -20,7 +20,9 @@ def test_exported_web_bundle_contract():
     assert data["flagship"]["game_id"] == "2026_14_BUF_GB"
     assert len(data["interactive"]["kick_beta"]) == 10
     assert len(data["interactive"]["kick_cov_fixed"]) == 10
-    assert len(data["interactive"]["wp_beta"]) == 9
+    assert len(data["interactive"]["wp_beta"]) == 13
+    assert len(data["interactive"]["conv_beta"]) == 5
+    assert "conv_walkforward" in data["validation"]
     assert len(data["season_2026_explorer"]) >= 10
     # Bundle stays compact for static bundling
     assert EXPORT_PATH.stat().st_size < 250_000
