@@ -168,7 +168,7 @@ def _build_preset_entry(preset: ScreeningPreset) -> dict:
 
 
 def _build_prevalence_curves() -> dict:
-    """Compute log-spaced prevalence PPV & expected-loss curves for all 6 presets."""
+    """Compute log-spaced prevalence PPV & expected-loss curves for all presets."""
     p_grid = [round(float(v), 5) for v in np.geomspace(0.0005, 0.50, 17)]
     by_preset: dict[str, dict] = {}
     for preset in PRESETS:
@@ -218,7 +218,7 @@ def _build_prevalence_curves() -> dict:
 
 
 def _build_rho_attenuation_table() -> dict:
-    """11-point rho attenuation table (columnar) across all 6 presets."""
+    """11-point rho attenuation table (columnar) across all presets."""
     by_preset: dict[str, dict] = {}
     for preset in PRESETS:
         p = preset.prevalence
@@ -257,7 +257,7 @@ def _build_rho_attenuation_table() -> dict:
 
 
 def build_screening_bundle() -> dict:
-    """Assemble the complete, deterministic Study 02 JSON payload (< 40 KB)."""
+    """Assemble the complete, deterministic Study 02 JSON payload (< 50 KB)."""
     return {
         "meta": {
             "study_slug": "screening_thresholds",

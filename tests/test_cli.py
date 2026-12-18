@@ -33,10 +33,11 @@ def test_cli_screening_export_and_presets(tmp_path, capsys) -> None:
 
     main(["screening", "presets"])
     presets_out = capsys.readouterr().out
+    assert "whole_body_mri" in presets_out
     assert "rare_disease" in presets_out
     assert "ai_escalation" in presets_out
 
     out_file = tmp_path / "screening.json"
     main(["screening", "export", "--out", str(out_file)])
     assert out_file.exists()
-    assert out_file.stat().st_size < 40_960
+    assert out_file.stat().st_size < 51_200
