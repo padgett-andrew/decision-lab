@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -81,9 +82,7 @@ def test_bivariate_normal_quadrature_matches_scipy_multivariate_normal() -> None
             expected = p1 * p2
         else:
             a, b = float(norm.ppf(p1)), float(norm.ppf(p2))
-            expected = float(
-                multivariate_normal.cdf([a, b], mean=[0.0, 0.0], cov=[[1.0, rho], [rho, 1.0]])
-            )
+            expected = float(multivariate_normal.cdf([a, b], mean=[0.0, 0.0], cov=[[1.0, rho], [rho, 1.0]]))
         assert got == pytest.approx(expected, abs=1e-7, rel=1e-6)
 
 
@@ -93,34 +92,28 @@ def test_regime_dominance_transitions_and_exact_intervals() -> None:
     assert p_star == pytest.approx(10.0 / 110.0, rel=1e-12)
     assert 0.0 < p_test < p_star < p_treat < 1.0
 
-    # At very low prevalence never_test dominates; above p_treat (~0.904) always_intervene dominates
     low_losses = expected_loss_all_regimes(1e-5, preset.test1, preset.test2, preset.costs, rho=0.2)
     high_losses = expected_loss_all_regimes(0.95, preset.test1, preset.test2, preset.costs, rho=0.2)
     assert optimal_regime(low_losses) == "never_test"
     assert optimal_regime(high_losses) == "always_intervene"
 
-    # At rare_disease benchmark p=0.001, single_test is strictly WORSE than never_test!
     bench_losses = expected_loss_all_regimes(
         preset.prevalence, preset.test1, preset.test2, preset.costs, rho=preset.default_rho
     )
     assert bench_losses["single_test"] > bench_losses["never_test"]
     assert bench_losses["two_stage_confirm"] < bench_losses["never_test"]
 
-    # Exact piecewise intervals must cover [0, 1] contiguously and match pointwise argmin
     intervals = regime_map_intervals(preset.test1, preset.test2, preset.costs, rho=preset.default_rho)
     assert intervals[0].p_min == pytest.approx(0.0)
     assert intervals[-1].p_max == pytest.approx(1.0)
-    for prev, nxt in zip(intervals, intervals[1:]):
+    for prev, nxt in pairwise(intervals):
         assert prev.p_max == pytest.approx(nxt.p_min)
         assert prev.regime != nxt.regime
     for iv in intervals:
         mid = 0.5 * (iv.p_min + iv.p_max)
-        losses = expected_loss_all_regimes(
-            mid, preset.test1, preset.test2, preset.costs, rho=preset.default_rho
-        )
+        losses = expected_loss_all_regimes(mid, preset.test1, preset.test2, preset.costs, rho=preset.default_rho)
         assert optimal_regime(losses) == iv.regime
 
-    # Prohibitively expensive Test 1 is dominated everywhere (p_test >= p_treat)
     expensive = TestOperatingChars(sensitivity=0.80, specificity=0.80, cost=50.0)
     pt_exp, _, ptr_exp = single_test_thresholds(expensive, preset.costs)
     assert pt_exp >= ptr_exp
@@ -145,30 +138,23 @@ def test_correlated_error_rho_attenuates_two_stage_benefit() -> None:
         savings: list[float] = []
         for rho in rhos:
             two = two_stage_effective_chars(preset.test1, preset.test2, rho=rho)
-            m = compute_diagnostic_metrics(
-                preset.prevalence, two.effective_sensitivity, two.effective_specificity
-            )
-            l_all = expected_loss_all_regimes(
-                preset.prevalence, preset.test1, preset.test2, preset.costs, rho=rho
-            )
+            m = compute_diagnostic_metrics(preset.prevalence, two.effective_sensitivity, two.effective_specificity)
+            l_all = expected_loss_all_regimes(preset.prevalence, preset.test1, preset.test2, preset.costs, rho=rho)
             fprs.append(two.joint_fpr)
             ppvs.append(m.ppv)
             losses.append(l_all["two_stage_confirm"])
             savings.append(l_all["single_test"] - l_all["two_stage_confirm"])
 
-        # Strict monotonicity in rho across [0, 0.5]
-        assert all(a < b for a, b in zip(fprs, fprs[1:])), f"joint FPR not increasing for {preset_id}"
-        assert all(a > b for a, b in zip(ppvs, ppvs[1:])), f"PPV2 not decreasing for {preset_id}"
-        assert all(a < b for a, b in zip(losses, losses[1:])), f"L2 not increasing for {preset_id}"
-        assert all(a > b for a, b in zip(savings, savings[1:])), (
-            f"Test 2 savings not attenuated for {preset_id}"
-        )
+        assert all(a < b for a, b in pairwise(fprs)), f"joint FPR not increasing for {preset_id}"
+        assert all(a > b for a, b in pairwise(ppvs)), f"PPV2 not decreasing for {preset_id}"
+        assert all(a < b for a, b in pairwise(losses)), f"L2 not increasing for {preset_id}"
+        assert all(a > b for a, b in pairwise(savings)), f"Test 2 savings not attenuated for {preset_id}"
 
 
 def test_binormal_calibration_proves_proper_scoring_and_cost_optimal_dominance() -> None:
     res1 = evaluate_binormal_calibration(BinormalScenario())
     res2 = evaluate_binormal_calibration(BinormalScenario())
-    assert res1 == res2  # 100% deterministic
+    assert res1 == res2
 
     scoring = {row["model"]: row for row in res1["probability_scoring"]}
     assert scoring["calibrated_bayes"]["brier_score"] < scoring["base_rate_only"]["brier_score"]
@@ -177,17 +163,14 @@ def test_binormal_calibration_proves_proper_scoring_and_cost_optimal_dominance()
     assert scoring["calibrated_bayes"]["log_loss"] < scoring["balanced_uncalibrated"]["log_loss"]
 
     policies = {row["policy"]: row for row in res1["threshold_policies"]}
-    # Cost-optimal beats every competing threshold on expected loss
     cost_loss = policies["cost_optimal"]["expected_loss_per_1000"]
     for other in ("accuracy_optimal", "f1_optimal", "youden_j", "never_intervene"):
         assert cost_loss < policies[other]["expected_loss_per_1000"]
 
-    # Accuracy-maximizing gets higher raw accuracy yet destroys expected utility vs. cost-optimal
     assert policies["accuracy_optimal"]["accuracy"] > policies["cost_optimal"]["accuracy"]
     assert policies["cost_optimal"]["ev_gain_vs_accuracy_per_1000"]["mean"] > 0.0
     assert policies["cost_optimal"]["ev_gain_vs_accuracy_per_1000"]["prob_positive"] == 1.0
 
-    # Youden's J under 1% prevalence is worse than doing nothing
     assert policies["youden_j"]["expected_loss_per_1000"] > policies["never_intervene"]["expected_loss_per_1000"]
     assert policies["youden_j"]["ev_gain_vs_never_per_1000"]["mean"] < 0.0
 
@@ -210,7 +193,6 @@ def test_presets_completeness_citations_and_mammography_contrast() -> None:
         assert 0.0 <= preset.default_rho <= 0.5
         assert len(preset.citations) >= 2
 
-    # Same mammography screening modality: age 60-69 PPV jumps sharply vs. age 40-49
     m40 = get_preset("mammography_40s")
     m60 = get_preset("mammography_60s")
     d40 = compute_diagnostic_metrics(m40.prevalence, m40.test1.sensitivity, m40.test1.specificity)
@@ -218,7 +200,6 @@ def test_presets_completeness_citations_and_mammography_contrast() -> None:
     assert m60.prevalence > 2.0 * m40.prevalence
     assert d60.ppv > 2.5 * d40.ppv
 
-    # PSA single-stage screening has higher loss than never_test under overdiagnosis harm ratio
     psa = get_preset("psa_screening")
     psa_losses = expected_loss_all_regimes(psa.prevalence, psa.test1, psa.test2, psa.costs, rho=0.0)
     assert psa_losses["single_test"] > psa_losses["never_test"]
@@ -240,22 +221,14 @@ def test_whole_body_mri_preset_incidentaloma_harm_and_risk_flip() -> None:
     assert 290.0 <= m1.fp <= 305.0
     assert m1.tp == pytest.approx(12.75, rel=1e-12)
 
-    # At asymptomatic baseline (p = 1.5%), both single-stage AND two-stage lose to never_test
-    losses_indep = expected_loss_all_regimes(
-        mri.prevalence, mri.test1, mri.test2, mri.costs, rho=0.0
-    )
-    losses_def = expected_loss_all_regimes(
-        mri.prevalence, mri.test1, mri.test2, mri.costs, rho=mri.default_rho
-    )
+    losses_indep = expected_loss_all_regimes(mri.prevalence, mri.test1, mri.test2, mri.costs, rho=0.0)
+    losses_def = expected_loss_all_regimes(mri.prevalence, mri.test1, mri.test2, mri.costs, rho=mri.default_rho)
     assert optimal_regime(losses_indep) == "never_test"
     assert optimal_regime(losses_def) == "never_test"
     assert losses_def["single_test"] > losses_def["never_test"]
     assert losses_def["two_stage_confirm"] > losses_def["never_test"]
 
-    # At elevated prior risk (e.g., 5% hereditary predisposition / symptomatic), two-stage flips optimal
-    high_risk_losses = expected_loss_all_regimes(
-        0.05, mri.test1, mri.test2, mri.costs, rho=mri.default_rho
-    )
+    high_risk_losses = expected_loss_all_regimes(0.05, mri.test1, mri.test2, mri.costs, rho=mri.default_rho)
     assert optimal_regime(high_risk_losses) == "two_stage_confirm"
     assert high_risk_losses["two_stage_confirm"] < high_risk_losses["never_test"]
 
@@ -269,7 +242,7 @@ def test_export_screening_bundle_is_compact_strict_json_and_deterministic(tmp_pa
     raw1 = out1.read_text(encoding="utf-8")
     raw2 = out2.read_text(encoding="utf-8")
     assert raw1 == raw2
-    assert out1.stat().st_size < 51_200  # Strictly < 50 KB
+    assert out1.stat().st_size < 51_200
 
     def _reject_non_finite(token: str) -> None:
         raise ValueError(f"Non-finite JSON constant: {token}")
@@ -305,12 +278,3 @@ def test_export_screening_bundle_is_compact_strict_json_and_deterministic(tmp_pa
         assert len(curves["optimal_regime"]) == n_prev
         att = data["rho_attenuation"]["by_preset"][pid]
         assert len(att["ppv"]) == len(data["rho_attenuation"]["rho_grid"])
-
-
-def test_multi_study_import_isolation() -> None:
-    """Studies must never import across sibling studies."""
-    studies_root = Path(__file__).resolve().parents[1] / "src" / "decision_lab" / "studies"
-    for py_file in (studies_root / "screening_thresholds").rglob("*.py"):
-        assert "nfl_fourth_down" not in py_file.read_text(encoding="utf-8")
-    for py_file in (studies_root / "nfl_fourth_down").rglob("*.py"):
-        assert "screening_thresholds" not in py_file.read_text(encoding="utf-8")

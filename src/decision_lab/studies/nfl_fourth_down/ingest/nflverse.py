@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -20,6 +21,9 @@ from decision_lab.studies.nfl_fourth_down.config import (
     START_SEASON,
     ensure_dirs,
 )
+
+MIN_PBP_CACHE_BYTES = 1_000_000
+END_OF_HALF_SECONDS = 25
 
 COMPASS_TO_DEG: dict[str, float] = {
     "N": 0.0,
@@ -39,6 +43,111 @@ COMPASS_TO_DEG: dict[str, float] = {
     "NW": 315.0,
     "NNW": 337.5,
 }
+
+_KICKS_SQL = """
+SELECT
+    season,
+    week,
+    game_id,
+    game_date,
+    start_time,
+    time_of_day,
+    play_id,
+    home_team,
+    away_team,
+    posteam,
+    defteam,
+    kicker_player_id,
+    kicker_player_name,
+    kick_distance,
+    field_goal_result,
+    CASE WHEN field_goal_result = 'made' THEN 1 ELSE 0 END AS made,
+    roof,
+    surface,
+    temp,
+    wind,
+    weather,
+    spread_line,
+    total_line,
+    qtr,
+    time,
+    half_seconds_remaining,
+    game_seconds_remaining,
+    posteam_score,
+    defteam_score,
+    score_differential,
+    posteam_timeouts_remaining,
+    defteam_timeouts_remaining,
+    yardline_100,
+    down,
+    ydstogo,
+    ep,
+    epa,
+    wp,
+    vegas_wp,
+    wpa,
+    vegas_wpa,
+    "desc" AS play_desc
+FROM read_parquet($1, union_by_name=true)
+WHERE play_type = 'field_goal'
+  AND field_goal_result IN ('made', 'missed', 'blocked')
+  AND kick_distance IS NOT NULL
+ORDER BY season, week, game_id, play_id
+"""
+
+_FOURTH_DOWNS_SQL = """
+SELECT
+    season,
+    week,
+    game_id,
+    game_date,
+    play_id,
+    home_team,
+    away_team,
+    posteam,
+    defteam,
+    roof,
+    temp,
+    wind,
+    weather,
+    spread_line,
+    total_line,
+    qtr,
+    time,
+    half_seconds_remaining,
+    game_seconds_remaining,
+    posteam_score,
+    defteam_score,
+    score_differential,
+    posteam_timeouts_remaining,
+    defteam_timeouts_remaining,
+    down,
+    ydstogo,
+    yardline_100,
+    play_type,
+    kick_distance,
+    return_yards,
+    touchback,
+    punt_blocked,
+    field_goal_result,
+    kicker_player_id,
+    kicker_player_name,
+    first_down,
+    yards_gained,
+    timeout,
+    timeout_team,
+    ep,
+    epa,
+    wp,
+    vegas_wp,
+    wpa,
+    vegas_wpa,
+    "desc" AS play_desc
+FROM read_parquet($1, union_by_name=true)
+WHERE (down = 4 AND play_type IN ('punt', 'field_goal', 'pass', 'run'))
+   OR (timeout = 1 AND qtr IN (3, 4))
+ORDER BY season, week, game_id, play_id
+"""
 
 
 def parse_weather_string(weather: str | None) -> dict[str, float | None]:
@@ -60,9 +169,7 @@ def parse_weather_string(weather: str | None) -> dict[str, float | None]:
     if hum_m:
         result["parsed_humidity_pct"] = float(hum_m.group(1))
 
-    wind_m = re.search(
-        r"Wind:\s*(?:([NSEW]{1,3})\s+)?(\d+(?:\.\d+)?)\s*mph", weather, re.IGNORECASE
-    )
+    wind_m = re.search(r"Wind:\s*(?:([NSEW]{1,3})\s+)?(\d+(?:\.\d+)?)\s*mph", weather, re.IGNORECASE)
     if wind_m:
         compass = wind_m.group(1)
         if compass and compass.upper() in COMPASS_TO_DEG:
@@ -74,13 +181,24 @@ def parse_weather_string(weather: str | None) -> dict[str, float | None]:
     return result
 
 
+def _download_https_file(url: str, dest: Path) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https":
+        raise ValueError(f"Only https:// URLs are permitted, got scheme {parsed.scheme!r}")
+    req = urllib.request.Request(  # noqa: S310 - scheme explicitly validated as https above
+        url, headers={"User-Agent": "decision-lab/0.2 (research; apadgett.com)"}
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 - scheme validated above
+        dest.write_bytes(resp.read())
+
+
 def download_season(season: int, force: bool = False) -> Path:
     ensure_dirs()
     dest = NFLVERSE_DIR / f"play_by_play_{season}.parquet"
-    if dest.exists() and dest.stat().st_size > 1_000_000 and not force:
+    if dest.exists() and dest.stat().st_size > MIN_PBP_CACHE_BYTES and not force:
         return dest
     url = NFLVERSE_PBP_URL.format(season=season)
-    urllib.request.urlretrieve(url, dest)
+    _download_https_file(url, dest)
     return dest
 
 
@@ -107,79 +225,24 @@ def build_base_tables(
     ensure_dirs()
     download_all_seasons(start_season, end_season)
     stadiums = load_stadiums()
+
+    parquet_files = [str(NFLVERSE_DIR / f"play_by_play_{s}.parquet") for s in range(start_season, end_season + 1)]
+
     con = duckdb.connect()
+    try:
+        kicks = con.execute(_KICKS_SQL, [parquet_files]).df()
+        fourth_downs = con.execute(_FOURTH_DOWNS_SQL, [parquet_files]).df()
+    finally:
+        con.close()
 
-    parquet_files = [
-        str(NFLVERSE_DIR / f"play_by_play_{s}.parquet")
-        for s in range(start_season, end_season + 1)
-    ]
-    files_sql = "[" + ", ".join(f"'{p}'" for p in parquet_files) + "]"
-
-    # 1. Field goals table
-    kicks = con.execute(
-        f"""
-        SELECT
-            season,
-            week,
-            game_id,
-            game_date,
-            start_time,
-            time_of_day,
-            play_id,
-            home_team,
-            away_team,
-            posteam,
-            defteam,
-            kicker_player_id,
-            kicker_player_name,
-            kick_distance,
-            field_goal_result,
-            CASE WHEN field_goal_result = 'made' THEN 1 ELSE 0 END AS made,
-            roof,
-            surface,
-            temp,
-            wind,
-            weather,
-            spread_line,
-            total_line,
-            qtr,
-            time,
-            half_seconds_remaining,
-            game_seconds_remaining,
-            posteam_score,
-            defteam_score,
-            score_differential,
-            posteam_timeouts_remaining,
-            defteam_timeouts_remaining,
-            yardline_100,
-            down,
-            ydstogo,
-            ep,
-            epa,
-            wp,
-            vegas_wp,
-            wpa,
-            vegas_wpa,
-            "desc" AS play_desc
-        FROM read_parquet({files_sql}, union_by_name=true)
-        WHERE play_type = 'field_goal'
-          AND field_goal_result IN ('made', 'missed', 'blocked')
-          AND kick_distance IS NOT NULL
-        ORDER BY season, week, game_id, play_id
-        """
-    ).df()
-
-    # Clean weather strings & attach stadium metadata
     parsed = kicks["weather"].apply(parse_weather_string).apply(pd.Series)
     kicks = pd.concat([kicks, parsed], axis=1)
-
     kicks["is_outdoor"] = (~kicks["roof"].isin(["dome", "closed"])).astype(int)
     kicks["temp_nfl_clean"] = kicks["temp"].combine_first(kicks["parsed_temp_f"])
     kicks["wind_nfl_clean"] = kicks["wind"].combine_first(kicks["parsed_wind_mph"])
-    kicks["is_end_of_half"] = (kicks["half_seconds_remaining"].fillna(999) <= 25).astype(int)
+    kicks["is_end_of_half"] = (kicks["half_seconds_remaining"].fillna(999) <= END_OF_HALF_SECONDS).astype(int)
 
-    # Stadium metadata lookup
-    def get_stad(team: str, key: str, default):
+    def get_stad(team: str, key: str, default: object) -> object:
         return stadiums.get(team, {}).get(key, default)
 
     kicks["stadium_name"] = kicks["home_team"].map(lambda t: get_stad(t, "stadium", t))
@@ -188,72 +251,11 @@ def build_base_tables(
     kicks["azimuth_deg"] = kicks["home_team"].map(lambda t: float(get_stad(t, "azimuth_deg", 0)))
     kicks["stadium_tz"] = kicks["home_team"].map(lambda t: get_stad(t, "tz", "America/New_York"))
 
-    # Also build 4th-down decision table (including punts, FGs, go-for-it)
-    fourth_downs = con.execute(
-        f"""
-        SELECT
-            season,
-            week,
-            game_id,
-            game_date,
-            play_id,
-            home_team,
-            away_team,
-            posteam,
-            defteam,
-            roof,
-            temp,
-            wind,
-            weather,
-            spread_line,
-            total_line,
-            qtr,
-            time,
-            half_seconds_remaining,
-            game_seconds_remaining,
-            posteam_score,
-            defteam_score,
-            score_differential,
-            posteam_timeouts_remaining,
-            defteam_timeouts_remaining,
-            down,
-            ydstogo,
-            yardline_100,
-            play_type,
-            kick_distance,
-            return_yards,
-            touchback,
-            punt_blocked,
-            field_goal_result,
-            kicker_player_id,
-            kicker_player_name,
-            first_down,
-            yards_gained,
-            timeout,
-            timeout_team,
-            ep,
-            epa,
-            wp,
-            vegas_wp,
-            wpa,
-            vegas_wpa,
-            "desc" AS play_desc
-        FROM read_parquet({files_sql}, union_by_name=true)
-        WHERE (down = 4 AND play_type IN ('punt', 'field_goal', 'pass', 'run'))
-           OR (timeout = 1 AND qtr IN (3, 4))
-        ORDER BY season, week, game_id, play_id
-        """
-    ).df()
-
     fd_parsed = fourth_downs["weather"].apply(parse_weather_string).apply(pd.Series)
     fourth_downs = pd.concat([fourth_downs, fd_parsed], axis=1)
     fourth_downs["is_outdoor"] = (~fourth_downs["roof"].isin(["dome", "closed"])).astype(int)
-    fourth_downs["temp_nfl_clean"] = fourth_downs["temp"].combine_first(
-        fourth_downs["parsed_temp_f"]
-    )
-    fourth_downs["wind_nfl_clean"] = fourth_downs["wind"].combine_first(
-        fourth_downs["parsed_wind_mph"]
-    )
+    fourth_downs["temp_nfl_clean"] = fourth_downs["temp"].combine_first(fourth_downs["parsed_temp_f"])
+    fourth_downs["wind_nfl_clean"] = fourth_downs["wind"].combine_first(fourth_downs["parsed_wind_mph"])
 
     kicks_path = PROCESSED_DIR / "kicks.parquet"
     fd_path = PROCESSED_DIR / "fourth_downs.parquet"

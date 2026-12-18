@@ -10,10 +10,6 @@ from scipy.special import expit
 
 from decision_lab.core.evaluation import brier_score, log_loss
 from decision_lab.studies.nfl_fourth_down.config import TRAIN_CUTOFF_SEASON
-from decision_lab.studies.nfl_fourth_down.ingest.metar import (
-    compute_air_density_kg_m3,
-    decompose_wind_vectors,
-)
 from decision_lab.studies.nfl_fourth_down.models.kicking_features import (
     FEATURE_NAMES,
     build_kick_feature_matrix,
@@ -23,6 +19,13 @@ from decision_lab.studies.nfl_fourth_down.models.kicking_laplace import (
     _compute_selection_diagnostics,
     _fit_laplace_given_tau,
 )
+from decision_lab.studies.nfl_fourth_down.models.physics import (
+    compute_air_density_kg_m3,
+    decompose_wind_vectors,
+)
+from decision_lab.studies.nfl_fourth_down.models.types import KickConditions
+
+LONG_FG_YARDS = 50.0
 
 
 @dataclass
@@ -49,44 +52,31 @@ class HierarchicalKickModel:
     calibration_bins: list[dict[str, float]]
     selection_diagnostics: dict[str, float | list[dict]]
 
-    def _design_row(
-        self,
-        kick_distance: float,
-        is_outdoor: int,
-        temp_f: float,
-        wind_mph: float,
-        wind_dir_deg: float | None = None,
-        stadium_azimuth_deg: float = 0.0,
-        elevation_ft: float = 640.0,
-        dewpoint_f: float | None = None,
-        altimeter_inhg: float = 29.92,
-        has_precip: int = 0,
-        season: int = 2026,
-    ) -> tuple[np.ndarray, float, float, float]:
-        eff_temp = 70.0 if is_outdoor == 0 else float(temp_f)
-        eff_wind = 0.0 if is_outdoor == 0 else float(wind_mph)
+    def _design_row(self, conditions: KickConditions) -> tuple[np.ndarray, float, float, float]:
+        eff_temp = 70.0 if conditions.is_outdoor == 0 else float(conditions.temp_f)
+        eff_wind = 0.0 if conditions.is_outdoor == 0 else float(conditions.wind_mph)
         rho = compute_air_density_kg_m3(
             eff_temp,
-            48.0 if is_outdoor == 0 else dewpoint_f,
-            29.92 if is_outdoor == 0 else altimeter_inhg,
-            elevation_ft,
+            48.0 if conditions.is_outdoor == 0 else conditions.dewpoint_f,
+            29.92 if conditions.is_outdoor == 0 else conditions.altimeter_inhg,
+            conditions.elevation_ft,
         )
         cw, aw = (
             (0.0, 0.0)
-            if is_outdoor == 0
-            else decompose_wind_vectors(eff_wind, wind_dir_deg, stadium_azimuth_deg)
+            if conditions.is_outdoor == 0
+            else decompose_wind_vectors(eff_wind, conditions.wind_dir_deg, conditions.stadium_azimuth_deg)
         )
         df = pd.DataFrame(
             [
                 {
-                    "kick_distance": kick_distance,
-                    "season": season,
-                    "is_outdoor": is_outdoor,
+                    "kick_distance": conditions.kick_distance,
+                    "season": conditions.season,
+                    "is_outdoor": conditions.is_outdoor,
                     "air_density_kg_m3": rho,
                     "eff_temp_f": eff_temp,
                     "crosswind_mph": cw,
                     "axial_wind_mph": aw,
-                    "has_precip": 0 if is_outdoor == 0 else has_precip,
+                    "has_precip": 0 if conditions.is_outdoor == 0 else conditions.has_precip,
                 }
             ]
         )
@@ -94,35 +84,14 @@ class HierarchicalKickModel:
 
     def predict_posterior(
         self,
-        kick_distance: float,
-        is_outdoor: int,
-        temp_f: float,
-        wind_mph: float,
-        wind_dir_deg: float | None = None,
-        stadium_azimuth_deg: float = 0.0,
-        elevation_ft: float = 640.0,
-        dewpoint_f: float | None = None,
-        altimeter_inhg: float = 29.92,
-        has_precip: int = 0,
-        season: int = 2026,
+        conditions: KickConditions,
+        *,
         kicker_id: str | None = None,
         n_draws: int = 4000,
         seed: int = 42,
     ) -> dict[str, float | np.ndarray]:
         """Return posterior mean, median, 90% credible interval, and Monte Carlo draws for P(make)."""
-        x, rho, cw, aw = self._design_row(
-            kick_distance=kick_distance,
-            is_outdoor=is_outdoor,
-            temp_f=temp_f,
-            wind_mph=wind_mph,
-            wind_dir_deg=wind_dir_deg,
-            stadium_azimuth_deg=stadium_azimuth_deg,
-            elevation_ft=elevation_ft,
-            dewpoint_f=dewpoint_f,
-            altimeter_inhg=altimeter_inhg,
-            has_precip=has_precip,
-            season=season,
-        )
+        x, rho, cw, aw = self._design_row(conditions)
         p_fixed = len(self.beta)
         n_total = p_fixed + len(self.theta)
         v = np.zeros(n_total, dtype=float)
@@ -135,7 +104,6 @@ class HierarchicalKickModel:
             v[p_fixed + k_idx] = 1.0
             kicker_effect = float(self.theta[k_idx])
         elif kicker_id == "__new_kicker__":
-            # Unseen rookie kicker draws from the prior Normal(0, tau^2)
             extra_var = self.tau**2
 
         phi_hat = np.concatenate([self.beta, self.theta])
@@ -161,45 +129,20 @@ class HierarchicalKickModel:
             "draws": p_draws,
         }
 
-    def dome_equivalent_distance(
-        self,
-        kick_distance: float,
-        is_outdoor: int,
-        temp_f: float,
-        wind_mph: float,
-        wind_dir_deg: float | None = None,
-        stadium_azimuth_deg: float = 0.0,
-        elevation_ft: float = 640.0,
-        dewpoint_f: float | None = None,
-        altimeter_inhg: float = 29.92,
-        has_precip: int = 0,
-        season: int = 2026,
-    ) -> float:
+    def dome_equivalent_distance(self, conditions: KickConditions) -> float:
         """Find the 70°F sea-level dome distance with the same league-average make probability."""
-        target = self.predict_posterior(
-            kick_distance=kick_distance,
-            is_outdoor=is_outdoor,
-            temp_f=temp_f,
-            wind_mph=wind_mph,
-            wind_dir_deg=wind_dir_deg,
-            stadium_azimuth_deg=stadium_azimuth_deg,
-            elevation_ft=elevation_ft,
-            dewpoint_f=dewpoint_f,
-            altimeter_inhg=altimeter_inhg,
-            has_precip=has_precip,
-            season=season,
-            kicker_id=None,
-            n_draws=200,
-        )["eta_mean"]
+        target = self.predict_posterior(conditions, kicker_id=None, n_draws=200)["eta_mean"]
 
         grid = np.linspace(25.0, 80.0, 2201)
         x_base, _, _, _ = self._design_row(
-            kick_distance=50.0,
-            is_outdoor=0,
-            temp_f=70.0,
-            wind_mph=0.0,
-            elevation_ft=10.0,
-            season=season,
+            KickConditions(
+                kick_distance=50.0,
+                is_outdoor=0,
+                temp_f=70.0,
+                wind_mph=0.0,
+                elevation_ft=10.0,
+                season=conditions.season,
+            )
         )
         etas = []
         for d in grid:
@@ -211,16 +154,11 @@ class HierarchicalKickModel:
         return float(grid[int(np.argmin(np.abs(etas_arr - target)))])
 
 
-def fit_hierarchical_kick_model(
-    kicks: pd.DataFrame,
-    fourth_downs: pd.DataFrame,
-    min_distance: float = 30.0,
-) -> HierarchicalKickModel:
-    """Fit full Hierarchical Bayesian kick model + walk-forward 2024–2026 validation."""
-    df = kicks[kicks["kick_distance"] >= min_distance].copy().reset_index(drop=True)
-    df["kicker_key"] = df["kicker_player_id"].fillna(df["kicker_player_name"]).fillna("UNKNOWN")
-
-    # 1. Walk-forward validation (train <= 2023, test 2024..2026)
+def _run_kick_walkforward(
+    df: pd.DataFrame,
+    tau_grid: np.ndarray,
+) -> tuple[dict[str, float | str], list[dict[str, float]]]:
+    """Run temporal walk-forward validation (train <= cutoff, test > cutoff)."""
     tr_df = df[df["season"] <= TRAIN_CUTOFF_SEASON].copy().reset_index(drop=True)
     te_df = df[df["season"] > TRAIN_CUTOFF_SEASON].copy().reset_index(drop=True)
 
@@ -230,33 +168,22 @@ def fit_hierarchical_kick_model(
     y_tr = tr_df["made"].to_numpy(dtype=float)
     k_tr = tr_df["kicker_key"].map(tr_k2i).to_numpy(dtype=int)
 
-    # Optimize tau on training split
-    tau_grid = np.linspace(0.08, 0.55, 16)
     best_tr = max(
-        (
-            (*_fit_laplace_given_tau(X_tr, y_tr, k_tr, len(tr_kickers), t), t)
-            for t in tau_grid
-        ),
+        ((*_fit_laplace_given_tau(X_tr, y_tr, k_tr, len(tr_kickers), t), t) for t in tau_grid),
         key=lambda item: item[3],
     )
-    beta_tr, theta_tr, _, _, tau_tr = best_tr
+    beta_tr, theta_tr, _, _, _ = best_tr
 
-    # Predict on held-out 2024..2026 kicks (unseen rookies default to prior mean 0.0)
     X_te = build_kick_feature_matrix(te_df)
     y_te = te_df["made"].to_numpy(dtype=float)
     theta_te = np.array([theta_tr[tr_k2i[k]] if k in tr_k2i else 0.0 for k in te_df["kicker_key"]])
     p_te = expit(X_te @ beta_tr + theta_te)
 
-    # Baseline: distance-only logistic regression on same training split
-    X_tr_dist = X_tr[:, :3]
-    X_te_dist = X_te[:, :3]
-    b_dist, _, _, _ = _fit_laplace_given_tau(
-        X_tr_dist, y_tr, np.zeros(len(tr_df), dtype=int), 1, 0.001
-    )
-    p_te_dist = expit(X_te_dist @ b_dist)
+    b_dist, _, _, _ = _fit_laplace_given_tau(X_tr[:, :3], y_tr, np.zeros(len(tr_df), dtype=int), 1, 0.001)
+    p_te_dist = expit(X_te[:, :3] @ b_dist)
 
-    long_mask = te_df["kick_distance"].to_numpy() >= 50.0
-    val_metrics = {
+    long_mask = te_df["kick_distance"].to_numpy() >= LONG_FG_YARDS
+    val_metrics: dict[str, float | str] = {
         "train_seasons": f"2016–{TRAIN_CUTOFF_SEASON}",
         "test_seasons": f"{TRAIN_CUTOFF_SEASON + 1}–2026",
         "test_n": int(len(te_df)),
@@ -265,15 +192,60 @@ def fit_hierarchical_kick_model(
         "logloss_full": round(float(log_loss(y_te, p_te)), 5),
         "logloss_dist_only": round(float(log_loss(y_te, p_te_dist)), 5),
         "brier_50plus_full": round(float(brier_score(y_te[long_mask], p_te[long_mask])), 5),
-        "brier_50plus_dist_only": round(
-            float(brier_score(y_te[long_mask], p_te_dist[long_mask])), 5
-        ),
+        "brier_50plus_dist_only": round(float(brier_score(y_te[long_mask], p_te_dist[long_mask])), 5),
         "mean_pred_test": round(float(np.mean(p_te)), 4),
         "obs_rate_test": round(float(np.mean(y_te)), 4),
     }
-    cal_bins = _compute_calibration_bins(y_te, p_te, n_bins=8)
+    return val_metrics, _compute_calibration_bins(y_te, p_te, n_bins=8)
 
-    # 2. Full-data refit (2016..2026) for production inference
+
+def _build_kicker_meta_table(
+    df: pd.DataFrame,
+    k2i: dict[str, int],
+    beta_hat: np.ndarray,
+    theta_hat: np.ndarray,
+    cov_full: np.ndarray,
+) -> pd.DataFrame:
+    """Build per-kicker empirical volume and partial-pooling shrinkage summary table."""
+    p_fixed = len(FEATURE_NAMES)
+    kicker_sds = np.sqrt(np.diag(cov_full)[p_fixed:])
+    k_stats = (
+        df.groupby("kicker_key")
+        .agg(
+            kicker_name=("kicker_player_name", "last"),
+            attempts=("made", "count"),
+            made=("made", "sum"),
+            attempts_50plus=("kick_distance", lambda s: int((s >= LONG_FG_YARDS).sum())),
+            made_50plus=(
+                "made",
+                lambda s: int(s[df.loc[s.index, "kick_distance"] >= LONG_FG_YARDS].sum()),
+            ),
+            last_season=("season", "max"),
+            last_team=("posteam", "last"),
+        )
+        .reset_index()
+    )
+    k_stats["theta_mean"] = k_stats["kicker_key"].map(lambda k: float(theta_hat[k2i[k]]))
+    k_stats["theta_sd"] = k_stats["kicker_key"].map(lambda k: float(kicker_sds[k2i[k]]))
+    base_50_logit = float(beta_hat[0] + 5.0 * beta_hat[3])
+    k_stats["fg_over_expected_50yd_pct"] = (
+        expit(base_50_logit + k_stats["theta_mean"]) - expit(base_50_logit)
+    ) * 100.0
+    return k_stats
+
+
+def fit_hierarchical_kick_model(
+    kicks: pd.DataFrame,
+    fourth_downs: pd.DataFrame,
+    min_distance: float = 30.0,
+) -> HierarchicalKickModel:
+    """Fit full Hierarchical Bayesian kick model + walk-forward 2024–2026 validation."""
+    df = kicks[kicks["kick_distance"] >= min_distance].copy().reset_index(drop=True)
+    df["kicker_key"] = df["kicker_player_id"].fillna(df["kicker_player_name"]).fillna("UNKNOWN")
+    tau_grid = np.linspace(0.08, 0.55, 16)
+
+    val_metrics, cal_bins = _run_kick_walkforward(df, tau_grid)
+
     all_kickers = sorted(df["kicker_key"].unique())
     k2i = {k: i for i, k in enumerate(all_kickers)}
     X_all = build_kick_feature_matrix(df)
@@ -297,33 +269,7 @@ def fit_hierarchical_kick_model(
         "in_sample_logloss": round(float(log_loss(y_all, p_all)), 5),
     }
 
-    # Build kicker summary table with posterior SD & shrinkage diagnostics
-    p_fixed = len(FEATURE_NAMES)
-    kicker_sds = np.sqrt(np.diag(cov_full)[p_fixed:])
-    k_stats = (
-        df.groupby("kicker_key")
-        .agg(
-            kicker_name=("kicker_player_name", "last"),
-            attempts=("made", "count"),
-            made=("made", "sum"),
-            attempts_50plus=("kick_distance", lambda s: int((s >= 50).sum())),
-            made_50plus=(
-                "made",
-                lambda s: int(s[df.loc[s.index, "kick_distance"] >= 50].sum()),
-            ),
-            last_season=("season", "max"),
-            last_team=("posteam", "last"),
-        )
-        .reset_index()
-    )
-    k_stats["theta_mean"] = k_stats["kicker_key"].map(lambda k: float(theta_hat[k2i[k]]))
-    k_stats["theta_sd"] = k_stats["kicker_key"].map(lambda k: float(kicker_sds[k2i[k]]))
-    # Express kicker skill as +/- percentage points on a 50-yd neutral kick (~75% baseline)
-    base_50_logit = float(beta_hat[0] + 5.0 * beta_hat[3])  # 2026 dome 50-yd baseline
-    k_stats["fg_over_expected_50yd_pct"] = (
-        expit(base_50_logit + k_stats["theta_mean"]) - expit(base_50_logit)
-    ) * 100.0
-
+    k_stats = _build_kicker_meta_table(df, k2i, beta_hat, theta_hat, cov_full)
     selection_diag = _compute_selection_diagnostics(fourth_downs, kicks)
 
     return HierarchicalKickModel(
@@ -343,10 +289,11 @@ def fit_hierarchical_kick_model(
 
 __all__ = [
     "FEATURE_NAMES",
-    "build_kick_feature_matrix",
     "HierarchicalKickModel",
-    "_fit_laplace_given_tau",
+    "KickConditions",
     "_compute_calibration_bins",
     "_compute_selection_diagnostics",
+    "_fit_laplace_given_tau",
+    "build_kick_feature_matrix",
     "fit_hierarchical_kick_model",
 ]

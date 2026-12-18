@@ -63,9 +63,7 @@ def expected_value_comparison(
             continue
         arr = np.asarray(values, dtype=float).ravel()
         if arr.shape != base_arr.shape:
-            raise ValueError(
-                f"Option {name!r} draw shape {arr.shape} does not match baseline {base_arr.shape}"
-            )
+            raise ValueError(f"Option {name!r} draw shape {arr.shape} does not match baseline {base_arr.shape}")
         results[name] = summarize_draws(arr - base_arr, ci=ci)
     return results
 

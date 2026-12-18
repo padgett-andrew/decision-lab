@@ -12,6 +12,9 @@ from decision_lab.core.evaluation import breakeven_probability
 
 RegimeName = Literal["never_test", "always_intervene", "single_test", "two_stage_confirm"]
 
+MAX_ABS_RHO = 0.95
+NUMERICAL_EPS = 1e-12
+
 # Precomputed 32-point Gauss-Legendre nodes/weights on [-1, 1] for deterministic Plackett integration
 _GL_NODES, _GL_WEIGHTS = np.polynomial.legendre.leggauss(32)
 
@@ -113,8 +116,8 @@ def bivariate_normal_joint_prob(p1: float, p2: float, rho: float) -> float:
     Uses Plackett's identity integrated with 32-point Gauss-Legendre quadrature for exact,
     deterministic evaluation without Monte Carlo variance.
     """
-    if not (-0.95 <= rho <= 0.95):
-        raise ValueError(f"rho must lie in [-0.95, 0.95], got {rho}")
+    if not (-MAX_ABS_RHO <= rho <= MAX_ABS_RHO):
+        raise ValueError(f"rho must lie in [{-MAX_ABS_RHO}, {MAX_ABS_RHO}], got {rho}")
     if p1 <= 0.0 or p2 <= 0.0:
         return 0.0
     if p1 >= 1.0:
@@ -197,8 +200,8 @@ def two_stage_effective_chars(
     scores have correlation rho. Setting rho=0 recovers exact conditional independence:
     Se_joint = Se1 * Se2 and FPR_joint = (1 - Sp1) * (1 - Sp2).
     """
-    if not (0.0 <= rho <= 0.95):
-        raise ValueError(f"rho must be in [0, 0.95], got {rho}")
+    if not (0.0 <= rho <= MAX_ABS_RHO):
+        raise ValueError(f"rho must be in [0, {MAX_ABS_RHO}], got {rho}")
 
     se_joint = bivariate_normal_joint_prob(test1.sensitivity, test2.sensitivity, rho)
     fpr1 = 1.0 - test1.specificity
@@ -272,9 +275,7 @@ def single_test_thresholds(
     """
     fpr1 = 1.0 - test1.specificity
     p_star = costs.decision_threshold
-    p_test = (test1.cost + fpr1 * costs.fp_cost) / (
-        test1.sensitivity * costs.fn_cost + fpr1 * costs.fp_cost
-    )
+    p_test = (test1.cost + fpr1 * costs.fp_cost) / (test1.sensitivity * costs.fn_cost + fpr1 * costs.fp_cost)
     p_treat = (test1.specificity * costs.fp_cost - test1.cost) / (
         (1.0 - test1.sensitivity) * costs.fn_cost + test1.specificity * costs.fp_cost
     )
@@ -319,20 +320,18 @@ def regime_map_intervals(
         for j in range(i + 1, len(names)):
             a_j, b_j = lines[names[j]]
             denom = b_i - b_j
-            if abs(denom) > 1e-12:
+            if abs(denom) > NUMERICAL_EPS:
                 p_cross = (a_j - a_i) / denom
                 if 0.0 < p_cross < 1.0:
                     cuts.append(float(p_cross))
 
     cuts = sorted(set(cuts))
     intervals: list[RegimeInterval] = []
-    for lo, hi in zip(cuts[:-1], cuts[1:]):
-        if hi - lo <= 1e-12:
+    for lo, hi in zip(cuts[:-1], cuts[1:], strict=True):
+        if hi - lo <= NUMERICAL_EPS:
             continue
         mid = 0.5 * (lo + hi)
-        mid_losses: dict[RegimeName, float] = {
-            name: a + b * mid for name, (a, b) in lines.items()
-        }
+        mid_losses: dict[RegimeName, float] = {name: a + b * mid for name, (a, b) in lines.items()}
         winner = optimal_regime(mid_losses)
         if intervals and intervals[-1].regime == winner:
             intervals[-1] = RegimeInterval(regime=winner, p_min=intervals[-1].p_min, p_max=hi)

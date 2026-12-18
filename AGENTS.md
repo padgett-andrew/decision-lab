@@ -1,21 +1,23 @@
-# Repository Engineering Standards (`AGENTS.md`)
+# Decision Lab — Agent Engineering Standards (`AGENTS.md`)
 
-This repository powers **Decision Lab** (`padgett-andrew/decision-lab`) — a reproducible Python 3.12 (`uv`) workspace for quantitative decision-making and policy analysis studies, exporting compact static JSON bundles for `apadgett.com/projects/decision-lab`.
+Reproducible Python 3.12 (`uv`) workspace for quantitative decision-making and policy analysis studies, exporting compact, schema-validated static JSON bundles for `apadgett.com/projects/decision-lab`.
 
-## 1. Modularity & File Size Limits
-- **Target size:** Keep Python source files under `src/` at `<= 400` lines.
-- **Hard ceiling:** Strict `500`-line hard limit enforced in CI via `uv run python scripts/check_file_sizes.py`. Split oversized modules into focused files rather than adding exceptions.
-- **Multi-study boundaries:** Keep domain-agnostic decision/policy analysis helpers in `src/decision_lab/core/` and self-contained domain studies under `src/decision_lab/studies/<study_slug>/`. Studies may import from `decision_lab.core` and `decision_lab.config`, never across sibling studies.
+## Hard Invariants (Mechanically Enforced)
+1. **Zero cross-study imports:** Studies under `src/decision_lab/studies/` are strictly independent (`lint-imports`). Share domain-agnostic math in `src/decision_lab/core/`.
+2. **Pure models & core:** `src/decision_lab/core/` and every study's `models` modules must NEVER import `ingest`, `export`, `duckdb`, `urllib`, `httpx`, `pyarrow`, or `pickle`, nor call `read_parquet()` / `open()` (`lint-imports` + `tests/test_architecture.py`).
+3. **Versioned web bundle contracts:** Every exported study bundle MUST declare `meta.schema_version`, validate via Pydantic v2 models in `src/decision_lab/schemas/`, and match committed Draft 2020-12 JSON Schemas in `schemas/` (zero drift).
+4. **Complexity & file-size ceilings:** Ruff (`E,F,I,W,UP,B,C90,PL,SIM,TID,S,ARG`, `max-complexity=12`, `max-branches=12`, `max-statements=50`, `max-args=6`), `ruff format --check`, and `<= 400`-line target / `500`-line hard ceiling across `src/` (`scripts/check_file_sizes.py`).
+5. **Offline deterministic CI tests:** Never call live APIs (`nflverse`, IEM, etc.) or `pytest.skip()` on missing exports inside `tests/`. Validate synthetic fixture exports against `schemas/` offline.
+6. **Out-of-sample rigor:** Validate probabilistic models temporally or out-of-sample with proper scoring rules (`brier_score`, `log_loss`) and propagate posterior uncertainty (`summarize_draws`, `expected_value_comparison`).
 
-## 2. Modeling & Testing Discipline
-- **Pure computation vs. I/O:** Keep statistical estimation, simulation, and policy evaluation pure and unit-testable without network calls or on-disk raw caches.
-- **Offline CI tests:** Never depend on live external APIs (`nflverse`, IEM, census, etc.) inside `pytest`. Use deterministic synthetic data or checked-in fixtures.
-- **Out-of-sample rigor:** Validate probabilistic models temporally or out-of-sample using proper scoring rules (`decision_lab.core.evaluation.brier_score`, `log_loss`) and report posterior uncertainty (`summarize_draws`, `expected_value_comparison`).
+## Required Verification Command
+Run one command matching CI before committing:
+```bash
+make verify
+```
+For fast inner-loop feedback while iterating, use `make verify-fast`. After editing Pydantic contract models in `src/decision_lab/schemas/`, regenerate schemas with `make export-schemas`.
 
-## 3. Required Verification Before Completing Work
-Run and pass all checks before committing (automated via `.github/workflows/ci.yml`):
-1. `uv run ruff check src tests scripts`
-2. `uv run python scripts/check_file_sizes.py`
-3. `uv run pytest -v`
-
-Or run all three via `make check`.
+## Architecture, ADRs & Skills
+- **Layer & contract map:** `ARCHITECTURE.md`
+- **Architecture decisions:** `docs/adr/0001-study-isolation-and-schema-contracts.md`
+- **Adding a new study:** `.agents/skills/add-study/SKILL.md`

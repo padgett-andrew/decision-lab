@@ -16,29 +16,11 @@ concurrency:
 
 jobs:
   verify:
-    name: Lint, Size Check & Pytest
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-
-      - name: Install Python 3.12
-        run: uv python install 3.12
-
-      - name: Sync dependencies
-        run: uv sync --frozen
-
-      - name: Lint with Ruff
-        run: uv run ruff check src tests scripts
-
-      - name: Check Python file sizes
-        run: uv run python scripts/check_file_sizes.py
-
-      - name: Run unit tests
-        run: uv run pytest -v
+    uses: padgett-andrew/workflows/.github/workflows/python-verify.yml@v2
+    with:
+      python-version: "3.12"
+      ruff-paths: "src tests scripts"
+      run-ruff-format: true
+      run-import-linter: true
+      size-check-command: "uv run python scripts/check_file_sizes.py"
+      test-command: "uv run pytest -v"

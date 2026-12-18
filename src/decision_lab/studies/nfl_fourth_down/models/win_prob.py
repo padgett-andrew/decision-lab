@@ -3,25 +3,29 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
-import duckdb
 import numpy as np
 import pandas as pd
 from scipy.special import expit
 
-from decision_lab.studies.nfl_fourth_down.config import END_SEASON, NFLVERSE_DIR, START_SEASON
+from decision_lab.studies.nfl_fourth_down.models.types import GameState
 from decision_lab.studies.nfl_fourth_down.models.wp_features import (
+    HALF_SECONDS,
     WP_FEATURE_NAMES,
     _build_wp_features_array,
     _build_wp_features_single,
 )
 from decision_lab.studies.nfl_fourth_down.models.wp_fitting import (
+    TOUCHBACK_YARDLINE_100,
     _build_punt_distributions,
     _fit_conversion_submodel,
     _fit_timeout_submodels,
     _fit_wp_submodel,
 )
+
+FINAL_FOUR_MIN_SECONDS = 240.0
+ONE_SCORE_MARGIN = 8
+MIN_EXACT_PUNT_SAMPLES = 25
 
 
 @dataclass
@@ -38,41 +42,9 @@ class GameDecisionModels:
     conv_beta: np.ndarray  # logistic regression for 4th-down conversion rate
     conv_validation: dict[str, float]
 
-    def predict_wp(
-        self,
-        score_diff: float,
-        game_seconds_remaining: float,
-        yardline_100: float,
-        posteam_spread: float,
-        posteam_timeouts: int,
-        defteam_timeouts: int,
-        down: int = 1,
-        ydstogo: int = 10,
-        total_line: float = 45.0,
-        half_seconds_remaining: float | None = None,
-    ) -> float:
+    def predict_wp(self, state: GameState) -> float:
         """Predict possession team's Win Probability (0..1) including explicit timeout & structural terms."""
-        hsr = (
-            float(half_seconds_remaining)
-            if half_seconds_remaining is not None
-            else (
-                float(game_seconds_remaining - 1800.0)
-                if game_seconds_remaining > 1800.0
-                else float(game_seconds_remaining)
-            )
-        )
-        x = _build_wp_features_single(
-            score_diff=score_diff,
-            gsr=game_seconds_remaining,
-            yardline_100=yardline_100,
-            posteam_spread=posteam_spread,
-            posteam_timeouts=posteam_timeouts,
-            defteam_timeouts=defteam_timeouts,
-            down=down,
-            ydstogo=ydstogo,
-            total_line=total_line,
-            half_seconds_remaining=hsr,
-        )
+        x = _build_wp_features_single(state)
         return float(expit(x @ self.wp_beta))
 
     def close_finish_prob(
@@ -82,19 +54,21 @@ class GameDecisionModels:
         posteam_spread: float,
     ) -> float:
         """Probability the game enters the final 4 minutes within one score (<= 8 pts)."""
-        if game_seconds_remaining > 1800.0:
-            # First-half timeouts do not carry into the 2nd half (separate 2-min drill value)
+        if game_seconds_remaining > HALF_SECONDS:
             return 0.0
-        if game_seconds_remaining <= 240.0:
-            return 1.0 if abs(score_diff) <= 8 else float(np.exp(-((abs(score_diff) - 8.0) / 5.0)))
-        # Positive when the team currently leading is actually the underdog (more comeback risk)
+        if game_seconds_remaining <= FINAL_FOUR_MIN_SECONDS:
+            return (
+                1.0
+                if abs(score_diff) <= ONE_SCORE_MARGIN
+                else float(np.exp(-((abs(score_diff) - ONE_SCORE_MARGIN) / 5.0)))
+            )
         lead_sign = 1.0 if score_diff > 0 else (-1.0 if score_diff < 0 else 0.0)
         leader_spread = lead_sign * posteam_spread
         x = np.array(
             [
                 1.0,
                 abs(score_diff),
-                game_seconds_remaining / 1800.0,
+                game_seconds_remaining / HALF_SECONDS,
                 abs(score_diff) / np.sqrt(max(60.0, game_seconds_remaining - 200.0)),
                 leader_spread / 10.0,
             ],
@@ -106,10 +80,8 @@ class GameDecisionModels:
         self,
         score_diff: float,
         game_seconds_remaining: float,
-        yardline_100: float,
         posteam_spread: float,
         timeouts_before: int,
-        defteam_timeouts: int,
     ) -> float:
         """Option-value marginal Win Probability lost by burning 1 timeout.
 
@@ -117,28 +89,17 @@ class GameDecisionModels:
         scaled by diminishing marginal utility across the 3rd (0.78x), 2nd (1.00x), and
         last (1.28x) remaining timeout.
         """
-        if timeouts_before <= 0 or game_seconds_remaining > 1800.0:
+        if timeouts_before <= 0 or game_seconds_remaining > HALF_SECONDS:
             return 0.0
         p_close = self.close_finish_prob(score_diff, game_seconds_remaining, posteam_spread)
-        # Diminishing marginal return: last TO is worth more than burning #1 of 3
         mult = {3: 0.78, 2: 1.00, 1: 1.28}.get(int(timeouts_before), 1.0)
         return float(p_close * self.late_to_value_wp * mult)
 
-    def expected_punt_wp(
-        self,
-        score_diff: float,
-        game_seconds_remaining: float,
-        yardline_100: int,
-        posteam_spread: float,
-        posteam_timeouts: int,
-        defteam_timeouts: int,
-        total_line: float = 45.0,
-    ) -> dict[str, float]:
-        """Integrate opponent's WP over empirical net-punt landing outcomes from `yardline_100`."""
-        yl_clamped = int(np.clip(round(yardline_100), 30, 80))
-        # Gather empirical distribution within +-2 yards if exact yardline is sparse
+    def expected_punt_wp(self, state: GameState) -> dict[str, float]:
+        """Integrate opponent's WP over empirical net-punt landing outcomes from `state.yardline_100`."""
+        yl_clamped = int(np.clip(round(state.yardline_100), 30, 80))
         samples = self.punt_distributions.get(yl_clamped)
-        if samples is None or len(samples) < 25:
+        if samples is None or len(samples) < MIN_EXACT_PUNT_SAMPLES:
             pooled = [
                 self.punt_distributions[y]
                 for y in range(yl_clamped - 2, yl_clamped + 3)
@@ -149,15 +110,17 @@ class GameDecisionModels:
         opp_wps = np.array(
             [
                 self.predict_wp(
-                    score_diff=-score_diff,
-                    game_seconds_remaining=max(5.0, game_seconds_remaining - 6.0),
-                    yardline_100=float(opp_yl),
-                    posteam_spread=-posteam_spread,
-                    posteam_timeouts=defteam_timeouts,
-                    defteam_timeouts=posteam_timeouts,
-                    down=1,
-                    ydstogo=10,
-                    total_line=total_line,
+                    GameState(
+                        score_diff=-state.score_diff,
+                        game_seconds_remaining=max(5.0, state.game_seconds_remaining - 6.0),
+                        yardline_100=float(opp_yl),
+                        posteam_spread=-state.posteam_spread,
+                        posteam_timeouts=state.defteam_timeouts,
+                        defteam_timeouts=state.posteam_timeouts,
+                        down=1,
+                        ydstogo=10,
+                        total_line=state.total_line,
+                    )
                 )
                 for opp_yl in samples
             ]
@@ -166,7 +129,7 @@ class GameDecisionModels:
             "ewp": float(1.0 - np.mean(opp_wps)),
             "median_opp_own_yd": float(100.0 - np.median(samples)),
             "mean_opp_own_yd": float(100.0 - np.mean(samples)),
-            "touchback_pct": float(100.0 * np.mean(samples == 80.0)),
+            "touchback_pct": float(100.0 * np.mean(samples == TOUCHBACK_YARDLINE_100)),
             "n_punts": int(len(samples)),
         }
 
@@ -193,25 +156,13 @@ class GameDecisionModels:
 
 def fit_game_decision_models(
     fourth_downs: pd.DataFrame,
-    start_season: int = START_SEASON,
-    end_season: int = END_SEASON,
-    nflverse_dir: Path | None = None,
+    wp_plays: pd.DataFrame,
+    close_finish_plays: pd.DataFrame,
+    late_q4_plays: pd.DataFrame,
 ) -> GameDecisionModels:
-    """Fit calibrated outcome-based Win Probability + Timeout Value + Punt + 4th-down models."""
-    base_dir = NFLVERSE_DIR if nflverse_dir is None else nflverse_dir
-    con = duckdb.connect()
-    try:
-        parquet_files = [
-            str(base_dir / f"play_by_play_{s}.parquet")
-            for s in range(start_season, end_season + 1)
-        ]
-        files_sql = "[" + ", ".join(f"'{p}'" for p in parquet_files) + "]"
-
-        beta_full, wp_val = _fit_wp_submodel(con, files_sql)
-        close_finish_beta, late_to_value_wp = _fit_timeout_submodels(con, files_sql)
-    finally:
-        con.close()
-
+    """Fit calibrated outcome-based Win Probability, Timeout Value, Punt, and 4th-down models."""
+    beta_full, wp_val = _fit_wp_submodel(wp_plays)
+    close_finish_beta, late_to_value_wp = _fit_timeout_submodels(close_finish_plays, late_q4_plays)
     punt_dists, punt_tb = _build_punt_distributions(fourth_downs)
     conv_beta, conv_val = _fit_conversion_submodel(fourth_downs)
 
@@ -230,8 +181,9 @@ def fit_game_decision_models(
 
 __all__ = [
     "WP_FEATURE_NAMES",
+    "GameDecisionModels",
+    "GameState",
     "_build_wp_features_array",
     "_build_wp_features_single",
-    "GameDecisionModels",
     "fit_game_decision_models",
 ]

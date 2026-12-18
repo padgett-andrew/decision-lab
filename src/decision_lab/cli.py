@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from pathlib import Path
 
+from decision_lab.schemas import SCHEMAS_DIR, export_all_schemas
 from decision_lab.studies import STUDIES
 from decision_lab.studies.nfl_fourth_down.cli import register_subcommands as register_nfl
 from decision_lab.studies.screening_thresholds.cli import (
@@ -18,6 +20,12 @@ def _cmd_list(_args: argparse.Namespace) -> None:
         print(f"             {study.summary}")
 
 
+def _cmd_export_schemas(args: argparse.Namespace) -> None:
+    written = export_all_schemas(args.out_dir)
+    for path in written:
+        print(f"Exported JSON Schema -> {path}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="decision-lab",
@@ -27,6 +35,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_list = sub.add_parser("list", help="List registered decision and policy studies.")
     p_list.set_defaults(handler=_cmd_list)
+
+    p_schemas = sub.add_parser(
+        "export-schemas",
+        help="Export versioned JSON Schema contracts for web bundle consumers.",
+    )
+    p_schemas.add_argument(
+        "--out-dir",
+        type=Path,
+        default=SCHEMAS_DIR,
+        help="Destination directory for *.schema.json files.",
+    )
+    p_schemas.set_defaults(handler=_cmd_export_schemas)
 
     register_nfl(sub)
     register_screening(sub)

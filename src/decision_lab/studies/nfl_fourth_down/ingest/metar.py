@@ -1,9 +1,8 @@
-"""Historical hourly ASOS/METAR enrichment and stadium wind-vector atmospheric physics."""
+"""Historical hourly ASOS/METAR enrichment for NFL kicking weather data."""
 
 from __future__ import annotations
 
 import io
-import math
 import time
 import urllib.error
 import urllib.parse
@@ -22,67 +21,58 @@ from decision_lab.studies.nfl_fourth_down.config import (
     ensure_dirs,
 )
 from decision_lab.studies.nfl_fourth_down.ingest.nflverse import load_stadiums
+from decision_lab.studies.nfl_fourth_down.models.physics import (
+    R_DRY,
+    R_VAPOR,
+    STANDARD_DOME_AIR_DENSITY,
+    compute_air_density_kg_m3,
+    decompose_wind_vectors,
+)
 
-# Physical constants for moist-air density calculation
-R_DRY = 287.058  # J / (kg * K)
-R_VAPOR = 461.495  # J / (kg * K)
-STANDARD_DOME_AIR_DENSITY = 1.199  # kg/m^3 at 70°F, 45% RH, sea level (29.92 inHg)
+MIN_METAR_CACHE_BYTES = 10_000
+MAX_FETCH_ATTEMPTS = 4
+MIN_ISO_TIMESTAMP_LEN = 16
+TWELVE_HOUR_CUTOFF = 10
+FIRST_HALF_GAME_MIN = 30
 
-
-def compute_air_density_kg_m3(
-    temp_f: float,
-    dewpoint_f: float | None = None,
-    altimeter_inhg: float | None = None,
-    elevation_ft: float = 500.0,
-) -> float:
-    """Compute moist air density (kg/m^3) from temperature, dew point, altimeter, and elevation.
-
-    Uses the barometric formula to convert sea-level altimeter setting to local station pressure,
-    then Magnus-Tetens saturation vapor pressure for moisture correction.
-    """
-    temp_c = (temp_f - 32.0) * 5.0 / 9.0
-    temp_k = temp_c + 273.15
-
-    # Sea-level pressure in Pa (default 29.92 inHg = 101325 Pa)
-    slp_pa = (altimeter_inhg if altimeter_inhg and altimeter_inhg > 25 else 29.92) * 3386.389
-    elev_m = max(0.0, elevation_ft) * 0.3048
-
-    # Station pressure adjusted for stadium elevation
-    p_station_pa = slp_pa * (1.0 - 2.25577e-5 * elev_m) ** 5.25588
-
-    # Vapor pressure from dew point (default ~50% RH if missing)
-    if dewpoint_f is not None and not np.isnan(dewpoint_f):
-        td_c = min(temp_c, (dewpoint_f - 32.0) * 5.0 / 9.0)
-        p_vapor_pa = 610.94 * math.exp((17.625 * td_c) / (td_c + 243.04))
-    else:
-        e_sat_pa = 610.94 * math.exp((17.625 * temp_c) / (temp_c + 243.04))
-        p_vapor_pa = 0.50 * e_sat_pa
-
-    p_dry_pa = max(1000.0, p_station_pa - p_vapor_pa)
-    rho = (p_dry_pa / (R_DRY * temp_k)) + (p_vapor_pa / (R_VAPOR * temp_k))
-    return float(rho)
+_METAR_VALUE_COLS = ("tmpf", "dwpf", "relh", "drct", "wind_mph", "gust_mph", "alti", "p01i")
+_METAR_JOIN_COLS = (
+    ("tmpf", "metar_tmpf"),
+    ("dwpf", "metar_dwpf"),
+    ("relh", "metar_relh"),
+    ("drct", "metar_drct"),
+    ("wind_mph", "metar_wind_mph"),
+    ("gust_mph", "metar_gust_mph"),
+    ("alti", "metar_alti"),
+    ("p01i", "metar_p01i"),
+)
 
 
-def decompose_wind_vectors(
-    wind_mph: float,
-    wind_dir_deg: float | None,
-    stadium_azimuth_deg: float,
-) -> tuple[float, float]:
-    """Decompose wind speed into (crosswind_mph, axial_wind_mph) relative to stadium field axis.
+def _fetch_https_text(url: str, *, timeout: int = 60) -> str:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https":
+        raise ValueError(f"Only https:// URLs are permitted, got scheme {parsed.scheme!r}")
+    req = urllib.request.Request(  # noqa: S310 - scheme explicitly validated as https above
+        url, headers={"User-Agent": "decision-lab/0.2 (research; apadgett.com)"}
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - scheme validated above
+        return resp.read().decode("utf-8", errors="ignore")
 
-    `stadium_azimuth_deg` is the compass heading (0..180) of the field's endzone-to-endzone axis.
-    When wind direction is unknown, returns isotropic RMS expectation (w * sqrt(0.5), w * sqrt(0.5)).
-    """
-    if wind_mph is None or np.isnan(wind_mph) or wind_mph <= 0:
-        return (0.0, 0.0)
-    if wind_dir_deg is None or np.isnan(wind_dir_deg):
-        iso = float(wind_mph) * math.sqrt(0.5)
-        return (iso, iso)
 
-    delta_rad = math.radians(wind_dir_deg - stadium_azimuth_deg)
-    crosswind = abs(float(wind_mph) * math.sin(delta_rad))
-    axial = abs(float(wind_mph) * math.cos(delta_rad))
-    return (crosswind, axial)
+def _parse_iem_metar_csv(raw_csv: str) -> pd.DataFrame | None:
+    df = pd.read_csv(io.StringIO(raw_csv), low_memory=False)
+    if df.empty or "valid" not in df.columns:
+        return None
+    df["valid_utc"] = pd.to_datetime(df["valid"], utc=True, errors="coerce")
+    df = df.dropna(subset=["valid_utc"])
+    df = df[df["valid_utc"].dt.month.isin([9, 10, 11, 12, 1, 2])].copy()
+    for col in ("tmpf", "dwpf", "relh", "drct", "sknt", "alti", "gust", "p01i"):
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    df["wind_mph"] = df["sknt"] * 1.15078
+    df["gust_mph"] = df["gust"] * 1.15078
+    keep = ["station", "valid_utc", *_METAR_VALUE_COLS]
+    return df[[c for c in keep if c in df.columns]].sort_values("valid_utc")
 
 
 def fetch_station_metar(
@@ -94,7 +84,7 @@ def fetch_station_metar(
     """Download hourly ASOS/METAR observations from Iowa Environmental Mesonet and cache as parquet."""
     ensure_dirs()
     dest = METAR_DIR / f"asos_{station}_{start_year}_{end_year}.parquet"
-    if dest.exists() and dest.stat().st_size > 10_000 and not force:
+    if dest.exists() and dest.stat().st_size > MIN_METAR_CACHE_BYTES and not force:
         return dest
 
     params = {
@@ -116,44 +106,16 @@ def fetch_station_metar(
         "report_type": ["3", "4"],
     }
     url = f"{IEM_ASOS_URL}?{urllib.parse.urlencode(params, doseq=True)}"
-    for attempt in range(4):
+    for attempt in range(MAX_FETCH_ATTEMPTS):
         try:
-            req = urllib.request.Request(
-                url, headers={"User-Agent": "decision-lab/0.2 (research; apadgett.com)"}
-            )
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                raw = resp.read().decode("utf-8", errors="ignore")
-            df = pd.read_csv(io.StringIO(raw), low_memory=False)
-            if df.empty or "valid" not in df.columns:
+            parsed_df = _parse_iem_metar_csv(_fetch_https_text(url))
+            if parsed_df is None:
                 return None
-            df["valid_utc"] = pd.to_datetime(df["valid"], utc=True, errors="coerce")
-            df = df.dropna(subset=["valid_utc"])
-            # Filter to NFL season months (Sep-Feb) to keep parquet compact
-            df = df[df["valid_utc"].dt.month.isin([9, 10, 11, 12, 1, 2])].copy()
-            for col in ["tmpf", "dwpf", "relh", "drct", "sknt", "alti", "gust", "p01i"]:
-                if col in df.columns:
-                    df[col] = pd.to_numeric(df[col], errors="coerce")
-            df["wind_mph"] = df["sknt"] * 1.15078
-            df["gust_mph"] = df["gust"] * 1.15078
-            keep = [
-                "station",
-                "valid_utc",
-                "tmpf",
-                "dwpf",
-                "relh",
-                "drct",
-                "wind_mph",
-                "gust_mph",
-                "alti",
-                "p01i",
-            ]
-            df = df[[c for c in keep if c in df.columns]].sort_values("valid_utc")
-            df.to_parquet(dest, index=False)
+            parsed_df.to_parquet(dest, index=False)
             return dest
         except urllib.error.HTTPError as exc:
-            if exc.code in (429, 503) and attempt < 3:
-                wait = 2.0 * (2**attempt)
-                time.sleep(wait)
+            if exc.code in (429, 503) and attempt < MAX_FETCH_ATTEMPTS - 1:
+                time.sleep(2.0 * (2**attempt))
                 continue
             print(f"Warning: failed to fetch METAR for {station}: {exc}")
             return None
@@ -165,24 +127,22 @@ def fetch_station_metar(
 
 def _estimate_play_utc(row: pd.Series) -> pd.Timestamp:
     """Estimate exact UTC timestamp of a play using nflverse `time_of_day`, `start_time`, or game_date."""
-    # 1. Best source: nflverse `time_of_day` (ISO UTC timestamp on recent seasons, e.g., 2026!)
     tod = row.get("time_of_day")
-    if isinstance(tod, str) and len(tod) >= 16 and "T" in tod:
+    if isinstance(tod, str) and len(tod) >= MIN_ISO_TIMESTAMP_LEN and "T" in tod:
         ts = pd.to_datetime(tod, utc=True, errors="coerce")
         if pd.notna(ts):
             return ts
 
-    # 2. Fallback: game_date + start_time (ET) + elapsed game clock offset (~12 min real per 5 min game clock)
     game_date = str(row["game_date"])
     st = row.get("start_time")
-    tz = "America/New_York"  # nflverse start_time is reported in Eastern Time
+    tz = "America/New_York"
     hour, minute = 13, 0
     if isinstance(st, str) and ":" in st:
         parts = st.split(":")
         try:
             hour = int(parts[0])
             minute = int(parts[1])
-            if hour < 10:  # Handle 12-hour format edge cases (e.g., 1:00 -> 13:00)
+            if hour < TWELVE_HOUR_CUTOFF:
                 hour += 12
         except ValueError:
             pass
@@ -190,62 +150,33 @@ def _estimate_play_utc(row: pd.Series) -> pd.Timestamp:
     base_local = pd.Timestamp(f"{game_date} {hour:02d}:{minute:02d}:00", tz=tz)
     gsr = row.get("game_seconds_remaining")
     elapsed_game_min = (3600.0 - float(gsr)) / 60.0 if pd.notna(gsr) else 30.0
-    # ~3.0 real minutes per 1 game minute + 15 min halftime if in 2nd half
-    real_offset_min = elapsed_game_min * 2.8 + (15.0 if elapsed_game_min > 30 else 0.0)
+    real_offset_min = elapsed_game_min * 2.8 + (15.0 if elapsed_game_min > FIRST_HALF_GAME_MIN else 0.0)
     return (base_local + pd.Timedelta(minutes=real_offset_min)).tz_convert("UTC")
 
 
-def enrich_kicks_with_metar(force_fetch: bool = False) -> Path:
-    """Enrich processed kicks with nearest hourly IEM ASOS/METAR obs and atmospheric physics."""
-    ensure_dirs()
-    kicks_path = PROCESSED_DIR / "kicks.parquet"
-    if not kicks_path.exists():
-        raise FileNotFoundError(f"{kicks_path} not found. Run `decision-lab nfl ingest` first.")
-
-    kicks = pd.read_parquet(kicks_path)
-    stadiums = load_stadiums()
-
+def _load_outdoor_metar_frames(stadiums: dict[str, dict], *, force_fetch: bool) -> dict[str, pd.DataFrame]:
     outdoor_stations = sorted(
-        {
-            info["station"]
-            for info in stadiums.values()
-            if info.get("roof") == "outdoors" and info.get("station")
-        }
+        {info["station"] for info in stadiums.values() if info.get("roof") == "outdoors" and info.get("station")}
     )
-    print(
-        f"Fetching/loading IEM ASOS/METAR archives sequentially for {len(outdoor_stations)} outdoor stations..."
-    )
-    station_paths: dict[str, Path | None] = {}
+    print(f"Fetching/loading IEM ASOS/METAR archives sequentially for {len(outdoor_stations)} outdoor stations...")
+    metar_frames: dict[str, pd.DataFrame] = {}
     for st in outdoor_stations:
         dest = METAR_DIR / f"asos_{st}_{START_SEASON}_{END_SEASON + 1}.parquet"
-        already_cached = dest.exists() and dest.stat().st_size > 10_000 and not force_fetch
-        station_paths[st] = fetch_station_metar(st, force=force_fetch)
+        already_cached = dest.exists() and dest.stat().st_size > MIN_METAR_CACHE_BYTES and not force_fetch
+        path = fetch_station_metar(st, force=force_fetch)
         if not already_cached:
             time.sleep(0.6)
-
-    metar_frames: dict[str, pd.DataFrame] = {}
-    for st, path in station_paths.items():
         if path and path.exists():
             df = pd.read_parquet(path)
             if not df.empty:
                 metar_frames[st] = df.sort_values("valid_utc").reset_index(drop=True)
+    return metar_frames
 
-    kicks["play_utc"] = kicks.apply(_estimate_play_utc, axis=1)
 
-    # Merge nearest METAR observation within +-90 minutes for each outdoor station
-    metar_cols = [
-        "metar_tmpf",
-        "metar_dwpf",
-        "metar_relh",
-        "metar_drct",
-        "metar_wind_mph",
-        "metar_gust_mph",
-        "metar_alti",
-        "metar_p01i",
-        "metar_matched",
-    ]
-    for col in metar_cols:
-        kicks[col] = np.nan
+def _merge_station_metar(kicks: pd.DataFrame, metar_frames: dict[str, pd.DataFrame]) -> None:
+    """Attach nearest hourly METAR observation within +-90 minutes per outdoor station in place."""
+    for _, dest_col in _METAR_JOIN_COLS:
+        kicks[dest_col] = np.nan
     kicks["metar_matched"] = 0
 
     for st, mdf in metar_frames.items():
@@ -255,7 +186,6 @@ def enrich_kicks_with_metar(force_fetch: bool = False) -> Path:
         sub = kicks.loc[mask, ["play_utc"]].copy()
         sub["_orig_idx"] = sub.index
         sub = sub.sort_values("play_utc")
-        # Ensure matching datetime precision (ns, UTC)
         sub["play_utc"] = sub["play_utc"].astype("datetime64[ns, UTC]")
         mdf_join = mdf.copy()
         mdf_join["valid_utc"] = mdf_join["valid_utc"].astype("datetime64[ns, UTC]")
@@ -270,54 +200,32 @@ def enrich_kicks_with_metar(force_fetch: bool = False) -> Path:
         ).set_index("_orig_idx")
 
         matched_idx = merged.index[merged["valid_utc"].notna()]
-        kicks.loc[matched_idx, "metar_tmpf"] = merged.loc[matched_idx, "tmpf"]
-        kicks.loc[matched_idx, "metar_dwpf"] = merged.loc[matched_idx, "dwpf"]
-        kicks.loc[matched_idx, "metar_relh"] = merged.loc[matched_idx, "relh"]
-        kicks.loc[matched_idx, "metar_drct"] = merged.loc[matched_idx, "drct"]
-        kicks.loc[matched_idx, "metar_wind_mph"] = merged.loc[matched_idx, "wind_mph"]
-        kicks.loc[matched_idx, "metar_gust_mph"] = merged.loc[matched_idx, "gust_mph"]
-        kicks.loc[matched_idx, "metar_alti"] = merged.loc[matched_idx, "alti"]
-        kicks.loc[matched_idx, "metar_p01i"] = merged.loc[matched_idx, "p01i"]
+        for src_col, dest_col in _METAR_JOIN_COLS:
+            kicks.loc[matched_idx, dest_col] = merged.loc[matched_idx, src_col]
         kicks.loc[matched_idx, "metar_matched"] = 1
 
-    # Construct best-available effective physics variables
-    # Outdoor: prefer METAR where available, fallback to cleaned nflverse temp/wind
-    # Indoor/closed: controlled 70°F, 0 mph wind, local stadium elevation pressure
-    eff_temp = np.where(
-        kicks["is_outdoor"] == 0,
-        70.0,
-        kicks["metar_tmpf"].combine_first(kicks["temp_nfl_clean"]).fillna(58.0),
-    )
-    eff_wind = np.where(
-        kicks["is_outdoor"] == 0,
-        0.0,
-        kicks["metar_wind_mph"].combine_first(kicks["wind_nfl_clean"]).fillna(6.0),
-    )
-    eff_wind_dir = np.where(
-        kicks["is_outdoor"] == 0,
-        np.nan,
-        kicks["metar_drct"].combine_first(kicks["parsed_wind_dir_deg"]),
-    )
-    eff_dwpf = np.where(kicks["is_outdoor"] == 0, 48.0, kicks["metar_dwpf"])
-    eff_alti = np.where(kicks["is_outdoor"] == 0, 29.92, kicks["metar_alti"].fillna(29.92))
+
+def _attach_effective_weather_and_physics(kicks: pd.DataFrame) -> None:
+    """Construct effective indoor/outdoor weather variables, air density, and stadium wind vectors."""
+    is_indoor = kicks["is_outdoor"] == 0
+    eff_temp = np.where(is_indoor, 70.0, kicks["metar_tmpf"].combine_first(kicks["temp_nfl_clean"]).fillna(58.0))
+    eff_wind = np.where(is_indoor, 0.0, kicks["metar_wind_mph"].combine_first(kicks["wind_nfl_clean"]).fillna(6.0))
+    eff_wind_dir = np.where(is_indoor, np.nan, kicks["metar_drct"].combine_first(kicks["parsed_wind_dir_deg"]))
+    eff_dwpf = np.where(is_indoor, 48.0, kicks["metar_dwpf"])
+    eff_alti = np.where(is_indoor, 29.92, kicks["metar_alti"].fillna(29.92))
 
     kicks["eff_temp_f"] = eff_temp
     kicks["eff_wind_mph"] = eff_wind
     kicks["eff_wind_dir_deg"] = eff_wind_dir
     kicks["eff_gust_mph"] = np.where(
-        kicks["is_outdoor"] == 0,
-        0.0,
-        np.where(kicks["metar_gust_mph"].notna(), kicks["metar_gust_mph"], eff_wind),
+        is_indoor, 0.0, np.where(kicks["metar_gust_mph"].notna(), kicks["metar_gust_mph"], eff_wind)
     )
-    kicks["has_precip"] = np.where(
-        kicks["is_outdoor"] == 0, 0, (kicks["metar_p01i"].fillna(0.0) > 0.0).astype(int)
-    )
+    kicks["has_precip"] = np.where(is_indoor, 0, (kicks["metar_p01i"].fillna(0.0) > 0.0).astype(int))
 
-    # Compute air density and stadium-aligned wind vectors
-    air_densities = []
-    crosswinds = []
-    axial_winds = []
-    for t_f, td_f, alti, elev, w_mph, w_dir, az, out in zip(
+    air_densities: list[float] = []
+    crosswinds: list[float] = []
+    axial_winds: list[float] = []
+    rows = zip(
         kicks["eff_temp_f"],
         eff_dwpf,
         eff_alti,
@@ -326,23 +234,24 @@ def enrich_kicks_with_metar(force_fetch: bool = False) -> Path:
         kicks["eff_wind_dir_deg"],
         kicks["azimuth_deg"],
         kicks["is_outdoor"],
-    ):
-        rho = compute_air_density_kg_m3(
-            float(t_f),
-            None if pd.isna(td_f) else float(td_f),
-            None if pd.isna(alti) else float(alti),
-            float(elev),
-        )
-        air_densities.append(rho)
-        if out == 0:
-            crosswinds.append(0.0)
-            axial_winds.append(0.0)
-        else:
-            cw, aw = decompose_wind_vectors(
-                float(w_mph), None if pd.isna(w_dir) else float(w_dir), float(az)
+        strict=True,
+    )
+    for t_f, td_f, alti, elev, w_mph, w_dir, az, out in rows:
+        air_densities.append(
+            compute_air_density_kg_m3(
+                float(t_f),
+                None if pd.isna(td_f) else float(td_f),
+                None if pd.isna(alti) else float(alti),
+                float(elev),
             )
-            crosswinds.append(cw)
-            axial_winds.append(aw)
+        )
+        cw, aw = (
+            (0.0, 0.0)
+            if out == 0
+            else decompose_wind_vectors(float(w_mph), None if pd.isna(w_dir) else float(w_dir), float(az))
+        )
+        crosswinds.append(cw)
+        axial_winds.append(aw)
 
     kicks["air_density_kg_m3"] = air_densities
     kicks["air_density_pct_vs_dome"] = (
@@ -351,6 +260,22 @@ def enrich_kicks_with_metar(force_fetch: bool = False) -> Path:
     kicks["crosswind_mph"] = crosswinds
     kicks["axial_wind_mph"] = axial_winds
 
+
+def enrich_kicks_with_metar(force_fetch: bool = False) -> Path:
+    """Enrich processed kicks with nearest hourly IEM ASOS/METAR obs and atmospheric physics."""
+    ensure_dirs()
+    kicks_path = PROCESSED_DIR / "kicks.parquet"
+    if not kicks_path.exists():
+        raise FileNotFoundError(f"{kicks_path} not found. Run `decision-lab nfl ingest` first.")
+
+    kicks = pd.read_parquet(kicks_path)
+    stadiums = load_stadiums()
+    metar_frames = _load_outdoor_metar_frames(stadiums, force_fetch=force_fetch)
+
+    kicks["play_utc"] = kicks.apply(_estimate_play_utc, axis=1)
+    _merge_station_metar(kicks, metar_frames)
+    _attach_effective_weather_and_physics(kicks)
+
     out_path = PROCESSED_DIR / "kicks_enriched.parquet"
     kicks.to_parquet(out_path, index=False)
 
@@ -358,6 +283,17 @@ def enrich_kicks_with_metar(force_fetch: bool = False) -> Path:
     matched_n = int(((kicks["is_outdoor"] == 1) & (kicks["metar_matched"] == 1)).sum())
     print(
         f"Enriched {len(kicks):,} kicks -> {out_path.name} "
-        f"(METAR matched {matched_n:,}/{outdoor_n:,} outdoor kicks = {100*matched_n/max(1,outdoor_n):.1f}%)"
+        f"(METAR matched {matched_n:,}/{outdoor_n:,} outdoor kicks = {100 * matched_n / max(1, outdoor_n):.1f}%)"
     )
     return out_path
+
+
+__all__ = [
+    "R_DRY",
+    "R_VAPOR",
+    "STANDARD_DOME_AIR_DENSITY",
+    "compute_air_density_kg_m3",
+    "decompose_wind_vectors",
+    "enrich_kicks_with_metar",
+    "fetch_station_metar",
+]

@@ -41,3 +41,12 @@ def test_cli_screening_export_and_presets(tmp_path, capsys) -> None:
     main(["screening", "export", "--out", str(out_file)])
     assert out_file.exists()
     assert out_file.stat().st_size < 51_200
+
+
+def test_cli_export_schemas_writes_versioned_contracts(tmp_path, capsys) -> None:
+    main(["export-schemas", "--out-dir", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "nfl-fourth-down.v1.schema.json" in out
+    assert "screening-thresholds.v1.schema.json" in out
+    assert (tmp_path / "nfl-fourth-down.v1.schema.json").is_file()
+    assert (tmp_path / "screening-thresholds.v1.schema.json").is_file()

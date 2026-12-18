@@ -141,8 +141,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         short_name="Whole-Body MRI",
         domain="Clinical Screening",
         tagline=(
-            "~31% incidentaloma rate vs. 1.5% base rate: PPV collapses to 4.1% and scanning "
-            "destroys net value."
+            "~31% incidentaloma rate vs. 1.5% base rate: PPV collapses to 4.1% and scanning destroys net value."
         ),
         summary=(
             "Meta-analyses of elective whole-body MRI in asymptomatic adults find ~30–32% with "
