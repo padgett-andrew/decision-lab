@@ -7,6 +7,12 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.special import expit
 
+FOURTH_DOWN = 4
+END_OF_HALF_SECONDS = 25
+WARM_OUTDOOR_TEMP_F = 50
+COLD_OUTDOOR_TEMP_F = 35
+LONG_COLD_KICK_YARDS = 58.0
+
 
 def _fit_laplace_given_tau(
     X: np.ndarray,
@@ -31,7 +37,6 @@ def _fit_laplace_given_tau(
         beta = phi[:p]
         theta = phi[p:]
         eta = X @ beta + theta[kicker_idx]
-        # Stable log(1 + exp(eta))
         log1pexp = np.logaddexp(0.0, eta)
         nll = float(np.sum(log1pexp - y * eta))
         penalty = 0.5 * float(np.sum(prior_prec * (phi**2)))
@@ -62,12 +67,10 @@ def _fit_laplace_given_tau(
     Xw = X * w[:, None]
     H[:p, :p] = X.T @ Xw + np.diag(prior_prec[:p])
 
-    # Cross block X^T W Z (p x K)
     for j in range(p):
         H[j, p:] = np.bincount(kicker_idx, weights=Xw[:, j], minlength=n_kickers)
     H[p:, :p] = H[:p, p:].T
 
-    # Diagonal kicker block
     k_weights = np.bincount(kicker_idx, weights=w, minlength=n_kickers)
     H[p:, p:] = np.diag(k_weights + inv_tau2)
 
@@ -76,19 +79,16 @@ def _fit_laplace_given_tau(
         raise RuntimeError("Non-positive-definite Hessian in Laplace approximation.")
 
     log_post_at_map = -float(res.fun)
-    # Laplace approximation to log marginal likelihood (up to additive constant independent of tau)
     log_marg_lik = log_post_at_map - 0.5 * logdet_H - n_kickers * np.log(tau)
     return beta_hat, theta_hat, H, float(log_marg_lik)
 
 
-def _compute_calibration_bins(
-    y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 8
-) -> list[dict[str, float]]:
+def _compute_calibration_bins(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 8) -> list[dict[str, float]]:
     """Compute quantile calibration bins for reliability diagram."""
     quantiles = np.linspace(0.0, 1.0, n_bins + 1)
     edges = np.unique(np.quantile(y_prob, quantiles))
     bins: list[dict[str, float]] = []
-    for lo, hi in zip(edges[:-1], edges[1:]):
+    for lo, hi in zip(edges[:-1], edges[1:], strict=True):
         mask = (y_prob >= lo) & (y_prob <= hi if hi == edges[-1] else y_prob < hi)
         if mask.sum() == 0:
             continue
@@ -102,59 +102,56 @@ def _compute_calibration_bins(
     return bins
 
 
+def _bucket_stats(sub: pd.DataFrame, label: str) -> dict:
+    n = len(sub)
+    n_fg = int(sub["attempted_fg"].sum())
+    n_made = int(((sub["attempted_fg"] == 1) & (sub["field_goal_result"] == "made")).sum())
+    return {
+        "bucket": label,
+        "fourth_downs": n,
+        "fg_attempts": n_fg,
+        "attempt_rate_pct": round(100.0 * n_fg / n, 1) if n else 0.0,
+        "fg_make_rate_pct": round(100.0 * n_made / n_fg, 1) if n_fg else None,
+    }
+
+
 def _compute_selection_diagnostics(
     fourth_downs: pd.DataFrame, kicks: pd.DataFrame
 ) -> dict[str, float | list[dict]]:
     """Quantify coach attempt-selection bias on 4th downs in 52–63 yd FG range (opp 35–46)."""
     fd = fourth_downs[
-        (fourth_downs["down"] == 4)
+        (fourth_downs["down"] == FOURTH_DOWN)
         & (fourth_downs["yardline_100"].between(35, 46))
         & (fourth_downs["play_type"].isin(["punt", "field_goal", "pass", "run"]))
     ].copy()
     fd["attempted_fg"] = (fd["play_type"] == "field_goal").astype(int)
     fd["fg_dist"] = fd["yardline_100"] + 17.0
-    fd["is_eoh"] = (fd["half_seconds_remaining"].fillna(999) <= 25).astype(int)
+    fd["is_eoh"] = (fd["half_seconds_remaining"].fillna(999) <= END_OF_HALF_SECONDS).astype(int)
 
-    # Compare attempt rate in 57-61 yd range (opp 40-44) by dome vs outdoor warm vs outdoor cold
     long_fd = fd[(fd["yardline_100"].between(40, 44)) & (fd["is_eoh"] == 0)]
 
-    def bucket_stats(sub: pd.DataFrame, label: str) -> dict:
-        n = len(sub)
-        n_fg = int(sub["attempted_fg"].sum())
-        n_made = int(((sub["attempted_fg"] == 1) & (sub["field_goal_result"] == "made")).sum())
-        return {
-            "bucket": label,
-            "fourth_downs": n,
-            "fg_attempts": n_fg,
-            "attempt_rate_pct": round(100.0 * n_fg / n, 1) if n else 0.0,
-            "fg_make_rate_pct": round(100.0 * n_made / n_fg, 1) if n_fg else None,
-        }
-
     buckets = [
-        bucket_stats(long_fd[long_fd["is_outdoor"] == 0], "Dome / Closed Roof"),
-        bucket_stats(
-            long_fd[(long_fd["is_outdoor"] == 1) & (long_fd["temp_nfl_clean"] >= 50)],
+        _bucket_stats(long_fd[long_fd["is_outdoor"] == 0], "Dome / Closed Roof"),
+        _bucket_stats(
+            long_fd[(long_fd["is_outdoor"] == 1) & (long_fd["temp_nfl_clean"] >= WARM_OUTDOOR_TEMP_F)],
             "Outdoor >= 50°F",
         ),
-        bucket_stats(
+        _bucket_stats(
             long_fd[(long_fd["is_outdoor"] == 1) & (long_fd["temp_nfl_clean"].between(36, 49))],
             "Outdoor 36–49°F",
         ),
-        bucket_stats(
-            long_fd[(long_fd["is_outdoor"] == 1) & (long_fd["temp_nfl_clean"] <= 35)],
+        _bucket_stats(
+            long_fd[(long_fd["is_outdoor"] == 1) & (long_fd["temp_nfl_clean"] <= COLD_OUTDOOR_TEMP_F)],
             "Outdoor <= 35°F",
         ),
     ]
 
-    # Share of 58+ yd <=35°F kicks that were end-of-half freebies
     cold_long = kicks[
         (kicks["is_outdoor"] == 1)
-        & (kicks["eff_temp_f"] <= 35.0)
-        & (kicks["kick_distance"] >= 58.0)
+        & (kicks["eff_temp_f"] <= float(COLD_OUTDOOR_TEMP_F))
+        & (kicks["kick_distance"] >= LONG_COLD_KICK_YARDS)
     ]
-    eoh_share = (
-        round(100.0 * float(cold_long["is_end_of_half"].mean()), 1) if len(cold_long) else 0.0
-    )
+    eoh_share = round(100.0 * float(cold_long["is_end_of_half"].mean()), 1) if len(cold_long) else 0.0
 
     return {
         "range_label": "4th downs from opp 40–44 (57–61 yd FG range), non-end-of-half, 2016–2026",
@@ -164,7 +161,7 @@ def _compute_selection_diagnostics(
 
 
 __all__ = [
-    "_fit_laplace_given_tau",
     "_compute_calibration_bins",
     "_compute_selection_diagnostics",
+    "_fit_laplace_given_tau",
 ]

@@ -6,6 +6,35 @@ import argparse
 from pathlib import Path
 
 from decision_lab.config import DEFAULT_WEB_DATA_DIR
+from decision_lab.studies.nfl_fourth_down.export.web_bundle import export_web_bundle
+from decision_lab.studies.nfl_fourth_down.ingest.datasets import (
+    load_enriched_tables,
+    load_wp_training_datasets,
+    save_model_bundle,
+)
+from decision_lab.studies.nfl_fourth_down.ingest.metar import enrich_kicks_with_metar
+from decision_lab.studies.nfl_fourth_down.ingest.nflverse import build_base_tables
+from decision_lab.studies.nfl_fourth_down.models.pipeline import fit_all_models
+
+
+def run_fit_pipeline() -> Path:
+    """Load cached parquet tables, fit pure statistical models, and persist models.pkl."""
+    kicks, fourth_downs = load_enriched_tables()
+    wp_plays, close_finish_plays, late_q4_plays = load_wp_training_datasets()
+
+    print("Fitting Hierarchical Bayesian kick-make, WP, Timeout, Punt, and 4th-Down models...")
+    bundle = fit_all_models(kicks, fourth_downs, wp_plays, close_finish_plays, late_q4_plays)
+    kick_model = bundle["kick_model"]
+    game_models = bundle["game_models"]
+
+    print("  Kick train metrics:", kick_model.train_metrics)
+    print("  Kick 2024-2026 walk-forward validation:", kick_model.validation_metrics)
+    print("  WP 2024-2026 walk-forward validation:", game_models.wp_validation)
+    print("  4th-down conv 2024-2026 walk-forward validation:", game_models.conv_validation)
+
+    out_path = save_model_bundle(bundle)
+    print(f"Saved fitted model bundle -> {out_path}")
+    return out_path
 
 
 def register_subcommands(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -33,18 +62,10 @@ def register_subcommands(subparsers: argparse._SubParsersAction[argparse.Argumen
 def dispatch(args: argparse.Namespace) -> None:
     """Execute the selected `decision-lab nfl` action."""
     if args.nfl_cmd == "ingest":
-        from decision_lab.studies.nfl_fourth_down.ingest.nflverse import build_base_tables
-
         build_base_tables()
     elif args.nfl_cmd == "enrich-metar":
-        from decision_lab.studies.nfl_fourth_down.ingest.metar import enrich_kicks_with_metar
-
         enrich_kicks_with_metar(force_fetch=args.force)
     elif args.nfl_cmd == "fit":
-        from decision_lab.studies.nfl_fourth_down.models.pipeline import run_all_models
-
-        run_all_models()
+        run_fit_pipeline()
     elif args.nfl_cmd == "export":
-        from decision_lab.studies.nfl_fourth_down.export.web_bundle import export_web_bundle
-
         export_web_bundle(args.out)

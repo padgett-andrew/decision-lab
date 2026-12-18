@@ -9,6 +9,7 @@ dependencies = [
     "numpy>=2.1.0",
     "pandas>=2.2.0",
     "pyarrow>=18.0.0",
+    "pydantic>=2.10.0",
     "scipy>=1.14.0",
 ]
 
@@ -17,6 +18,8 @@ decision-lab = "decision_lab.cli:main"
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.3",
+    "jsonschema>=4.23.0",
     "pytest>=8.3.0",
     "ruff>=0.9.0",
 ]
@@ -33,7 +36,89 @@ line-length = 115
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "W", "UP"]
+select = ["E", "F", "I", "W", "UP", "B", "C90", "PL", "SIM", "TID", "S", "ARG"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+max-args = 6
+max-branches = 12
+max-returns = 6
+max-statements = 50
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "PLR2004", "S301", "ARG001", "ARG002"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.importlinter]
+root_package = "decision_lab"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Studies are independent (zero cross-study imports)"
+type = "independence"
+modules = [
+    "decision_lab.studies.nfl_fourth_down",
+    "decision_lab.studies.screening_thresholds",
+]
+
+[[tool.importlinter.contracts]]
+name = "Top-level workspace layers"
+type = "layers"
+layers = [
+    "decision_lab.cli",
+    "decision_lab.studies",
+    "decision_lab.schemas",
+    "decision_lab.core | decision_lab.config",
+]
+
+[[tool.importlinter.contracts]]
+name = "NFL study internal layers (cli -> export -> ingest -> models -> config)"
+type = "layers"
+layers = [
+    "decision_lab.studies.nfl_fourth_down.cli",
+    "decision_lab.studies.nfl_fourth_down.export",
+    "decision_lab.studies.nfl_fourth_down.ingest",
+    "decision_lab.studies.nfl_fourth_down.models",
+    "decision_lab.studies.nfl_fourth_down.config",
+]
+
+[[tool.importlinter.contracts]]
+name = "Screening study internal layers (cli -> export -> calibration|presets -> models|citations)"
+type = "layers"
+layers = [
+    "decision_lab.studies.screening_thresholds.cli",
+    "decision_lab.studies.screening_thresholds.export",
+    "decision_lab.studies.screening_thresholds.calibration | decision_lab.studies.screening_thresholds.presets",
+    "decision_lab.studies.screening_thresholds.models | decision_lab.studies.screening_thresholds.citations",
+]
+
+[[tool.importlinter.contracts]]
+name = "Core and study models remain pure (no ingest, export, network, DuckDB, or pickle I/O)"
+type = "forbidden"
+source_modules = [
+    "decision_lab.core",
+    "decision_lab.studies.nfl_fourth_down.models",
+    "decision_lab.studies.screening_thresholds.models",
+    "decision_lab.studies.screening_thresholds.calibration",
+]
+forbidden_modules = [
+    "decision_lab.studies.nfl_fourth_down.ingest",
+    "decision_lab.studies.nfl_fourth_down.export",
+    "decision_lab.studies.screening_thresholds.export",
+    "httpx",
+    "urllib",
+    "duckdb",
+    "pyarrow",
+    "pickle",
+]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
+addopts = ["--import-mode=importlib"]

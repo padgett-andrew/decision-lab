@@ -16,6 +16,11 @@ from decision_lab.core.evaluation import (
 )
 from decision_lab.studies.screening_thresholds.models import CostStructure
 
+MIN_AUC = 0.5
+MAX_AUC = 0.999
+MIN_SAMPLES = 500
+MIN_BOOTSTRAP = 50
+
 
 @dataclass(frozen=True)
 class BinormalScenario:
@@ -32,12 +37,12 @@ class BinormalScenario:
     def __post_init__(self) -> None:
         if not (0.0 < self.prevalence < 1.0):
             raise ValueError(f"prevalence must be in (0, 1), got {self.prevalence}")
-        if not (0.5 < self.auc < 0.999):
-            raise ValueError(f"auc must be in (0.5, 0.999), got {self.auc}")
-        if self.n_samples < 500:
-            raise ValueError(f"n_samples must be >= 500, got {self.n_samples}")
-        if self.n_bootstrap < 50:
-            raise ValueError(f"n_bootstrap must be >= 50, got {self.n_bootstrap}")
+        if not (MIN_AUC < self.auc < MAX_AUC):
+            raise ValueError(f"auc must be in ({MIN_AUC}, {MAX_AUC}), got {self.auc}")
+        if self.n_samples < MIN_SAMPLES:
+            raise ValueError(f"n_samples must be >= {MIN_SAMPLES}, got {self.n_samples}")
+        if self.n_bootstrap < MIN_BOOTSTRAP:
+            raise ValueError(f"n_bootstrap must be >= {MIN_BOOTSTRAP}, got {self.n_bootstrap}")
 
     @property
     def mu(self) -> float:
@@ -120,44 +125,35 @@ def _summary_to_dict(summary: DecisionSummary) -> dict[str, float | int]:
     }
 
 
-def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> dict:
-    """Simulate a binormal screening cohort and compare calibration & operating thresholds."""
-    cfg = scenario or BinormalScenario()
-    costs = cfg.costs
-    mu = cfg.mu
-    p_star = costs.decision_threshold
-
-    rng = np.random.default_rng(cfg.seed)
-    # Stratified exact base-rate count avoids tiny-sample Monte Carlo noise in prevalence
-    n_pos = max(1, int(round(cfg.n_samples * cfg.prevalence)))
-    n_neg = cfg.n_samples - n_pos
-    y = np.concatenate([np.ones(n_pos, dtype=int), np.zeros(n_neg, dtype=int)])
-    scores = np.concatenate([rng.normal(mu, 1.0, size=n_pos), rng.normal(0.0, 1.0, size=n_neg)])
-
-    # Three probability forecasts on the identical cohort
-    q_bayes = bayes_posterior_from_score(scores, prevalence=cfg.prevalence, mu=mu)
+def _score_probability_forecasts(
+    y: np.ndarray,
+    scores: np.ndarray,
+    q_bayes: np.ndarray,
+    cfg: BinormalScenario,
+) -> list[dict[str, float | str]]:
+    """Compare proper scoring rules across calibrated Bayes, constant prior, and balanced-sample forecasts."""
     q_base = np.full_like(q_bayes, cfg.prevalence)
-    # Classic ML bug: logistic model trained on 50/50 balanced sample without prior-odds shift
-    q_balanced = np.asarray(expit(mu * scores - 0.5 * mu**2), dtype=float)
-
-    prob_scoring = []
-    for key, label, probs in [
+    q_balanced = np.asarray(expit(cfg.mu * scores - 0.5 * cfg.mu**2), dtype=float)
+    forecasts = [
         ("calibrated_bayes", "Calibrated Bayes Posterior", q_bayes),
         ("base_rate_only", "Constant Base-Rate Prior", q_base),
         ("balanced_uncalibrated", "Balanced-Sample Score (No Prior Shift)", q_balanced),
-    ]:
-        prob_scoring.append(
-            {
-                "model": key,
-                "label": label,
-                "brier_score": round(brier_score(y, probs), 6),
-                "log_loss": round(log_loss(y, probs), 6),
-                "mean_predicted": round(float(np.mean(probs)), 5),
-                "observed_rate": round(float(np.mean(y)), 5),
-            }
-        )
+    ]
+    return [
+        {
+            "model": key,
+            "label": label,
+            "brier_score": round(brier_score(y, probs), 6),
+            "log_loss": round(log_loss(y, probs), 6),
+            "mean_predicted": round(float(np.mean(probs)), 5),
+            "observed_rate": round(float(np.mean(y)), 5),
+        }
+        for key, label, probs in forecasts
+    ]
 
-    # Identify F1-maximizing threshold over a dense quantile/grid of calibrated probabilities
+
+def _find_f1_optimal_threshold(y: np.ndarray, q_bayes: np.ndarray, costs: CostStructure) -> float:
+    """Identify F1-maximizing probability threshold over a dense log/linear grid."""
     f1_grid = np.unique(np.concatenate([np.geomspace(0.002, 0.90, 120), np.linspace(0.05, 0.90, 86)]))
     best_f1 = -1.0
     p_f1 = 0.5
@@ -166,24 +162,22 @@ def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> d
         if m["f1"] > best_f1:
             best_f1 = m["f1"]
             p_f1 = float(pt)
+    return p_f1
 
-    # Youden's J optimum on symmetric binormal ROC occurs at s = mu / 2 -> q_bayes(mu / 2) = p
-    s_youden = 0.5 * mu
-    p_youden = float(bayes_posterior_from_score(np.array([s_youden]), prevalence=cfg.prevalence, mu=mu)[0])
 
-    policy_specs: list[tuple[str, str, float]] = [
-        ("cost_optimal", "Bayes Cost-Optimal (q >= p*)", p_star),
-        ("accuracy_optimal", "Accuracy-Maximizing (q >= 0.50)", 0.50),
-        ("f1_optimal", "F1-Maximizing Threshold", p_f1),
-        ("youden_j", "Youden's J (Se + Sp - 1)", p_youden),
-        ("never_intervene", "Never Intervene (Baseline)", 1.01),
-    ]
-
-    # Exact paired nonparametric bootstrap via multinomial resampling over unique utility profiles
+def _evaluate_threshold_policies(
+    y: np.ndarray,
+    q_bayes: np.ndarray,
+    policy_specs: list[tuple[str, str, float]],
+    cfg: BinormalScenario,
+) -> list[dict]:
+    """Evaluate threshold policies with exact paired multinomial bootstrap credible intervals."""
     n = len(y)
+    costs = cfg.costs
     policy_keys = [key for key, _, _ in policy_specs]
     util_cols: list[np.ndarray] = []
     policy_metrics: dict[str, dict[str, float]] = {}
+
     for key, _, pt in policy_specs:
         preds = (q_bayes >= pt).astype(int)
         policy_metrics[key] = _evaluate_binary_decisions(y, preds, costs)
@@ -195,9 +189,7 @@ def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> d
     boot_rng = np.random.default_rng(cfg.seed + 1)
     multi_counts = boot_rng.multinomial(n, probs, size=cfg.n_bootstrap)
     mean_utils = (multi_counts @ unique_rows) * (1000.0 / float(n))
-    boot_draws: dict[str, np.ndarray] = {
-        key: mean_utils[:, idx] for idx, key in enumerate(policy_keys)
-    }
+    boot_draws = {key: mean_utils[:, idx] for idx, key in enumerate(policy_keys)}
 
     ev_vs_never = expected_value_comparison(boot_draws, baseline="never_intervene", ci=0.90)
     ev_vs_acc = expected_value_comparison(boot_draws, baseline="accuracy_optimal", ci=0.90)
@@ -206,7 +198,7 @@ def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> d
     for key, label, pt in policy_specs:
         m = policy_metrics[key]
         clamped_pt = min(1.0, pt)
-        s_cut = score_threshold_from_prob(clamped_pt, prevalence=cfg.prevalence, mu=mu)
+        s_cut = score_threshold_from_prob(clamped_pt, prevalence=cfg.prevalence, mu=cfg.mu)
         policies_out.append(
             {
                 "policy": key,
@@ -221,21 +213,23 @@ def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> d
                 "flag_rate": round(m["flag_rate"], 4),
                 "expected_loss": round(m["expected_loss"], 5),
                 "expected_loss_per_1000": round(m["expected_loss_per_1000"], 2),
-                "ev_gain_vs_never_per_1000": (
-                    _summary_to_dict(ev_vs_never[key]) if key in ev_vs_never else None
-                ),
-                "ev_gain_vs_accuracy_per_1000": (
-                    _summary_to_dict(ev_vs_acc[key]) if key in ev_vs_acc else None
-                ),
+                "ev_gain_vs_never_per_1000": (_summary_to_dict(ev_vs_never[key]) if key in ev_vs_never else None),
+                "ev_gain_vs_accuracy_per_1000": (_summary_to_dict(ev_vs_acc[key]) if key in ev_vs_acc else None),
             }
         )
+    return policies_out
 
-    # Compact 19-point columnar sweep over probability thresholds for charting loss vs. accuracy/F1
+
+def _build_threshold_sweep(
+    y: np.ndarray,
+    q_bayes: np.ndarray,
+    costs: CostStructure,
+    p_star: float,
+    p_f1: float,
+) -> dict[str, list[float]]:
+    """Build compact 19-point columnar sweep over probability thresholds for charting."""
     sweep_pts = np.unique(
-        np.round(
-            np.concatenate([np.geomspace(0.002, 0.85, 16), np.array([p_star, p_f1, 0.50])]),
-            5,
-        )
+        np.round(np.concatenate([np.geomspace(0.002, 0.85, 16), np.array([p_star, p_f1, 0.50])]), 5)
     )
     sweep_cols: dict[str, list[float]] = {
         "prob_threshold": [],
@@ -255,6 +249,34 @@ def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> d
         sweep_cols["accuracy"].append(round(m["accuracy"], 4))
         sweep_cols["f1"].append(round(m["f1"], 4))
         sweep_cols["expected_loss_per_1000"].append(round(m["expected_loss_per_1000"], 2))
+    return sweep_cols
+
+
+def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> dict:
+    """Simulate a binormal screening cohort and compare calibration & operating thresholds."""
+    cfg = scenario or BinormalScenario()
+    costs = cfg.costs
+    mu = cfg.mu
+    p_star = costs.decision_threshold
+
+    rng = np.random.default_rng(cfg.seed)
+    n_pos = max(1, int(round(cfg.n_samples * cfg.prevalence)))
+    n_neg = cfg.n_samples - n_pos
+    y = np.concatenate([np.ones(n_pos, dtype=int), np.zeros(n_neg, dtype=int)])
+    scores = np.concatenate([rng.normal(mu, 1.0, size=n_pos), rng.normal(0.0, 1.0, size=n_neg)])
+
+    q_bayes = bayes_posterior_from_score(scores, prevalence=cfg.prevalence, mu=mu)
+    prob_scoring = _score_probability_forecasts(y, scores, q_bayes, cfg)
+
+    p_f1 = _find_f1_optimal_threshold(y, q_bayes, costs)
+    p_youden = float(bayes_posterior_from_score(np.array([0.5 * mu]), prevalence=cfg.prevalence, mu=mu)[0])
+    policy_specs: list[tuple[str, str, float]] = [
+        ("cost_optimal", "Bayes Cost-Optimal (q >= p*)", p_star),
+        ("accuracy_optimal", "Accuracy-Maximizing (q >= 0.50)", 0.50),
+        ("f1_optimal", "F1-Maximizing Threshold", p_f1),
+        ("youden_j", "Youden's J (Se + Sp - 1)", p_youden),
+        ("never_intervene", "Never Intervene (Baseline)", 1.01),
+    ]
 
     return {
         "scenario": {
@@ -269,6 +291,6 @@ def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> d
             "seed": cfg.seed,
         },
         "probability_scoring": prob_scoring,
-        "threshold_policies": policies_out,
-        "threshold_sweep": sweep_cols,
+        "threshold_policies": _evaluate_threshold_policies(y, q_bayes, policy_specs, cfg),
+        "threshold_sweep": _build_threshold_sweep(y, q_bayes, costs, p_star, p_f1),
     }

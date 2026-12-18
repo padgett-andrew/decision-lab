@@ -13,9 +13,7 @@ END_SEASON = 2026
 MODERN_ERA_START = 2021
 TRAIN_CUTOFF_SEASON = 2023  # Walk-forward validation: train <= 2023, test 2024..2026
 
-NFLVERSE_PBP_URL = (
-    "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_{season}.parquet"
-)
+NFLVERSE_PBP_URL = "https://github.com/nflverse/nflverse-data/releases/download/pbp/play_by_play_{season}.parquet"
 IEM_ASOS_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 
 

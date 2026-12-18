@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from decision_lab.schemas import SCREENING_SCHEMA_VERSION, ScreeningWebBundle
 from decision_lab.studies.screening_thresholds.calibration import evaluate_binormal_calibration
 from decision_lab.studies.screening_thresholds.models import (
     DiagnosticMetrics,
@@ -83,9 +84,7 @@ def _build_preset_entry(preset: ScreeningPreset) -> dict:
     )
 
     losses_indep = expected_loss_all_regimes(p, preset.test1, preset.test2, preset.costs, rho=0.0)
-    losses_def = expected_loss_all_regimes(
-        p, preset.test1, preset.test2, preset.costs, rho=preset.default_rho
-    )
+    losses_def = expected_loss_all_regimes(p, preset.test1, preset.test2, preset.costs, rho=preset.default_rho)
     p_test, p_star, p_treat = single_test_thresholds(preset.test1, preset.costs)
 
     intervals_def = [
@@ -153,15 +152,11 @@ def _build_preset_entry(preset: ScreeningPreset) -> dict:
             },
             "optimal_regime_independent": optimal_regime(losses_indep),
             "optimal_regime_default_rho": optimal_regime(losses_def),
-            "single_vs_never_delta": round(
-                losses_indep["single_test"] - losses_indep["never_test"], 5
-            ),
+            "single_vs_never_delta": round(losses_indep["single_test"] - losses_indep["never_test"], 5),
             "two_stage_savings_independent": round(
                 losses_indep["single_test"] - losses_indep["two_stage_confirm"], 5
             ),
-            "two_stage_savings_default_rho": round(
-                losses_def["single_test"] - losses_def["two_stage_confirm"], 5
-            ),
+            "two_stage_savings_default_rho": round(losses_def["single_test"] - losses_def["two_stage_confirm"], 5),
             "intervals_default_rho": intervals_def,
         },
     }
@@ -185,15 +180,9 @@ def _build_prevalence_curves() -> dict:
 
         for p in p_grid:
             m1 = compute_diagnostic_metrics(p, preset.test1.sensitivity, preset.test1.specificity)
-            m2i = compute_diagnostic_metrics(
-                p, two_indep.effective_sensitivity, two_indep.effective_specificity
-            )
-            m2r = compute_diagnostic_metrics(
-                p, two_def.effective_sensitivity, two_def.effective_specificity
-            )
-            losses = expected_loss_all_regimes(
-                p, preset.test1, preset.test2, preset.costs, rho=preset.default_rho
-            )
+            m2i = compute_diagnostic_metrics(p, two_indep.effective_sensitivity, two_indep.effective_specificity)
+            m2r = compute_diagnostic_metrics(p, two_def.effective_sensitivity, two_def.effective_specificity)
+            losses = expected_loss_all_regimes(p, preset.test1, preset.test2, preset.costs, rho=preset.default_rho)
             ppv_single.append(round(m1.ppv, 4))
             ppv_two_indep.append(round(m2i.ppv, 4))
             ppv_two_rho.append(round(m2r.ppv, 4))
@@ -234,9 +223,7 @@ def _build_rho_attenuation_table() -> dict:
             m = compute_diagnostic_metrics(
                 p, two.effective_sensitivity, two.effective_specificity, cohort_size=COHORT_SIZE
             )
-            losses = expected_loss_all_regimes(
-                p, preset.test1, preset.test2, preset.costs, rho=rho
-            )
+            losses = expected_loss_all_regimes(p, preset.test1, preset.test2, preset.costs, rho=rho)
             eff_se.append(round(two.effective_sensitivity, 4))
             eff_sp.append(round(two.effective_specificity, 5))
             ppv_arr.append(round(m.ppv, 4))
@@ -257,16 +244,13 @@ def _build_rho_attenuation_table() -> dict:
 
 
 def build_screening_bundle() -> dict:
-    """Assemble the complete, deterministic Study 02 JSON payload (< 50 KB)."""
-    return {
+    """Assemble and contract-validate the complete, deterministic Study 02 JSON payload (< 50 KB)."""
+    payload = {
         "meta": {
             "study_slug": "screening_thresholds",
             "title": "Why More Tests Is Bad, Actually",
-            "subtitle": (
-                "Base rates, asymmetric error costs, and why correlated tests erode "
-                "confirmatory value."
-            ),
-            "schema_version": "1.0.0",
+            "subtitle": ("Base rates, asymmetric error costs, and why correlated tests erode confirmatory value."),
+            "schema_version": SCREENING_SCHEMA_VERSION,
             "cohort_size": int(COHORT_SIZE),
             "rho_grid": list(RHO_GRID),
             "methodology": {
@@ -295,6 +279,8 @@ def build_screening_bundle() -> dict:
         "rho_attenuation": _build_rho_attenuation_table(),
         "binormal_calibration": evaluate_binormal_calibration(),
     }
+    ScreeningWebBundle.model_validate(payload)
+    return payload
 
 
 def export_screening_bundle(out_path: Path) -> Path:

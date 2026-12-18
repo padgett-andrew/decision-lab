@@ -1,0 +1,1415 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apadgett.com/schemas/decision-lab/screening-thresholds.v1.schema.json",
+  "x-schema-version": "1.0.0",
+  "x-study-slug": "screening_thresholds",
+  "$defs": {
+    "BinormalCalibrationSection": {
+      "additionalProperties": false,
+      "properties": {
+        "scenario": {
+          "$ref": "#/$defs/BinormalScenarioSummary"
+        },
+        "probability_scoring": {
+          "items": {
+            "$ref": "#/$defs/ProbabilityScoringRow"
+          },
+          "title": "Probability Scoring",
+          "type": "array"
+        },
+        "threshold_policies": {
+          "items": {
+            "$ref": "#/$defs/ThresholdPolicyRow"
+          },
+          "title": "Threshold Policies",
+          "type": "array"
+        },
+        "threshold_sweep": {
+          "$ref": "#/$defs/ThresholdSweepColumns"
+        }
+      },
+      "required": [
+        "scenario",
+        "probability_scoring",
+        "threshold_policies",
+        "threshold_sweep"
+      ],
+      "title": "BinormalCalibrationSection",
+      "type": "object"
+    },
+    "BinormalScenarioSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "prevalence": {
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Prevalence",
+          "type": "number"
+        },
+        "auc": {
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.5,
+          "title": "Auc",
+          "type": "number"
+        },
+        "mu": {
+          "exclusiveMinimum": 0.0,
+          "title": "Mu",
+          "type": "number"
+        },
+        "fp_cost": {
+          "exclusiveMinimum": 0.0,
+          "title": "Fp Cost",
+          "type": "number"
+        },
+        "fn_cost": {
+          "exclusiveMinimum": 0.0,
+          "title": "Fn Cost",
+          "type": "number"
+        },
+        "p_star": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P Star",
+          "type": "number"
+        },
+        "n_samples": {
+          "minimum": 1,
+          "title": "N Samples",
+          "type": "integer"
+        },
+        "n_bootstrap": {
+          "minimum": 1,
+          "title": "N Bootstrap",
+          "type": "integer"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prevalence",
+        "auc",
+        "mu",
+        "fp_cost",
+        "fn_cost",
+        "p_star",
+        "n_samples",
+        "n_bootstrap",
+        "seed"
+      ],
+      "title": "BinormalScenarioSummary",
+      "type": "object"
+    },
+    "CitationEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "short": {
+          "title": "Short",
+          "type": "string"
+        },
+        "full": {
+          "title": "Full",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "id",
+        "short",
+        "full"
+      ],
+      "title": "CitationEntry",
+      "type": "object"
+    },
+    "CohortMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "tp": {
+          "minimum": 0.0,
+          "title": "Tp",
+          "type": "number"
+        },
+        "fp": {
+          "minimum": 0.0,
+          "title": "Fp",
+          "type": "number"
+        },
+        "fn": {
+          "minimum": 0.0,
+          "title": "Fn",
+          "type": "number"
+        },
+        "tn": {
+          "minimum": 0.0,
+          "title": "Tn",
+          "type": "number"
+        },
+        "flagged": {
+          "minimum": 0.0,
+          "title": "Flagged",
+          "type": "number"
+        },
+        "ppv": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Ppv",
+          "type": "number"
+        },
+        "npv": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Npv",
+          "type": "number"
+        },
+        "fdr": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fdr",
+          "type": "number"
+        },
+        "for_rate": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "For Rate",
+          "type": "number"
+        },
+        "lr_pos": {
+          "minimum": 0.0,
+          "title": "Lr Pos",
+          "type": "number"
+        },
+        "lr_neg": {
+          "minimum": 0.0,
+          "title": "Lr Neg",
+          "type": "number"
+        },
+        "fp_per_tp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fp Per Tp"
+        }
+      },
+      "required": [
+        "tp",
+        "fp",
+        "fn",
+        "tn",
+        "flagged",
+        "ppv",
+        "npv",
+        "fdr",
+        "for_rate",
+        "lr_pos",
+        "lr_neg"
+      ],
+      "title": "CohortMetrics",
+      "type": "object"
+    },
+    "CostParams": {
+      "additionalProperties": false,
+      "properties": {
+        "fp_cost": {
+          "exclusiveMinimum": 0.0,
+          "title": "Fp Cost",
+          "type": "number"
+        },
+        "fn_cost": {
+          "exclusiveMinimum": 0.0,
+          "title": "Fn Cost",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fp_cost",
+        "fn_cost"
+      ],
+      "title": "CostParams",
+      "type": "object"
+    },
+    "DecisionSummaryEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "mean": {
+          "title": "Mean",
+          "type": "number"
+        },
+        "median": {
+          "title": "Median",
+          "type": "number"
+        },
+        "ci_low": {
+          "title": "Ci Low",
+          "type": "number"
+        },
+        "ci_high": {
+          "title": "Ci High",
+          "type": "number"
+        },
+        "prob_positive": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Prob Positive",
+          "type": "number"
+        },
+        "n_draws": {
+          "minimum": 1,
+          "title": "N Draws",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mean",
+        "median",
+        "ci_low",
+        "ci_high",
+        "prob_positive",
+        "n_draws"
+      ],
+      "title": "DecisionSummaryEntry",
+      "type": "object"
+    },
+    "PresetCohort1000": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_positives": {
+          "minimum": 0.0,
+          "title": "Expected Positives",
+          "type": "number"
+        },
+        "expected_negatives": {
+          "minimum": 0.0,
+          "title": "Expected Negatives",
+          "type": "number"
+        },
+        "single_test": {
+          "$ref": "#/$defs/CohortMetrics"
+        },
+        "two_stage_independent": {
+          "$ref": "#/$defs/TwoStageIndependentMetrics"
+        },
+        "two_stage_default_rho": {
+          "$ref": "#/$defs/TwoStageCorrelatedMetrics"
+        }
+      },
+      "required": [
+        "expected_positives",
+        "expected_negatives",
+        "single_test",
+        "two_stage_independent",
+        "two_stage_default_rho"
+      ],
+      "title": "PresetCohort1000",
+      "type": "object"
+    },
+    "PresetParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "prevalence": {
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Prevalence",
+          "type": "number"
+        },
+        "test1": {
+          "$ref": "#/$defs/TestOperatingParams"
+        },
+        "test2": {
+          "$ref": "#/$defs/TestOperatingParams"
+        },
+        "costs": {
+          "$ref": "#/$defs/CostParams"
+        },
+        "default_rho": {
+          "maximum": 0.95,
+          "minimum": 0.0,
+          "title": "Default Rho",
+          "type": "number"
+        }
+      },
+      "required": [
+        "prevalence",
+        "test1",
+        "test2",
+        "costs",
+        "default_rho"
+      ],
+      "title": "PresetParameters",
+      "type": "object"
+    },
+    "PresetRegimes": {
+      "additionalProperties": false,
+      "properties": {
+        "p_star": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P Star",
+          "type": "number"
+        },
+        "p_test_single": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P Test Single",
+          "type": "number"
+        },
+        "p_treat_single": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P Treat Single",
+          "type": "number"
+        },
+        "expected_loss": {
+          "$ref": "#/$defs/RegimeExpectedLosses"
+        },
+        "optimal_regime_independent": {
+          "enum": [
+            "never_test",
+            "always_intervene",
+            "single_test",
+            "two_stage_confirm"
+          ],
+          "title": "Optimal Regime Independent",
+          "type": "string"
+        },
+        "optimal_regime_default_rho": {
+          "enum": [
+            "never_test",
+            "always_intervene",
+            "single_test",
+            "two_stage_confirm"
+          ],
+          "title": "Optimal Regime Default Rho",
+          "type": "string"
+        },
+        "single_vs_never_delta": {
+          "title": "Single Vs Never Delta",
+          "type": "number"
+        },
+        "two_stage_savings_independent": {
+          "title": "Two Stage Savings Independent",
+          "type": "number"
+        },
+        "two_stage_savings_default_rho": {
+          "title": "Two Stage Savings Default Rho",
+          "type": "number"
+        },
+        "intervals_default_rho": {
+          "items": {
+            "$ref": "#/$defs/RegimeIntervalEntry"
+          },
+          "minItems": 1,
+          "title": "Intervals Default Rho",
+          "type": "array"
+        }
+      },
+      "required": [
+        "p_star",
+        "p_test_single",
+        "p_treat_single",
+        "expected_loss",
+        "optimal_regime_independent",
+        "optimal_regime_default_rho",
+        "single_vs_never_delta",
+        "two_stage_savings_independent",
+        "two_stage_savings_default_rho",
+        "intervals_default_rho"
+      ],
+      "title": "PresetRegimes",
+      "type": "object"
+    },
+    "PrevalenceCurveSeries": {
+      "additionalProperties": false,
+      "properties": {
+        "ppv_single": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Ppv Single",
+          "type": "array"
+        },
+        "ppv_two_stage_indep": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Ppv Two Stage Indep",
+          "type": "array"
+        },
+        "ppv_two_stage_rho": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Ppv Two Stage Rho",
+          "type": "array"
+        },
+        "loss_never": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Loss Never",
+          "type": "array"
+        },
+        "loss_always": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Loss Always",
+          "type": "array"
+        },
+        "loss_single": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Loss Single",
+          "type": "array"
+        },
+        "loss_two_stage_rho": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Loss Two Stage Rho",
+          "type": "array"
+        },
+        "optimal_regime": {
+          "items": {
+            "enum": [
+              "never_test",
+              "always_intervene",
+              "single_test",
+              "two_stage_confirm"
+            ],
+            "type": "string"
+          },
+          "title": "Optimal Regime",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ppv_single",
+        "ppv_two_stage_indep",
+        "ppv_two_stage_rho",
+        "loss_never",
+        "loss_always",
+        "loss_single",
+        "loss_two_stage_rho",
+        "optimal_regime"
+      ],
+      "title": "PrevalenceCurveSeries",
+      "type": "object"
+    },
+    "PrevalenceCurvesSection": {
+      "additionalProperties": false,
+      "properties": {
+        "prevalence_grid": {
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "title": "Prevalence Grid",
+          "type": "array"
+        },
+        "by_preset": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PrevalenceCurveSeries"
+          },
+          "title": "By Preset",
+          "type": "object"
+        }
+      },
+      "required": [
+        "prevalence_grid",
+        "by_preset"
+      ],
+      "title": "PrevalenceCurvesSection",
+      "type": "object"
+    },
+    "ProbabilityScoringRow": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "brier_score": {
+          "minimum": 0.0,
+          "title": "Brier Score",
+          "type": "number"
+        },
+        "log_loss": {
+          "minimum": 0.0,
+          "title": "Log Loss",
+          "type": "number"
+        },
+        "mean_predicted": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Mean Predicted",
+          "type": "number"
+        },
+        "observed_rate": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Observed Rate",
+          "type": "number"
+        }
+      },
+      "required": [
+        "model",
+        "label",
+        "brier_score",
+        "log_loss",
+        "mean_predicted",
+        "observed_rate"
+      ],
+      "title": "ProbabilityScoringRow",
+      "type": "object"
+    },
+    "RegimeExpectedLosses": {
+      "additionalProperties": false,
+      "properties": {
+        "never_test": {
+          "minimum": 0.0,
+          "title": "Never Test",
+          "type": "number"
+        },
+        "always_intervene": {
+          "minimum": 0.0,
+          "title": "Always Intervene",
+          "type": "number"
+        },
+        "single_test": {
+          "minimum": 0.0,
+          "title": "Single Test",
+          "type": "number"
+        },
+        "two_stage_independent": {
+          "minimum": 0.0,
+          "title": "Two Stage Independent",
+          "type": "number"
+        },
+        "two_stage_default_rho": {
+          "minimum": 0.0,
+          "title": "Two Stage Default Rho",
+          "type": "number"
+        }
+      },
+      "required": [
+        "never_test",
+        "always_intervene",
+        "single_test",
+        "two_stage_independent",
+        "two_stage_default_rho"
+      ],
+      "title": "RegimeExpectedLosses",
+      "type": "object"
+    },
+    "RegimeIntervalEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "regime": {
+          "enum": [
+            "never_test",
+            "always_intervene",
+            "single_test",
+            "two_stage_confirm"
+          ],
+          "title": "Regime",
+          "type": "string"
+        },
+        "p_min": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P Min",
+          "type": "number"
+        },
+        "p_max": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P Max",
+          "type": "number"
+        }
+      },
+      "required": [
+        "regime",
+        "p_min",
+        "p_max"
+      ],
+      "title": "RegimeIntervalEntry",
+      "type": "object"
+    },
+    "RhoAttenuationSection": {
+      "additionalProperties": false,
+      "properties": {
+        "rho_grid": {
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "title": "Rho Grid",
+          "type": "array"
+        },
+        "by_preset": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RhoAttenuationSeries"
+          },
+          "title": "By Preset",
+          "type": "object"
+        }
+      },
+      "required": [
+        "rho_grid",
+        "by_preset"
+      ],
+      "title": "RhoAttenuationSection",
+      "type": "object"
+    },
+    "RhoAttenuationSeries": {
+      "additionalProperties": false,
+      "properties": {
+        "eff_se": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Eff Se",
+          "type": "array"
+        },
+        "eff_sp": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Eff Sp",
+          "type": "array"
+        },
+        "ppv": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Ppv",
+          "type": "array"
+        },
+        "fp_1000": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Fp 1000",
+          "type": "array"
+        },
+        "loss_two_stage": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Loss Two Stage",
+          "type": "array"
+        },
+        "net_gain_vs_single": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Net Gain Vs Single",
+          "type": "array"
+        },
+        "optimal": {
+          "items": {
+            "enum": [
+              "never_test",
+              "always_intervene",
+              "single_test",
+              "two_stage_confirm"
+            ],
+            "type": "string"
+          },
+          "title": "Optimal",
+          "type": "array"
+        }
+      },
+      "required": [
+        "eff_se",
+        "eff_sp",
+        "ppv",
+        "fp_1000",
+        "loss_two_stage",
+        "net_gain_vs_single",
+        "optimal"
+      ],
+      "title": "RhoAttenuationSeries",
+      "type": "object"
+    },
+    "ScreeningBundleMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "study_slug": {
+          "const": "screening_thresholds",
+          "title": "Study Slug",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "subtitle": {
+          "title": "Subtitle",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "cohort_size": {
+          "exclusiveMinimum": 0,
+          "title": "Cohort Size",
+          "type": "integer"
+        },
+        "rho_grid": {
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "title": "Rho Grid",
+          "type": "array"
+        },
+        "methodology": {
+          "$ref": "#/$defs/ScreeningMethodology"
+        },
+        "methodology_citation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Methodology Citation Ids",
+          "type": "array"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CitationEntry"
+          },
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "study_slug",
+        "title",
+        "subtitle",
+        "schema_version",
+        "cohort_size",
+        "rho_grid",
+        "methodology",
+        "methodology_citation_ids",
+        "citations"
+      ],
+      "title": "ScreeningBundleMeta",
+      "type": "object"
+    },
+    "ScreeningMethodology": {
+      "additionalProperties": false,
+      "properties": {
+        "bayes_formula": {
+          "title": "Bayes Formula",
+          "type": "string"
+        },
+        "decision_threshold": {
+          "title": "Decision Threshold",
+          "type": "string"
+        },
+        "regimes": {
+          "items": {
+            "enum": [
+              "never_test",
+              "always_intervene",
+              "single_test",
+              "two_stage_confirm"
+            ],
+            "type": "string"
+          },
+          "title": "Regimes",
+          "type": "array"
+        },
+        "dependence_model": {
+          "title": "Dependence Model",
+          "type": "string"
+        },
+        "calibration_model": {
+          "title": "Calibration Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bayes_formula",
+        "decision_threshold",
+        "regimes",
+        "dependence_model",
+        "calibration_model"
+      ],
+      "title": "ScreeningMethodology",
+      "type": "object"
+    },
+    "ScreeningPresetEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "short_name": {
+          "title": "Short Name",
+          "type": "string"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "tagline": {
+          "title": "Tagline",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "cost_unit": {
+          "title": "Cost Unit",
+          "type": "string"
+        },
+        "cost_unit_detail": {
+          "title": "Cost Unit Detail",
+          "type": "string"
+        },
+        "test1_label": {
+          "title": "Test1 Label",
+          "type": "string"
+        },
+        "test2_label": {
+          "title": "Test2 Label",
+          "type": "string"
+        },
+        "intervention_label": {
+          "title": "Intervention Label",
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/$defs/PresetParameters"
+        },
+        "citation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Citation Ids",
+          "type": "array"
+        },
+        "cohort_1000": {
+          "$ref": "#/$defs/PresetCohort1000"
+        },
+        "regimes": {
+          "$ref": "#/$defs/PresetRegimes"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "short_name",
+        "domain",
+        "tagline",
+        "summary",
+        "cost_unit",
+        "cost_unit_detail",
+        "test1_label",
+        "test2_label",
+        "intervention_label",
+        "parameters",
+        "citation_ids",
+        "cohort_1000",
+        "regimes"
+      ],
+      "title": "ScreeningPresetEntry",
+      "type": "object"
+    },
+    "TestOperatingParams": {
+      "additionalProperties": false,
+      "properties": {
+        "sensitivity": {
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Sensitivity",
+          "type": "number"
+        },
+        "specificity": {
+          "exclusiveMaximum": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Specificity",
+          "type": "number"
+        },
+        "cost": {
+          "minimum": 0.0,
+          "title": "Cost",
+          "type": "number"
+        }
+      },
+      "required": [
+        "sensitivity",
+        "specificity",
+        "cost"
+      ],
+      "title": "TestOperatingParams",
+      "type": "object"
+    },
+    "ThresholdPolicyRow": {
+      "additionalProperties": false,
+      "properties": {
+        "policy": {
+          "title": "Policy",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "prob_threshold": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Prob Threshold",
+          "type": "number"
+        },
+        "score_threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score Threshold"
+        },
+        "sensitivity": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Sensitivity",
+          "type": "number"
+        },
+        "specificity": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Specificity",
+          "type": "number"
+        },
+        "ppv": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Ppv",
+          "type": "number"
+        },
+        "accuracy": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Accuracy",
+          "type": "number"
+        },
+        "f1": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "F1",
+          "type": "number"
+        },
+        "flag_rate": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Flag Rate",
+          "type": "number"
+        },
+        "expected_loss": {
+          "minimum": 0.0,
+          "title": "Expected Loss",
+          "type": "number"
+        },
+        "expected_loss_per_1000": {
+          "minimum": 0.0,
+          "title": "Expected Loss Per 1000",
+          "type": "number"
+        },
+        "ev_gain_vs_never_per_1000": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionSummaryEntry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ev_gain_vs_accuracy_per_1000": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DecisionSummaryEntry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "policy",
+        "label",
+        "prob_threshold",
+        "sensitivity",
+        "specificity",
+        "ppv",
+        "accuracy",
+        "f1",
+        "flag_rate",
+        "expected_loss",
+        "expected_loss_per_1000"
+      ],
+      "title": "ThresholdPolicyRow",
+      "type": "object"
+    },
+    "ThresholdSweepColumns": {
+      "additionalProperties": false,
+      "properties": {
+        "prob_threshold": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Prob Threshold",
+          "type": "array"
+        },
+        "sensitivity": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Sensitivity",
+          "type": "array"
+        },
+        "specificity": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Specificity",
+          "type": "array"
+        },
+        "ppv": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Ppv",
+          "type": "array"
+        },
+        "accuracy": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Accuracy",
+          "type": "array"
+        },
+        "f1": {
+          "items": {
+            "type": "number"
+          },
+          "title": "F1",
+          "type": "array"
+        },
+        "expected_loss_per_1000": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Expected Loss Per 1000",
+          "type": "array"
+        }
+      },
+      "required": [
+        "prob_threshold",
+        "sensitivity",
+        "specificity",
+        "ppv",
+        "accuracy",
+        "f1",
+        "expected_loss_per_1000"
+      ],
+      "title": "ThresholdSweepColumns",
+      "type": "object"
+    },
+    "TwoStageCorrelatedMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "tp": {
+          "minimum": 0.0,
+          "title": "Tp",
+          "type": "number"
+        },
+        "fp": {
+          "minimum": 0.0,
+          "title": "Fp",
+          "type": "number"
+        },
+        "fn": {
+          "minimum": 0.0,
+          "title": "Fn",
+          "type": "number"
+        },
+        "tn": {
+          "minimum": 0.0,
+          "title": "Tn",
+          "type": "number"
+        },
+        "flagged": {
+          "minimum": 0.0,
+          "title": "Flagged",
+          "type": "number"
+        },
+        "ppv": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Ppv",
+          "type": "number"
+        },
+        "npv": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Npv",
+          "type": "number"
+        },
+        "fdr": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fdr",
+          "type": "number"
+        },
+        "for_rate": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "For Rate",
+          "type": "number"
+        },
+        "lr_pos": {
+          "minimum": 0.0,
+          "title": "Lr Pos",
+          "type": "number"
+        },
+        "lr_neg": {
+          "minimum": 0.0,
+          "title": "Lr Neg",
+          "type": "number"
+        },
+        "fp_per_tp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fp Per Tp"
+        },
+        "eff_se": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Eff Se",
+          "type": "number"
+        },
+        "eff_sp": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Eff Sp",
+          "type": "number"
+        },
+        "rho": {
+          "maximum": 0.95,
+          "minimum": 0.0,
+          "title": "Rho",
+          "type": "number"
+        }
+      },
+      "required": [
+        "tp",
+        "fp",
+        "fn",
+        "tn",
+        "flagged",
+        "ppv",
+        "npv",
+        "fdr",
+        "for_rate",
+        "lr_pos",
+        "lr_neg",
+        "eff_se",
+        "eff_sp",
+        "rho"
+      ],
+      "title": "TwoStageCorrelatedMetrics",
+      "type": "object"
+    },
+    "TwoStageIndependentMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "tp": {
+          "minimum": 0.0,
+          "title": "Tp",
+          "type": "number"
+        },
+        "fp": {
+          "minimum": 0.0,
+          "title": "Fp",
+          "type": "number"
+        },
+        "fn": {
+          "minimum": 0.0,
+          "title": "Fn",
+          "type": "number"
+        },
+        "tn": {
+          "minimum": 0.0,
+          "title": "Tn",
+          "type": "number"
+        },
+        "flagged": {
+          "minimum": 0.0,
+          "title": "Flagged",
+          "type": "number"
+        },
+        "ppv": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Ppv",
+          "type": "number"
+        },
+        "npv": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Npv",
+          "type": "number"
+        },
+        "fdr": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fdr",
+          "type": "number"
+        },
+        "for_rate": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "For Rate",
+          "type": "number"
+        },
+        "lr_pos": {
+          "minimum": 0.0,
+          "title": "Lr Pos",
+          "type": "number"
+        },
+        "lr_neg": {
+          "minimum": 0.0,
+          "title": "Lr Neg",
+          "type": "number"
+        },
+        "fp_per_tp": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fp Per Tp"
+        },
+        "eff_se": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Eff Se",
+          "type": "number"
+        },
+        "eff_sp": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Eff Sp",
+          "type": "number"
+        }
+      },
+      "required": [
+        "tp",
+        "fp",
+        "fn",
+        "tn",
+        "flagged",
+        "ppv",
+        "npv",
+        "fdr",
+        "for_rate",
+        "lr_pos",
+        "lr_neg",
+        "eff_se",
+        "eff_sp"
+      ],
+      "title": "TwoStageIndependentMetrics",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Versioned contract for `apadgett-com/src/data/decision-lab-screening.json`.",
+  "properties": {
+    "meta": {
+      "$ref": "#/$defs/ScreeningBundleMeta"
+    },
+    "presets": {
+      "items": {
+        "$ref": "#/$defs/ScreeningPresetEntry"
+      },
+      "minItems": 1,
+      "title": "Presets",
+      "type": "array"
+    },
+    "prevalence_curves": {
+      "$ref": "#/$defs/PrevalenceCurvesSection"
+    },
+    "rho_attenuation": {
+      "$ref": "#/$defs/RhoAttenuationSection"
+    },
+    "binormal_calibration": {
+      "$ref": "#/$defs/BinormalCalibrationSection"
+    }
+  },
+  "required": [
+    "meta",
+    "presets",
+    "prevalence_curves",
+    "rho_attenuation",
+    "binormal_calibration"
+  ],
+  "title": "ScreeningWebBundle",
+  "type": "object"
+}

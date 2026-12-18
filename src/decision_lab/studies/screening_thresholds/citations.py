@@ -160,10 +160,7 @@ GIBSON_BMJ_2018 = Citation(
 ACR_WBMRI_2023 = Citation(
     id="acr_wbmri_2023",
     short="ACR (2023), Position Statement",
-    full=(
-        "American College of Radiology (2023). ACR Statement on Screening Total Body MRI "
-        "(April 17, 2023)."
-    ),
+    full=("American College of Radiology (2023). ACR Statement on Screening Total Body MRI (April 17, 2023)."),
     url="https://www.acr.org/News-and-Publications/Media-Center/2023/ACR-Statement-on-Screening-Total-Body-MRI",
 )
 

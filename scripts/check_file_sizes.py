@@ -32,8 +32,7 @@ def check_directory(root: Path) -> int:
 
     for path in py_files:
         n_lines = count_lines(path)
-        if n_lines > max_lines:
-            max_lines = n_lines
+        max_lines = max(max_lines, n_lines)
         if n_lines > HARD_LIMIT:
             failures.append((n_lines, path))
         elif n_lines > TARGET_LIMIT:

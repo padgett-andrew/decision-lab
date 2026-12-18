@@ -1,0 +1,1605 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apadgett.com/schemas/decision-lab/nfl-fourth-down.v1.schema.json",
+  "x-schema-version": "1.0.0",
+  "x-study-slug": "nfl_fourth_down",
+  "$defs": {
+    "CalibrationBin": {
+      "additionalProperties": false,
+      "properties": {
+        "pred_mean": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Pred Mean",
+          "type": "number"
+        },
+        "obs_rate": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Obs Rate",
+          "type": "number"
+        },
+        "n": {
+          "minimum": 1,
+          "title": "N",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pred_mean",
+        "obs_rate",
+        "n"
+      ],
+      "title": "CalibrationBin",
+      "type": "object"
+    },
+    "CoachingPrecedent": {
+      "additionalProperties": false,
+      "description": "Aggregate and play-level coaching precedent counts.",
+      "properties": {
+        "all_total": {
+          "minimum": 0,
+          "title": "All Total",
+          "type": "integer"
+        },
+        "all_punts": {
+          "minimum": 0,
+          "title": "All Punts",
+          "type": "integer"
+        },
+        "all_fgs": {
+          "minimum": 0,
+          "title": "All Fgs",
+          "type": "integer"
+        },
+        "cold_total": {
+          "minimum": 0,
+          "title": "Cold Total",
+          "type": "integer"
+        },
+        "cold_punts": {
+          "minimum": 0,
+          "title": "Cold Punts",
+          "type": "integer"
+        },
+        "cold_fgs": {
+          "minimum": 0,
+          "title": "Cold Fgs",
+          "type": "integer"
+        },
+        "cold_plays": {
+          "items": {
+            "$ref": "#/$defs/ColdPrecedentPlay"
+          },
+          "title": "Cold Plays",
+          "type": "array"
+        }
+      },
+      "required": [
+        "all_total",
+        "all_punts",
+        "all_fgs",
+        "cold_total",
+        "cold_punts",
+        "cold_fgs",
+        "cold_plays"
+      ],
+      "title": "CoachingPrecedent",
+      "type": "object"
+    },
+    "ColdPrecedentPlay": {
+      "additionalProperties": false,
+      "description": "Comparable cold-weather coaching call in the modern era.",
+      "properties": {
+        "season": {
+          "title": "Season",
+          "type": "integer"
+        },
+        "week": {
+          "title": "Week",
+          "type": "integer"
+        },
+        "posteam": {
+          "title": "Posteam",
+          "type": "string"
+        },
+        "defteam": {
+          "title": "Defteam",
+          "type": "string"
+        },
+        "qtr": {
+          "title": "Qtr",
+          "type": "integer"
+        },
+        "time": {
+          "title": "Time",
+          "type": "string"
+        },
+        "score_diff": {
+          "title": "Score Diff",
+          "type": "integer"
+        },
+        "yardline_100": {
+          "title": "Yardline 100",
+          "type": "integer"
+        },
+        "ydstogo": {
+          "title": "Ydstogo",
+          "type": "integer"
+        },
+        "temp_f": {
+          "title": "Temp F",
+          "type": "number"
+        },
+        "wind_mph": {
+          "title": "Wind Mph",
+          "type": "number"
+        },
+        "play_type": {
+          "title": "Play Type",
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Result"
+        }
+      },
+      "required": [
+        "season",
+        "week",
+        "posteam",
+        "defteam",
+        "qtr",
+        "time",
+        "score_diff",
+        "yardline_100",
+        "ydstogo",
+        "temp_f",
+        "wind_mph",
+        "play_type"
+      ],
+      "title": "ColdPrecedentPlay",
+      "type": "object"
+    },
+    "ColdTwinKick": {
+      "additionalProperties": false,
+      "description": "Historical cold-weather long-kick comparison play.",
+      "properties": {
+        "season": {
+          "title": "Season",
+          "type": "integer"
+        },
+        "week": {
+          "title": "Week",
+          "type": "integer"
+        },
+        "posteam": {
+          "title": "Posteam",
+          "type": "string"
+        },
+        "home_team": {
+          "title": "Home Team",
+          "type": "string"
+        },
+        "kicker": {
+          "title": "Kicker",
+          "type": "string"
+        },
+        "distance": {
+          "title": "Distance",
+          "type": "integer"
+        },
+        "temp_f": {
+          "title": "Temp F",
+          "type": "number"
+        },
+        "wind_mph": {
+          "title": "Wind Mph",
+          "type": "number"
+        },
+        "result": {
+          "title": "Result",
+          "type": "string"
+        },
+        "qtr": {
+          "title": "Qtr",
+          "type": "integer"
+        },
+        "time": {
+          "title": "Time",
+          "type": "string"
+        },
+        "score_diff": {
+          "title": "Score Diff",
+          "type": "integer"
+        },
+        "is_end_of_half": {
+          "title": "Is End Of Half",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "season",
+        "week",
+        "posteam",
+        "home_team",
+        "kicker",
+        "distance",
+        "temp_f",
+        "wind_mph",
+        "result",
+        "qtr",
+        "time",
+        "score_diff",
+        "is_end_of_half"
+      ],
+      "title": "ColdTwinKick",
+      "type": "object"
+    },
+    "ConvWalkforwardMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "test_plays": {
+          "minimum": 0,
+          "title": "Test Plays",
+          "type": "integer"
+        },
+        "brier_full": {
+          "minimum": 0.0,
+          "title": "Brier Full",
+          "type": "number"
+        },
+        "brier_dist_only": {
+          "minimum": 0.0,
+          "title": "Brier Dist Only",
+          "type": "number"
+        },
+        "logloss_full": {
+          "minimum": 0.0,
+          "title": "Logloss Full",
+          "type": "number"
+        },
+        "logloss_dist_only": {
+          "minimum": 0.0,
+          "title": "Logloss Dist Only",
+          "type": "number"
+        }
+      },
+      "required": [
+        "test_plays",
+        "brier_full",
+        "brier_dist_only",
+        "logloss_full",
+        "logloss_dist_only"
+      ],
+      "title": "ConvWalkforwardMetrics",
+      "type": "object"
+    },
+    "EmpiricalGridCell": {
+      "additionalProperties": false,
+      "properties": {
+        "distance_band": {
+          "title": "Distance Band",
+          "type": "string"
+        },
+        "environment": {
+          "title": "Environment",
+          "type": "string"
+        },
+        "made": {
+          "minimum": 0,
+          "title": "Made",
+          "type": "integer"
+        },
+        "attempts": {
+          "minimum": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "make_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Make Pct"
+        }
+      },
+      "required": [
+        "distance_band",
+        "environment",
+        "made",
+        "attempts"
+      ],
+      "title": "EmpiricalGridCell",
+      "type": "object"
+    },
+    "EwpaDecisionSummary": {
+      "additionalProperties": false,
+      "description": "Timeout-aware Expected Win Probability Added summary with 90% CIs.",
+      "properties": {
+        "kick_vs_punt_pct": {
+          "title": "Kick Vs Punt Pct",
+          "type": "number"
+        },
+        "kick_vs_punt_p05_pct": {
+          "title": "Kick Vs Punt P05 Pct",
+          "type": "number"
+        },
+        "kick_vs_punt_p95_pct": {
+          "title": "Kick Vs Punt P95 Pct",
+          "type": "number"
+        },
+        "prob_kick_beats_punt": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Prob Kick Beats Punt",
+          "type": "number"
+        },
+        "timeout_cost_wp_pct": {
+          "minimum": 0.0,
+          "title": "Timeout Cost Wp Pct",
+          "type": "number"
+        },
+        "timeout_option_value_pct": {
+          "title": "Timeout Option Value Pct",
+          "type": "number"
+        },
+        "close_finish_prob_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Close Finish Prob Pct",
+          "type": "number"
+        },
+        "breakeven_keep_to_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Breakeven Keep To Pct",
+          "type": "number"
+        },
+        "breakeven_burn_to_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Breakeven Burn To Pct",
+          "type": "number"
+        },
+        "recommended": {
+          "enum": [
+            "punt",
+            "punt_delay",
+            "field_goal",
+            "go_for_it"
+          ],
+          "title": "Recommended",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kick_vs_punt_pct",
+        "kick_vs_punt_p05_pct",
+        "kick_vs_punt_p95_pct",
+        "prob_kick_beats_punt",
+        "timeout_cost_wp_pct",
+        "timeout_option_value_pct",
+        "close_finish_prob_pct",
+        "breakeven_keep_to_pct",
+        "breakeven_burn_to_pct",
+        "recommended"
+      ],
+      "title": "EwpaDecisionSummary",
+      "type": "object"
+    },
+    "FlagshipSection": {
+      "additionalProperties": false,
+      "description": "Flagship Week 14 SNF case study teardown.",
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "situation": {
+          "title": "Situation",
+          "type": "string"
+        },
+        "stadium": {
+          "title": "Stadium",
+          "type": "string"
+        },
+        "metar_obs": {
+          "$ref": "#/$defs/MetarObs"
+        },
+        "realized": {
+          "$ref": "#/$defs/RealizedPlayOutcome"
+        },
+        "actual_burn_to": {
+          "$ref": "#/$defs/FourthDownEvaluation"
+        },
+        "without_to_burn": {
+          "$ref": "#/$defs/FourthDownEvaluation"
+        },
+        "dome_counterfactual": {
+          "$ref": "#/$defs/FourthDownEvaluation"
+        },
+        "smack_50plus_2026": {
+          "items": {
+            "$ref": "#/$defs/KickerSeasonLongKick"
+          },
+          "title": "Smack 50Plus 2026",
+          "type": "array"
+        },
+        "cold_twins": {
+          "items": {
+            "$ref": "#/$defs/ColdTwinKick"
+          },
+          "title": "Cold Twins",
+          "type": "array"
+        },
+        "coaching_precedent": {
+          "$ref": "#/$defs/CoachingPrecedent"
+        }
+      },
+      "required": [
+        "title",
+        "game_id",
+        "situation",
+        "stadium",
+        "metar_obs",
+        "realized",
+        "actual_burn_to",
+        "without_to_burn",
+        "dome_counterfactual",
+        "smack_50plus_2026",
+        "cold_twins",
+        "coaching_precedent"
+      ],
+      "title": "FlagshipSection",
+      "type": "object"
+    },
+    "FourthDownEvaluation": {
+      "additionalProperties": false,
+      "description": "Complete evaluation of a single 4th-down decision scenario.",
+      "properties": {
+        "kick_distance": {
+          "maximum": 85,
+          "minimum": 15,
+          "title": "Kick Distance",
+          "type": "integer"
+        },
+        "dome_equiv_distance": {
+          "title": "Dome Equiv Distance",
+          "type": "number"
+        },
+        "weather_yardage_penalty": {
+          "title": "Weather Yardage Penalty",
+          "type": "number"
+        },
+        "air_density_kg_m3": {
+          "exclusiveMinimum": 0.0,
+          "title": "Air Density Kg M3",
+          "type": "number"
+        },
+        "crosswind_mph": {
+          "minimum": 0.0,
+          "title": "Crosswind Mph",
+          "type": "number"
+        },
+        "axial_wind_mph": {
+          "minimum": 0.0,
+          "title": "Axial Wind Mph",
+          "type": "number"
+        },
+        "p_make": {
+          "$ref": "#/$defs/KickPosteriorSummary"
+        },
+        "wp_outcomes": {
+          "$ref": "#/$defs/WpOutcomesSummary"
+        },
+        "punt_details": {
+          "$ref": "#/$defs/PuntDetailsSummary"
+        },
+        "ewpa": {
+          "$ref": "#/$defs/EwpaDecisionSummary"
+        }
+      },
+      "required": [
+        "kick_distance",
+        "dome_equiv_distance",
+        "weather_yardage_penalty",
+        "air_density_kg_m3",
+        "crosswind_mph",
+        "axial_wind_mph",
+        "p_make",
+        "wp_outcomes",
+        "punt_details",
+        "ewpa"
+      ],
+      "title": "FourthDownEvaluation",
+      "type": "object"
+    },
+    "InteractiveSection": {
+      "additionalProperties": false,
+      "description": "Compact fitted model parameters for client-side interactive simulation.",
+      "properties": {
+        "kick_beta": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 10,
+          "minItems": 10,
+          "title": "Kick Beta",
+          "type": "array"
+        },
+        "kick_cov_fixed": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "maxItems": 10,
+          "minItems": 10,
+          "title": "Kick Cov Fixed",
+          "type": "array"
+        },
+        "kick_tau": {
+          "minimum": 0.0,
+          "title": "Kick Tau",
+          "type": "number"
+        },
+        "wp_beta": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 13,
+          "minItems": 13,
+          "title": "Wp Beta",
+          "type": "array"
+        },
+        "close_finish_beta": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Close Finish Beta",
+          "type": "array"
+        },
+        "late_to_value_wp": {
+          "minimum": 0.0,
+          "title": "Late To Value Wp",
+          "type": "number"
+        },
+        "conv_beta": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Conv Beta",
+          "type": "array"
+        },
+        "punt_lookup": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PuntLookupEntry"
+          },
+          "title": "Punt Lookup",
+          "type": "object"
+        },
+        "kickers": {
+          "items": {
+            "$ref": "#/$defs/KickerProfileEntry"
+          },
+          "minItems": 2,
+          "title": "Kickers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kick_beta",
+        "kick_cov_fixed",
+        "kick_tau",
+        "wp_beta",
+        "close_finish_beta",
+        "late_to_value_wp",
+        "conv_beta",
+        "punt_lookup",
+        "kickers"
+      ],
+      "title": "InteractiveSection",
+      "type": "object"
+    },
+    "KickCoefficient": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "beta": {
+          "title": "Beta",
+          "type": "number"
+        },
+        "se": {
+          "minimum": 0.0,
+          "title": "Se",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "beta",
+        "se"
+      ],
+      "title": "KickCoefficient",
+      "type": "object"
+    },
+    "KickPosteriorSummary": {
+      "additionalProperties": false,
+      "description": "Posterior distribution summary for P(make) on a field goal attempt.",
+      "properties": {
+        "mean": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Mean",
+          "type": "number"
+        },
+        "p05": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P05",
+          "type": "number"
+        },
+        "p95": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P95",
+          "type": "number"
+        },
+        "kicker_log_odds": {
+          "title": "Kicker Log Odds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "mean",
+        "p05",
+        "p95",
+        "kicker_log_odds"
+      ],
+      "title": "KickPosteriorSummary",
+      "type": "object"
+    },
+    "KickTrainMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "n_kicks": {
+          "minimum": 0,
+          "title": "N Kicks",
+          "type": "integer"
+        },
+        "n_kickers": {
+          "minimum": 0,
+          "title": "N Kickers",
+          "type": "integer"
+        },
+        "tau_kicker_sd": {
+          "minimum": 0.0,
+          "title": "Tau Kicker Sd",
+          "type": "number"
+        },
+        "log_marginal_likelihood": {
+          "title": "Log Marginal Likelihood",
+          "type": "number"
+        },
+        "in_sample_brier": {
+          "minimum": 0.0,
+          "title": "In Sample Brier",
+          "type": "number"
+        },
+        "in_sample_logloss": {
+          "minimum": 0.0,
+          "title": "In Sample Logloss",
+          "type": "number"
+        }
+      },
+      "required": [
+        "n_kicks",
+        "n_kickers",
+        "tau_kicker_sd",
+        "log_marginal_likelihood",
+        "in_sample_brier",
+        "in_sample_logloss"
+      ],
+      "title": "KickTrainMetrics",
+      "type": "object"
+    },
+    "KickWalkforwardMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "train_seasons": {
+          "title": "Train Seasons",
+          "type": "string"
+        },
+        "test_seasons": {
+          "title": "Test Seasons",
+          "type": "string"
+        },
+        "test_n": {
+          "minimum": 0,
+          "title": "Test N",
+          "type": "integer"
+        },
+        "brier_full": {
+          "minimum": 0.0,
+          "title": "Brier Full",
+          "type": "number"
+        },
+        "brier_dist_only": {
+          "minimum": 0.0,
+          "title": "Brier Dist Only",
+          "type": "number"
+        },
+        "logloss_full": {
+          "minimum": 0.0,
+          "title": "Logloss Full",
+          "type": "number"
+        },
+        "logloss_dist_only": {
+          "minimum": 0.0,
+          "title": "Logloss Dist Only",
+          "type": "number"
+        },
+        "brier_50plus_full": {
+          "minimum": 0.0,
+          "title": "Brier 50Plus Full",
+          "type": "number"
+        },
+        "brier_50plus_dist_only": {
+          "minimum": 0.0,
+          "title": "Brier 50Plus Dist Only",
+          "type": "number"
+        },
+        "mean_pred_test": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Mean Pred Test",
+          "type": "number"
+        },
+        "obs_rate_test": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Obs Rate Test",
+          "type": "number"
+        }
+      },
+      "required": [
+        "train_seasons",
+        "test_seasons",
+        "test_n",
+        "brier_full",
+        "brier_dist_only",
+        "logloss_full",
+        "logloss_dist_only",
+        "brier_50plus_full",
+        "brier_50plus_dist_only",
+        "mean_pred_test",
+        "obs_rate_test"
+      ],
+      "title": "KickWalkforwardMetrics",
+      "type": "object"
+    },
+    "KickerProfileEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "team": {
+          "title": "Team",
+          "type": "string"
+        },
+        "attempts": {
+          "minimum": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "attempts_50plus": {
+          "minimum": 0,
+          "title": "Attempts 50Plus",
+          "type": "integer"
+        },
+        "theta_mean": {
+          "title": "Theta Mean",
+          "type": "number"
+        },
+        "theta_sd": {
+          "minimum": 0.0,
+          "title": "Theta Sd",
+          "type": "number"
+        },
+        "cov_beta_theta": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cov Beta Theta"
+        },
+        "fg_oe_50yd_pct": {
+          "title": "Fg Oe 50Yd Pct",
+          "type": "number"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "team",
+        "attempts",
+        "attempts_50plus",
+        "theta_mean",
+        "theta_sd",
+        "fg_oe_50yd_pct",
+        "note"
+      ],
+      "title": "KickerProfileEntry",
+      "type": "object"
+    },
+    "KickerSeasonLongKick": {
+      "additionalProperties": false,
+      "description": "Individual 50+ yard kick in the flagship kicker's season log.",
+      "properties": {
+        "week": {
+          "title": "Week",
+          "type": "integer"
+        },
+        "date": {
+          "title": "Date",
+          "type": "string"
+        },
+        "opponent": {
+          "title": "Opponent",
+          "type": "string"
+        },
+        "stadium": {
+          "title": "Stadium",
+          "type": "string"
+        },
+        "is_outdoor": {
+          "title": "Is Outdoor",
+          "type": "boolean"
+        },
+        "temp_f": {
+          "title": "Temp F",
+          "type": "number"
+        },
+        "wind_mph": {
+          "title": "Wind Mph",
+          "type": "number"
+        },
+        "distance": {
+          "title": "Distance",
+          "type": "integer"
+        },
+        "result": {
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "week",
+        "date",
+        "opponent",
+        "stadium",
+        "is_outdoor",
+        "temp_f",
+        "wind_mph",
+        "distance",
+        "result"
+      ],
+      "title": "KickerSeasonLongKick",
+      "type": "object"
+    },
+    "MetarObs": {
+      "additionalProperties": false,
+      "description": "Hourly ASOS/METAR atmospheric observation for the flagship kick.",
+      "properties": {
+        "temp_f": {
+          "title": "Temp F",
+          "type": "number"
+        },
+        "dewpoint_f": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dewpoint F"
+        },
+        "wind_mph": {
+          "minimum": 0.0,
+          "title": "Wind Mph",
+          "type": "number"
+        },
+        "wind_dir_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wind Dir Deg"
+        },
+        "altimeter_inhg": {
+          "title": "Altimeter Inhg",
+          "type": "number"
+        },
+        "air_density_kg_m3": {
+          "exclusiveMinimum": 0.0,
+          "title": "Air Density Kg M3",
+          "type": "number"
+        },
+        "air_density_pct_vs_dome": {
+          "title": "Air Density Pct Vs Dome",
+          "type": "number"
+        },
+        "crosswind_mph": {
+          "minimum": 0.0,
+          "title": "Crosswind Mph",
+          "type": "number"
+        },
+        "axial_wind_mph": {
+          "minimum": 0.0,
+          "title": "Axial Wind Mph",
+          "type": "number"
+        },
+        "metar_matched": {
+          "title": "Metar Matched",
+          "type": "boolean"
+        },
+        "raw_nflverse_weather": {
+          "title": "Raw Nflverse Weather",
+          "type": "string"
+        }
+      },
+      "required": [
+        "temp_f",
+        "wind_mph",
+        "altimeter_inhg",
+        "air_density_kg_m3",
+        "air_density_pct_vs_dome",
+        "crosswind_mph",
+        "axial_wind_mph",
+        "metar_matched",
+        "raw_nflverse_weather"
+      ],
+      "title": "MetarObs",
+      "type": "object"
+    },
+    "NflBundleMeta": {
+      "additionalProperties": false,
+      "description": "Top-level provenance and coverage metadata for the NFL 4th-down bundle.",
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "generated_utc": {
+          "title": "Generated Utc",
+          "type": "string"
+        },
+        "seasons": {
+          "title": "Seasons",
+          "type": "string"
+        },
+        "total_kicks": {
+          "minimum": 0,
+          "title": "Total Kicks",
+          "type": "integer"
+        },
+        "kicks_30plus": {
+          "minimum": 0,
+          "title": "Kicks 30Plus",
+          "type": "integer"
+        },
+        "n_kickers": {
+          "minimum": 0,
+          "title": "N Kickers",
+          "type": "integer"
+        },
+        "outdoor_kicks": {
+          "minimum": 0,
+          "title": "Outdoor Kicks",
+          "type": "integer"
+        },
+        "metar_matched_outdoor_kicks": {
+          "minimum": 0,
+          "title": "Metar Matched Outdoor Kicks",
+          "type": "integer"
+        },
+        "metar_match_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Metar Match Pct",
+          "type": "number"
+        },
+        "standard_dome_air_density": {
+          "exclusiveMinimum": 0.0,
+          "title": "Standard Dome Air Density",
+          "type": "number"
+        }
+      },
+      "required": [
+        "generated_utc",
+        "seasons",
+        "total_kicks",
+        "kicks_30plus",
+        "n_kickers",
+        "outdoor_kicks",
+        "metar_matched_outdoor_kicks",
+        "metar_match_pct",
+        "standard_dome_air_density"
+      ],
+      "title": "NflBundleMeta",
+      "type": "object"
+    },
+    "PuntDetailsSummary": {
+      "additionalProperties": false,
+      "description": "Expected net-punt field position and delay-of-game penalty metrics.",
+      "properties": {
+        "now_median_opp_yd": {
+          "title": "Now Median Opp Yd",
+          "type": "number"
+        },
+        "now_tb_pct": {
+          "title": "Now Tb Pct",
+          "type": "number"
+        },
+        "delay_median_opp_yd": {
+          "title": "Delay Median Opp Yd",
+          "type": "number"
+        },
+        "delay_tb_pct": {
+          "title": "Delay Tb Pct",
+          "type": "number"
+        },
+        "delay_cost_wp_pct": {
+          "title": "Delay Cost Wp Pct",
+          "type": "number"
+        }
+      },
+      "required": [
+        "now_median_opp_yd",
+        "now_tb_pct",
+        "delay_median_opp_yd",
+        "delay_tb_pct",
+        "delay_cost_wp_pct"
+      ],
+      "title": "PuntDetailsSummary",
+      "type": "object"
+    },
+    "PuntLookupEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "opp_yl100_quantiles": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 19,
+          "minItems": 19,
+          "title": "Opp Yl100 Quantiles",
+          "type": "array"
+        },
+        "median_opp_own": {
+          "title": "Median Opp Own",
+          "type": "number"
+        },
+        "tb_pct": {
+          "title": "Tb Pct",
+          "type": "number"
+        }
+      },
+      "required": [
+        "opp_yl100_quantiles",
+        "median_opp_own",
+        "tb_pct"
+      ],
+      "title": "PuntLookupEntry",
+      "type": "object"
+    },
+    "RealizedPlayOutcome": {
+      "additionalProperties": false,
+      "description": "Realized play-by-play win probability swing for the flagship kick.",
+      "properties": {
+        "pre_vegas_wp_pct": {
+          "title": "Pre Vegas Wp Pct",
+          "type": "number"
+        },
+        "vegas_wpa_pct": {
+          "title": "Vegas Wpa Pct",
+          "type": "number"
+        },
+        "post_vegas_wp_pct": {
+          "title": "Post Vegas Wp Pct",
+          "type": "number"
+        },
+        "result": {
+          "title": "Result",
+          "type": "string"
+        },
+        "desc": {
+          "title": "Desc",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pre_vegas_wp_pct",
+        "vegas_wpa_pct",
+        "post_vegas_wp_pct",
+        "result",
+        "desc"
+      ],
+      "title": "RealizedPlayOutcome",
+      "type": "object"
+    },
+    "SeasonExplorerPlay": {
+      "additionalProperties": false,
+      "description": "Individual 2026 gray-zone 4th-down kick evaluated in the interactive explorer.",
+      "properties": {
+        "game_id": {
+          "title": "Game Id",
+          "type": "string"
+        },
+        "week": {
+          "title": "Week",
+          "type": "integer"
+        },
+        "date": {
+          "title": "Date",
+          "type": "string"
+        },
+        "posteam": {
+          "title": "Posteam",
+          "type": "string"
+        },
+        "defteam": {
+          "title": "Defteam",
+          "type": "string"
+        },
+        "home_team": {
+          "title": "Home Team",
+          "type": "string"
+        },
+        "qtr": {
+          "title": "Qtr",
+          "type": "integer"
+        },
+        "time": {
+          "title": "Time",
+          "type": "string"
+        },
+        "score_diff": {
+          "title": "Score Diff",
+          "type": "integer"
+        },
+        "posteam_spread": {
+          "title": "Posteam Spread",
+          "type": "number"
+        },
+        "total_line": {
+          "title": "Total Line",
+          "type": "number"
+        },
+        "yardline_100": {
+          "title": "Yardline 100",
+          "type": "integer"
+        },
+        "ydstogo": {
+          "title": "Ydstogo",
+          "type": "integer"
+        },
+        "kick_distance": {
+          "title": "Kick Distance",
+          "type": "integer"
+        },
+        "kicker": {
+          "title": "Kicker",
+          "type": "string"
+        },
+        "result": {
+          "title": "Result",
+          "type": "string"
+        },
+        "is_outdoor": {
+          "title": "Is Outdoor",
+          "type": "boolean"
+        },
+        "temp_f": {
+          "title": "Temp F",
+          "type": "number"
+        },
+        "wind_mph": {
+          "title": "Wind Mph",
+          "type": "number"
+        },
+        "burned_to": {
+          "title": "Burned To",
+          "type": "boolean"
+        },
+        "p_make_pct": {
+          "title": "P Make Pct",
+          "type": "number"
+        },
+        "dome_equiv_yd": {
+          "title": "Dome Equiv Yd",
+          "type": "number"
+        },
+        "ewpa_vs_punt_pct": {
+          "title": "Ewpa Vs Punt Pct",
+          "type": "number"
+        },
+        "breakeven_pct": {
+          "title": "Breakeven Pct",
+          "type": "number"
+        },
+        "timeout_cost_pct": {
+          "title": "Timeout Cost Pct",
+          "type": "number"
+        },
+        "recommended": {
+          "enum": [
+            "punt",
+            "punt_delay",
+            "field_goal",
+            "go_for_it"
+          ],
+          "title": "Recommended",
+          "type": "string"
+        },
+        "realized_vegas_wpa_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Realized Vegas Wpa Pct"
+        }
+      },
+      "required": [
+        "game_id",
+        "week",
+        "date",
+        "posteam",
+        "defteam",
+        "home_team",
+        "qtr",
+        "time",
+        "score_diff",
+        "posteam_spread",
+        "total_line",
+        "yardline_100",
+        "ydstogo",
+        "kick_distance",
+        "kicker",
+        "result",
+        "is_outdoor",
+        "temp_f",
+        "wind_mph",
+        "burned_to",
+        "p_make_pct",
+        "dome_equiv_yd",
+        "ewpa_vs_punt_pct",
+        "breakeven_pct",
+        "timeout_cost_pct",
+        "recommended"
+      ],
+      "title": "SeasonExplorerPlay",
+      "type": "object"
+    },
+    "SelectionDiagnostics": {
+      "additionalProperties": false,
+      "properties": {
+        "range_label": {
+          "title": "Range Label",
+          "type": "string"
+        },
+        "attempt_rate_by_env": {
+          "items": {
+            "$ref": "#/$defs/SelectionEnvBucket"
+          },
+          "title": "Attempt Rate By Env",
+          "type": "array"
+        },
+        "cold_58plus_end_of_half_share_pct": {
+          "title": "Cold 58Plus End Of Half Share Pct",
+          "type": "number"
+        }
+      },
+      "required": [
+        "range_label",
+        "attempt_rate_by_env",
+        "cold_58plus_end_of_half_share_pct"
+      ],
+      "title": "SelectionDiagnostics",
+      "type": "object"
+    },
+    "SelectionEnvBucket": {
+      "additionalProperties": false,
+      "properties": {
+        "bucket": {
+          "title": "Bucket",
+          "type": "string"
+        },
+        "fourth_downs": {
+          "minimum": 0,
+          "title": "Fourth Downs",
+          "type": "integer"
+        },
+        "fg_attempts": {
+          "minimum": 0,
+          "title": "Fg Attempts",
+          "type": "integer"
+        },
+        "attempt_rate_pct": {
+          "title": "Attempt Rate Pct",
+          "type": "number"
+        },
+        "fg_make_rate_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fg Make Rate Pct"
+        }
+      },
+      "required": [
+        "bucket",
+        "fourth_downs",
+        "fg_attempts",
+        "attempt_rate_pct"
+      ],
+      "title": "SelectionEnvBucket",
+      "type": "object"
+    },
+    "ValidationSection": {
+      "additionalProperties": false,
+      "description": "Out-of-sample scoring rules, calibration, selection diagnostics, and coefficients.",
+      "properties": {
+        "kick_train": {
+          "$ref": "#/$defs/KickTrainMetrics"
+        },
+        "kick_walkforward": {
+          "$ref": "#/$defs/KickWalkforwardMetrics"
+        },
+        "kick_calibration_bins": {
+          "items": {
+            "$ref": "#/$defs/CalibrationBin"
+          },
+          "title": "Kick Calibration Bins",
+          "type": "array"
+        },
+        "wp_walkforward": {
+          "$ref": "#/$defs/WpWalkforwardMetrics"
+        },
+        "conv_walkforward": {
+          "$ref": "#/$defs/ConvWalkforwardMetrics"
+        },
+        "selection_diagnostics": {
+          "$ref": "#/$defs/SelectionDiagnostics"
+        },
+        "empirical_modern_2021_2026": {
+          "items": {
+            "$ref": "#/$defs/EmpiricalGridCell"
+          },
+          "title": "Empirical Modern 2021 2026",
+          "type": "array"
+        },
+        "kick_coefficients": {
+          "items": {
+            "$ref": "#/$defs/KickCoefficient"
+          },
+          "title": "Kick Coefficients",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kick_train",
+        "kick_walkforward",
+        "kick_calibration_bins",
+        "wp_walkforward",
+        "conv_walkforward",
+        "selection_diagnostics",
+        "empirical_modern_2021_2026",
+        "kick_coefficients"
+      ],
+      "title": "ValidationSection",
+      "type": "object"
+    },
+    "WpOutcomesSummary": {
+      "additionalProperties": false,
+      "description": "Counterfactual Win Probability outcomes across 4th-down choices.",
+      "properties": {
+        "fg_make_keep_to": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fg Make Keep To",
+          "type": "number"
+        },
+        "fg_make_burn_to": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fg Make Burn To",
+          "type": "number"
+        },
+        "fg_miss_keep_to": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fg Miss Keep To",
+          "type": "number"
+        },
+        "fg_miss_burn_to": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Fg Miss Burn To",
+          "type": "number"
+        },
+        "punt_now": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Punt Now",
+          "type": "number"
+        },
+        "punt_delay": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Punt Delay",
+          "type": "number"
+        },
+        "go_for_it": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Go For It",
+          "type": "number"
+        },
+        "p_convert_4th": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "P Convert 4Th",
+          "type": "number"
+        }
+      },
+      "required": [
+        "fg_make_keep_to",
+        "fg_make_burn_to",
+        "fg_miss_keep_to",
+        "fg_miss_burn_to",
+        "punt_now",
+        "punt_delay",
+        "go_for_it",
+        "p_convert_4th"
+      ],
+      "title": "WpOutcomesSummary",
+      "type": "object"
+    },
+    "WpWalkforwardMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "test_plays": {
+          "minimum": 0,
+          "title": "Test Plays",
+          "type": "integer"
+        },
+        "brier_model": {
+          "minimum": 0.0,
+          "title": "Brier Model",
+          "type": "number"
+        },
+        "brier_nflverse_vegas_wp": {
+          "minimum": 0.0,
+          "title": "Brier Nflverse Vegas Wp",
+          "type": "number"
+        },
+        "logloss_model": {
+          "minimum": 0.0,
+          "title": "Logloss Model",
+          "type": "number"
+        },
+        "logloss_nflverse_vegas_wp": {
+          "minimum": 0.0,
+          "title": "Logloss Nflverse Vegas Wp",
+          "type": "number"
+        }
+      },
+      "required": [
+        "test_plays",
+        "brier_model",
+        "brier_nflverse_vegas_wp",
+        "logloss_model",
+        "logloss_nflverse_vegas_wp"
+      ],
+      "title": "WpWalkforwardMetrics",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Versioned contract for `apadgett-com/src/data/decision-lab-nfl.json`.",
+  "properties": {
+    "meta": {
+      "$ref": "#/$defs/NflBundleMeta"
+    },
+    "flagship": {
+      "$ref": "#/$defs/FlagshipSection"
+    },
+    "validation": {
+      "$ref": "#/$defs/ValidationSection"
+    },
+    "interactive": {
+      "$ref": "#/$defs/InteractiveSection"
+    },
+    "season_2026_explorer": {
+      "items": {
+        "$ref": "#/$defs/SeasonExplorerPlay"
+      },
+      "title": "Season 2026 Explorer",
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta",
+    "flagship",
+    "validation",
+    "interactive",
+    "season_2026_explorer"
+  ],
+  "title": "NflWebBundle",
+  "type": "object"
+}
