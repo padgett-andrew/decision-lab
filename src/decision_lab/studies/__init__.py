@@ -29,4 +29,15 @@ STUDIES: tuple[StudySpec, ...] = (
             "option-value timeout pricing across 11 NFL seasons (2016-2026)."
         ),
     ),
+    StudySpec(
+        slug="screening_thresholds",
+        cli_name="screening",
+        title="Why More Tests Is Bad, Actually",
+        domain="Bayesian Screening & Asymmetric Costs",
+        status="published",
+        summary=(
+            "Base-rate illusions, asymmetric error thresholds, correlated two-stage "
+            "testing, and proper probabilistic calibration across clinical, FinTech, and AI evals."
+        ),
+    ),
 )

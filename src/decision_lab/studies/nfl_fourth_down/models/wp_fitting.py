@@ -7,8 +7,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 from scipy.special import expit
-from sklearn.metrics import brier_score_loss, log_loss
 
+from decision_lab.core.evaluation import brier_score, log_loss
 from decision_lab.studies.nfl_fourth_down.config import TRAIN_CUTOFF_SEASON
 from decision_lab.studies.nfl_fourth_down.models.wp_features import build_wp_features_array
 
@@ -107,9 +107,9 @@ def _fit_wp_submodel(
 
     wp_val = {
         "test_plays": int(len(te)),
-        "brier_model": round(float(brier_score_loss(y_te, p_te)), 5),
+        "brier_model": round(float(brier_score(y_te, p_te)), 5),
         "brier_nflverse_vegas_wp": round(
-            float(brier_score_loss(y_te[valid_vwp], te_vwp[valid_vwp])), 5
+            float(brier_score(y_te[valid_vwp], te_vwp[valid_vwp])), 5
         ),
         "logloss_model": round(float(log_loss(y_te, p_te)), 5),
         "logloss_nflverse_vegas_wp": round(
@@ -306,8 +306,8 @@ def _fit_conversion_submodel(
     p_go_full_te = expit(X_go[go_te] @ b_go_full_tr)
     conv_val = {
         "test_plays": int(go_te.sum()),
-        "brier_full": round(float(brier_score_loss(y_go[go_te], p_go_full_te)), 5),
-        "brier_dist_only": round(float(brier_score_loss(y_go[go_te], p_go_base_te)), 5),
+        "brier_full": round(float(brier_score(y_go[go_te], p_go_full_te)), 5),
+        "brier_dist_only": round(float(brier_score(y_go[go_te], p_go_base_te)), 5),
         "logloss_full": round(float(log_loss(y_go[go_te], p_go_full_te)), 5),
         "logloss_dist_only": round(float(log_loss(y_go[go_te], p_go_base_te)), 5),
     }

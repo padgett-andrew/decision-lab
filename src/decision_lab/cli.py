@@ -7,6 +7,9 @@ from collections.abc import Sequence
 
 from decision_lab.studies import STUDIES
 from decision_lab.studies.nfl_fourth_down.cli import register_subcommands as register_nfl
+from decision_lab.studies.screening_thresholds.cli import (
+    register_subcommands as register_screening,
+)
 
 
 def _cmd_list(_args: argparse.Namespace) -> None:
@@ -26,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.set_defaults(handler=_cmd_list)
 
     register_nfl(sub)
+    register_screening(sub)
     return parser
 
 
