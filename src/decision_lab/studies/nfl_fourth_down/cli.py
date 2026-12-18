@@ -6,8 +6,6 @@ import argparse
 from pathlib import Path
 
 from decision_lab.config import DEFAULT_WEB_DATA_DIR
-from decision_lab.studies.nfl_fourth_down.ingest.metar import enrich_kicks_with_metar
-from decision_lab.studies.nfl_fourth_down.ingest.nflverse import build_base_tables
 
 
 def register_subcommands(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -35,8 +33,12 @@ def register_subcommands(subparsers: argparse._SubParsersAction[argparse.Argumen
 def dispatch(args: argparse.Namespace) -> None:
     """Execute the selected `decision-lab nfl` action."""
     if args.nfl_cmd == "ingest":
+        from decision_lab.studies.nfl_fourth_down.ingest.nflverse import build_base_tables
+
         build_base_tables()
     elif args.nfl_cmd == "enrich-metar":
+        from decision_lab.studies.nfl_fourth_down.ingest.metar import enrich_kicks_with_metar
+
         enrich_kicks_with_metar(force_fetch=args.force)
     elif args.nfl_cmd == "fit":
         from decision_lab.studies.nfl_fourth_down.models.pipeline import run_all_models

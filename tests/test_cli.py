@@ -11,7 +11,9 @@ def test_cli_list_prints_registered_studies(capsys) -> None:
     out = capsys.readouterr().out
     assert "nfl" in out
     assert "Weather, Timeouts & NFL 4th-Down Decisions" in out
-    assert len(STUDIES) >= 1
+    assert "screening" in out
+    assert "Why More Tests Is Bad, Actually" in out
+    assert len(STUDIES) >= 2
 
 
 def test_cli_parses_nfl_export_default_path() -> None:
@@ -20,3 +22,21 @@ def test_cli_parses_nfl_export_default_path() -> None:
     assert args.command == "nfl"
     assert args.nfl_cmd == "export"
     assert args.out.name == "decision-lab-nfl.json"
+
+
+def test_cli_screening_export_and_presets(tmp_path, capsys) -> None:
+    parser = build_parser()
+    args = parser.parse_args(["screening", "export"])
+    assert args.command == "screening"
+    assert args.screening_cmd == "export"
+    assert args.out.name == "decision-lab-screening.json"
+
+    main(["screening", "presets"])
+    presets_out = capsys.readouterr().out
+    assert "rare_disease" in presets_out
+    assert "ai_escalation" in presets_out
+
+    out_file = tmp_path / "screening.json"
+    main(["screening", "export", "--out", str(out_file)])
+    assert out_file.exists()
+    assert out_file.stat().st_size < 40_960

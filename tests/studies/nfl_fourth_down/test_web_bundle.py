@@ -63,10 +63,16 @@ def _make_synthetic_models() -> tuple[HierarchicalKickModel, GameDecisionModels]
     kicker_to_idx = {k: i for i, k in enumerate(kicker_meta["kicker_key"])}
     theta = kicker_meta["theta_mean"].to_numpy(dtype=float)
     n_total = len(kick_beta) + len(theta)
-    # Strictly positive-definite diagonal covariance matrix
-    diag_vars = np.concatenate([np.full(len(kick_beta), 0.004), kicker_meta["theta_sd"].to_numpy() ** 2])
+    # Strictly positive-definite covariance matrix with non-zero beta-theta cross-covariances
+    p_fixed = len(kick_beta)
+    diag_vars = np.concatenate([np.full(p_fixed, 0.004), kicker_meta["theta_sd"].to_numpy() ** 2])
     cov_full = np.diag(diag_vars)
+    for k_idx in range(len(theta)):
+        cross = np.linspace(-0.00045, 0.00035, p_fixed) * (1.0 - 0.05 * (k_idx % 5))
+        cov_full[:p_fixed, p_fixed + k_idx] = cross
+        cov_full[p_fixed + k_idx, :p_fixed] = cross
     assert cov_full.shape == (n_total, n_total)
+    assert float(np.linalg.eigvalsh(cov_full).min()) > 0.0
 
     kick_model = HierarchicalKickModel(
         beta=kick_beta,
@@ -530,6 +536,26 @@ def test_select_featured_kickers_guarantees_dedup_and_descending_sort():
     # Featured kickers (index 2+) sorted descending by fg_oe_50yd_pct
     oe_vals = [k["fg_oe_50yd_pct"] for k in kickers[2:]]
     assert oe_vals == sorted(oe_vals, reverse=True)
+
+    # Every kicker exports a 10-element cov_beta_theta cross-covariance vector
+    assert kickers[0]["cov_beta_theta"] == [0.0] * 10
+    assert kickers[1]["cov_beta_theta"] == [0.0] * 10
+    for k in kickers[2:]:
+        assert len(k["cov_beta_theta"]) == 10
+        assert any(v != 0.0 for v in k["cov_beta_theta"])
+
+    # Browser quadratic form x^T cov_fixed x + 2 x^T cov_beta_theta + theta_sd^2 matches Python v^T cov_full v
+    smack = next(k for k in kickers if k["name"] == "T.Smack")
+    x_row, _, _, _ = kick_model._design_row(
+        kick_distance=59.0, is_outdoor=1, temp_f=31.0, wind_mph=6.0, season=2026
+    )
+    cov_fixed = kick_model.cov_full[:10, :10]
+    cov_bt = np.asarray(smack["cov_beta_theta"], dtype=float)
+    browser_eta_var = float(x_row @ cov_fixed @ x_row) + 2.0 * float(x_row @ cov_bt) + smack["theta_sd"] ** 2
+    py_post = kick_model.predict_posterior(
+        kick_distance=59.0, is_outdoor=1, temp_f=31.0, wind_mph=6.0, season=2026, kicker_id=smack["id"]
+    )
+    assert np.sqrt(browser_eta_var) == pytest.approx(py_post["eta_sd"], rel=1e-4, abs=1e-5)
 
 
 def test_build_season_2026_explorer_sorting_gb_retention_and_dedup():

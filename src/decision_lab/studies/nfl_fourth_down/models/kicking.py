@@ -7,8 +7,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 from scipy.special import expit
-from sklearn.metrics import brier_score_loss, log_loss
 
+from decision_lab.core.evaluation import brier_score, log_loss
 from decision_lab.studies.nfl_fourth_down.config import TRAIN_CUTOFF_SEASON
 from decision_lab.studies.nfl_fourth_down.ingest.metar import (
     compute_air_density_kg_m3,
@@ -260,13 +260,13 @@ def fit_hierarchical_kick_model(
         "train_seasons": f"2016–{TRAIN_CUTOFF_SEASON}",
         "test_seasons": f"{TRAIN_CUTOFF_SEASON + 1}–2026",
         "test_n": int(len(te_df)),
-        "brier_full": round(float(brier_score_loss(y_te, p_te)), 5),
-        "brier_dist_only": round(float(brier_score_loss(y_te, p_te_dist)), 5),
+        "brier_full": round(float(brier_score(y_te, p_te)), 5),
+        "brier_dist_only": round(float(brier_score(y_te, p_te_dist)), 5),
         "logloss_full": round(float(log_loss(y_te, p_te)), 5),
         "logloss_dist_only": round(float(log_loss(y_te, p_te_dist)), 5),
-        "brier_50plus_full": round(float(brier_score_loss(y_te[long_mask], p_te[long_mask])), 5),
+        "brier_50plus_full": round(float(brier_score(y_te[long_mask], p_te[long_mask])), 5),
         "brier_50plus_dist_only": round(
-            float(brier_score_loss(y_te[long_mask], p_te_dist[long_mask])), 5
+            float(brier_score(y_te[long_mask], p_te_dist[long_mask])), 5
         ),
         "mean_pred_test": round(float(np.mean(p_te)), 4),
         "obs_rate_test": round(float(np.mean(y_te)), 4),
@@ -293,7 +293,7 @@ def fit_hierarchical_kick_model(
         "n_kickers": int(len(all_kickers)),
         "tau_kicker_sd": round(float(tau_hat), 4),
         "log_marginal_likelihood": round(float(log_ml), 2),
-        "in_sample_brier": round(float(brier_score_loss(y_all, p_all)), 5),
+        "in_sample_brier": round(float(brier_score(y_all, p_all)), 5),
         "in_sample_logloss": round(float(log_loss(y_all, p_all)), 5),
     }
 
