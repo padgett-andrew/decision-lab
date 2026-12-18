@@ -4,17 +4,37 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from decision_lab.studies.screening_thresholds.citations import (
+    ACR_WBMRI_2023,
+    CASSCELLS_1978,
+    DAL_POZZOLO_2018,
+    ERSPC_2014,
+    FENTON_2018,
+    FRPS_2018_2023,
+    GIBSON_BMJ_2018,
+    GIGERENZER_HOFFRAGE_1995,
+    GREENBLATT_AI_CONTROL_2024,
+    KWEE_KWEE_2019,
+    LEHMAN_BCSC_2017,
+    METHODOLOGY_CITATIONS,
+    NELSON_BCSC_2016,
+    PROMIS_2017,
+    USPSTF_BREAST_2016,
+    USPSTF_PSA_2018,
+    ZHENG_LLM_JUDGE_2023,
+    ZUGNI_2020,
+    Citation,
+)
 from decision_lab.studies.screening_thresholds.models import CostStructure, TestOperatingChars
 
-
-@dataclass(frozen=True)
-class Citation:
-    """Published source backing a benchmark preset or methodological reference."""
-
-    id: str
-    short: str
-    full: str
-    url: str | None = None
+__all__ = [
+    "Citation",
+    "METHODOLOGY_CITATIONS",
+    "PRESETS",
+    "PRESETS_BY_ID",
+    "ScreeningPreset",
+    "get_preset",
+]
 
 
 @dataclass(frozen=True)
@@ -38,43 +58,6 @@ class ScreeningPreset:
     costs: CostStructure
     default_rho: float
     citations: tuple[Citation, ...]
-
-
-METHODOLOGY_CITATIONS: tuple[Citation, ...] = (
-    Citation(
-        id="pauker_kassirer_1980",
-        short="Pauker & Kassirer (1980), NEJM",
-        full=(
-            "Pauker, S. G., & Kassirer, J. P. (1980). The Threshold Approach to Clinical "
-            "Decision Making. New England Journal of Medicine, 302(20), 1109–1117."
-        ),
-        url="https://pubmed.ncbi.nlm.nih.gov/7366635/",
-    ),
-    Citation(
-        id="plackett_1954",
-        short="Plackett (1954), Biometrika",
-        full=(
-            "Plackett, R. L. (1954). A Reduction Formula for Normal Multivariate Integrals. "
-            "Biometrika, 41(3/4), 351–360."
-        ),
-    ),
-    Citation(
-        id="pepe_2003",
-        short="Pepe (2003), Oxford Univ. Press",
-        full=(
-            "Pepe, M. S. (2003). The Statistical Evaluation of Medical Tests for Classification "
-            "and Prediction. Oxford University Press."
-        ),
-    ),
-    Citation(
-        id="gigerenzer_hoffrage_1995",
-        short="Gigerenzer & Hoffrage (1995), Psychol. Rev.",
-        full=(
-            "Gigerenzer, G., & Hoffrage, U. (1995). How to Improve Bayesian Reasoning Without "
-            "Instruction: Frequency Formats. Psychological Review, 102(4), 684–704."
-        ),
-    ),
-)
 
 
 PRESETS: tuple[ScreeningPreset, ...] = (
@@ -101,43 +84,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         test2=TestOperatingChars(sensitivity=0.93, specificity=0.41, cost=0.20),
         costs=CostStructure(fp_cost=1.0, fn_cost=8.5),
         default_rho=0.10,
-        citations=(
-            Citation(
-                id="uspstf_psa_2018",
-                short="USPSTF (2018), JAMA",
-                full=(
-                    "US Preventive Services Task Force (2018). Screening for Prostate Cancer: "
-                    "USPSTF Recommendation Statement. JAMA, 319(18), 1901–1913."
-                ),
-                url="https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/prostate-cancer-screening",
-            ),
-            Citation(
-                id="fenton_2018",
-                short="Fenton et al. (2018), JAMA",
-                full=(
-                    "Fenton, J. J., Weyrich, M. S., Durbin, S., Liu, Y., Bang, H., & Melnikow, J. "
-                    "(2018). Prostate-Specific Antigen-Based Screening for Prostate Cancer: "
-                    "Evidence Report for the USPSTF. JAMA, 319(18), 1914–1931."
-                ),
-            ),
-            Citation(
-                id="erspc_2014",
-                short="Schröder et al. / ERSPC (2014), Lancet",
-                full=(
-                    "Schröder, F. H., et al. (2014). Screening and prostate cancer mortality: "
-                    "results of the ERSPC at 13 years of follow-up. The Lancet, 384(9959), 2027–2035."
-                ),
-            ),
-            Citation(
-                id="promis_2017",
-                short="Ahmed et al. / PROMIS (2017), Lancet",
-                full=(
-                    "Ahmed, H. U., et al. (2017). Diagnostic accuracy of multi-parametric MRI and "
-                    "TRUS biopsy in prostate cancer (PROMIS). The Lancet, 389(10071), 815–822."
-                ),
-                url="https://pubmed.ncbi.nlm.nih.gov/28110982/",
-            ),
-        ),
+        citations=(USPSTF_PSA_2018, FENTON_2018, ERSPC_2014, PROMIS_2017),
     ),
     ScreeningPreset(
         id="mammography_40s",
@@ -161,27 +108,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         test2=TestOperatingChars(sensitivity=0.92, specificity=0.85, cost=0.25),
         costs=CostStructure(fp_cost=1.0, fn_cost=60.0),
         default_rho=0.15,
-        citations=(
-            Citation(
-                id="nelson_bcsc_2016",
-                short="Nelson et al. / BCSC (2016), Ann Intern Med",
-                full=(
-                    "Nelson, H. D., O'Meara, E. S., Kerlikowske, K., Balch, S., & Miglioretti, D. "
-                    "(2016). Factors Associated With Rates of False-Positive and False-Negative "
-                    "Results From Digital Mammography Screening: BCSC Analysis. Annals of Internal "
-                    "Medicine, 164(4), 226–235."
-                ),
-                url="https://www.acpjournals.org/doi/10.7326/M15-0971",
-            ),
-            Citation(
-                id="lehman_bcsc_2017",
-                short="Lehman et al. / BCSC (2017), Radiology",
-                full=(
-                    "Lehman, C. D., et al. (2017). National Performance Benchmarks for Modern "
-                    "Screening Digital Mammography: Update from the BCSC. Radiology, 283(1), 49–58."
-                ),
-            ),
-        ),
+        citations=(NELSON_BCSC_2016, LEHMAN_BCSC_2017),
     ),
     ScreeningPreset(
         id="mammography_60s",
@@ -206,28 +133,38 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         test2=TestOperatingChars(sensitivity=0.94, specificity=0.87, cost=0.25),
         costs=CostStructure(fp_cost=1.0, fn_cost=60.0),
         default_rho=0.10,
-        citations=(
-            Citation(
-                id="nelson_bcsc_2016",
-                short="Nelson et al. / BCSC (2016), Ann Intern Med",
-                full=(
-                    "Nelson, H. D., O'Meara, E. S., Kerlikowske, K., Balch, S., & Miglioretti, D. "
-                    "(2016). Factors Associated With Rates of False-Positive and False-Negative "
-                    "Results From Digital Mammography Screening: BCSC Analysis. Annals of Internal "
-                    "Medicine, 164(4), 226–235."
-                ),
-                url="https://www.acpjournals.org/doi/10.7326/M15-0971",
-            ),
-            Citation(
-                id="uspstf_breast_2016",
-                short="USPSTF (2016), Ann Intern Med",
-                full=(
-                    "Siu, A. L. / USPSTF (2016). Screening for Breast Cancer: U.S. Preventive "
-                    "Services Task Force Recommendation Statement. Annals of Internal Medicine, "
-                    "164(4), 279–296."
-                ),
-            ),
+        citations=(NELSON_BCSC_2016, USPSTF_BREAST_2016),
+    ),
+    ScreeningPreset(
+        id="whole_body_mri",
+        name="Elective Whole-Body MRI Screening (Asymptomatic Adults)",
+        short_name="Whole-Body MRI",
+        domain="Clinical Screening",
+        tagline=(
+            "~31% incidentaloma rate vs. 1.5% base rate: PPV collapses to 4.1% and scanning "
+            "destroys net value."
         ),
+        summary=(
+            "Meta-analyses of elective whole-body MRI in asymptomatic adults find ~30–32% with "
+            "indeterminate or critical incidental findings requiring follow-up, yet only ~1.1–1.8% "
+            "with confirmed malignancy or serious actionable pathology (Kwee & Kwee 2019; Zugni "
+            "et al. 2020; Gibson et al. 2018). At 1.5% base rate (85% Se, 70% Sp), 1,000 scans "
+            "generate 295.5 false-positive incidentalomas for 12.8 true positives (PPV 4.1%). "
+            "Because scan and cascade costs outweigh expected gain (ACR 2023), skipping the scan "
+            "beats both single- and two-stage pathways until prior risk exceeds 2.7% (e.g., "
+            "hereditary syndromes)."
+        ),
+        cost_unit="harm units",
+        cost_unit_detail="1.0 = unnecessary biopsy & diagnostic cascade disutility",
+        test1_label="Elective Whole-Body MRI",
+        test2_label="Targeted Contrast MRI / CT Workup",
+        intervention_label="Invasive Biopsy / Intervention",
+        prevalence=0.015,
+        test1=TestOperatingChars(sensitivity=0.85, specificity=0.70, cost=0.25),
+        test2=TestOperatingChars(sensitivity=0.90, specificity=0.85, cost=0.35),
+        costs=CostStructure(fp_cost=1.0, fn_cost=20.0),
+        default_rho=0.25,
+        citations=(KWEE_KWEE_2019, ZUGNI_2020, GIBSON_BMJ_2018, ACR_WBMRI_2023),
     ),
     ScreeningPreset(
         id="rare_disease",
@@ -252,26 +189,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         test2=TestOperatingChars(sensitivity=0.98, specificity=0.995, cost=2.0),
         costs=CostStructure(fp_cost=10.0, fn_cost=100.0),
         default_rho=0.20,
-        citations=(
-            Citation(
-                id="casscells_1978",
-                short="Casscells et al. (1978), NEJM",
-                full=(
-                    "Casscells, W., Schoenberger, A., & Graboys, T. B. (1978). Interpretation by "
-                    "Physicians of Clinical Laboratory Results. New England Journal of Medicine, "
-                    "299(18), 999–1001."
-                ),
-                url="https://pubmed.ncbi.nlm.nih.gov/692627/",
-            ),
-            Citation(
-                id="gigerenzer_hoffrage_1995",
-                short="Gigerenzer & Hoffrage (1995), Psychol. Rev.",
-                full=(
-                    "Gigerenzer, G., & Hoffrage, U. (1995). How to Improve Bayesian Reasoning Without "
-                    "Instruction: Frequency Formats. Psychological Review, 102(4), 684–704."
-                ),
-            ),
-        ),
+        citations=(CASSCELLS_1978, GIGERENZER_HOFFRAGE_1995),
     ),
     ScreeningPreset(
         id="payment_fraud",
@@ -296,27 +214,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         test2=TestOperatingChars(sensitivity=0.92, specificity=0.94, cost=1.50),
         costs=CostStructure(fp_cost=18.0, fn_cost=250.0),
         default_rho=0.25,
-        citations=(
-            Citation(
-                id="frps_2018_2023",
-                short="Federal Reserve Payments Study (2018, 2023)",
-                full=(
-                    "Board of Governors of the Federal Reserve System (2018, 2023). Changes in U.S. "
-                    "Payments Fraud & The Federal Reserve Payments Study (FRPS): U.S. card fraud "
-                    "rates ~13.9–15 bps by volume."
-                ),
-                url="https://www.federalreserve.gov/publications/2018-payment-systems-fraud.htm",
-            ),
-            Citation(
-                id="dal_pozzolo_2018",
-                short="Dal Pozzolo et al. (2018), IEEE TNNLS",
-                full=(
-                    "Dal Pozzolo, A., Boracchi, G., Caelen, O., Alippi, C., & Bontempi, G. (2018). "
-                    "Credit Card Fraud Detection: A Realistic Modeling and a Novel Learning Strategy. "
-                    "IEEE Transactions on Neural Networks and Learning Systems, 29(8), 3784–3797."
-                ),
-            ),
-        ),
+        citations=(FRPS_2018_2023, DAL_POZZOLO_2018),
     ),
     ScreeningPreset(
         id="ai_escalation",
@@ -341,26 +239,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         test2=TestOperatingChars(sensitivity=0.92, specificity=0.90, cost=0.60),
         costs=CostStructure(fp_cost=12.0, fn_cost=150.0),
         default_rho=0.35,
-        citations=(
-            Citation(
-                id="greenblatt_ai_control_2024",
-                short="Greenblatt et al. (2024), AI Control",
-                full=(
-                    "Greenblatt, R., Shlegeris, B., Sachan, K., & Roger, F. (2024). AI Control: "
-                    "Improving Safety Despite Intentional Subversion. Redwood Research / arXiv:2312.06942."
-                ),
-                url="https://arxiv.org/abs/2312.06942",
-            ),
-            Citation(
-                id="zheng_llm_judge_2023",
-                short="Zheng et al. (2023), NeurIPS",
-                full=(
-                    "Zheng, L., et al. (2023). Judging LLM-as-a-Judge with MT-Bench and Chatbot "
-                    "Arena. Advances in Neural Information Processing Systems (NeurIPS 2023)."
-                ),
-                url="https://arxiv.org/abs/2306.05685",
-            ),
-        ),
+        citations=(GREENBLATT_AI_CONTROL_2024, ZHENG_LLM_JUDGE_2023),
     ),
 )
 

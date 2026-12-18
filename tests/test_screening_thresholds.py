@@ -131,7 +131,13 @@ def test_regime_dominance_transitions_and_exact_intervals() -> None:
 def test_correlated_error_rho_attenuates_two_stage_benefit() -> None:
     """Increasing rho in [0, 0.5] increases joint FPR, drops PPV2, and erodes Test 2 savings."""
     rhos = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
-    for preset_id in ("rare_disease", "psa_screening", "payment_fraud", "ai_escalation"):
+    for preset_id in (
+        "rare_disease",
+        "psa_screening",
+        "whole_body_mri",
+        "payment_fraud",
+        "ai_escalation",
+    ):
         preset = get_preset(preset_id)
         fprs: list[float] = []
         ppvs: list[float] = []
@@ -191,6 +197,7 @@ def test_presets_completeness_citations_and_mammography_contrast() -> None:
         "psa_screening",
         "mammography_40s",
         "mammography_60s",
+        "whole_body_mri",
         "rare_disease",
         "payment_fraud",
         "ai_escalation",
@@ -218,6 +225,41 @@ def test_presets_completeness_citations_and_mammography_contrast() -> None:
     assert psa_losses["two_stage_confirm"] < psa_losses["never_test"]
 
 
+def test_whole_body_mri_preset_incidentaloma_harm_and_risk_flip() -> None:
+    """Elective whole-body MRI loses to never_test at 1.5% base rate, then flips at high risk."""
+    mri = get_preset("whole_body_mri")
+    citation_ids = {c.id for c in mri.citations}
+    assert {"kwee_kwee_2019", "zugni_2020", "gibson_bmj_2018", "acr_wbmri_2023"} <= citation_ids
+    assert all(c.url and c.url.startswith("https://") for c in mri.citations)
+
+    m1 = compute_diagnostic_metrics(
+        mri.prevalence, mri.test1.sensitivity, mri.test1.specificity, cohort_size=1000.0
+    )
+    assert m1.ppv < 0.06
+    assert m1.ppv == pytest.approx(0.04136, abs=1e-4)
+    assert 290.0 <= m1.fp <= 305.0
+    assert m1.tp == pytest.approx(12.75, rel=1e-12)
+
+    # At asymptomatic baseline (p = 1.5%), both single-stage AND two-stage lose to never_test
+    losses_indep = expected_loss_all_regimes(
+        mri.prevalence, mri.test1, mri.test2, mri.costs, rho=0.0
+    )
+    losses_def = expected_loss_all_regimes(
+        mri.prevalence, mri.test1, mri.test2, mri.costs, rho=mri.default_rho
+    )
+    assert optimal_regime(losses_indep) == "never_test"
+    assert optimal_regime(losses_def) == "never_test"
+    assert losses_def["single_test"] > losses_def["never_test"]
+    assert losses_def["two_stage_confirm"] > losses_def["never_test"]
+
+    # At elevated prior risk (e.g., 5% hereditary predisposition / symptomatic), two-stage flips optimal
+    high_risk_losses = expected_loss_all_regimes(
+        0.05, mri.test1, mri.test2, mri.costs, rho=mri.default_rho
+    )
+    assert optimal_regime(high_risk_losses) == "two_stage_confirm"
+    assert high_risk_losses["two_stage_confirm"] < high_risk_losses["never_test"]
+
+
 def test_export_screening_bundle_is_compact_strict_json_and_deterministic(tmp_path: Path) -> None:
     out1 = tmp_path / "screening_1.json"
     out2 = tmp_path / "screening_2.json"
@@ -227,7 +269,7 @@ def test_export_screening_bundle_is_compact_strict_json_and_deterministic(tmp_pa
     raw1 = out1.read_text(encoding="utf-8")
     raw2 = out2.read_text(encoding="utf-8")
     assert raw1 == raw2
-    assert out1.stat().st_size < 40_960  # Strictly < 40 KB
+    assert out1.stat().st_size < 51_200  # Strictly < 50 KB
 
     def _reject_non_finite(token: str) -> None:
         raise ValueError(f"Non-finite JSON constant: {token}")
@@ -240,7 +282,11 @@ def test_export_screening_bundle_is_compact_strict_json_and_deterministic(tmp_pa
         "rho_attenuation",
         "binormal_calibration",
     }
-    assert len(data["presets"]) == 6
+    assert len(data["presets"]) == 7
+
+    mri_bundle = next(p for p in data["presets"] if p["id"] == "whole_body_mri")
+    assert mri_bundle["regimes"]["optimal_regime_default_rho"] == "never_test"
+    assert mri_bundle["regimes"]["optimal_regime_independent"] == "never_test"
 
     citation_ids = {c["id"] for c in data["meta"]["citations"]}
     for cid in data["meta"]["methodology_citation_ids"]:
