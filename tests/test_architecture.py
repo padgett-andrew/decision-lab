@@ -1,9 +1,10 @@
-"""Executable architectural invariant tests: pure-model I/O isolation, study layout, and schema drift."""
+"""Executable architectural invariant tests: pure-model I/O isolation, study layout, zero skips, schema drift."""
 
 from __future__ import annotations
 
 import ast
 import json
+import tomllib
 from pathlib import Path
 
 from decision_lab.config import ROOT_DIR
@@ -12,34 +13,50 @@ from decision_lab.studies import STUDIES
 
 SRC_ROOT = ROOT_DIR / "src" / "decision_lab"
 TESTS_ROOT = ROOT_DIR / "tests"
+PYPROJECT_PATH = ROOT_DIR / "pyproject.toml"
 
 FORBIDDEN_PURE_IMPORTS = frozenset({"duckdb", "httpx", "urllib", "pyarrow", "pickle", "requests"})
 FORBIDDEN_PURE_ATTR_CALLS = frozenset(
-    {"read_parquet", "to_parquet", "read_csv", "to_csv", "read_json", "to_json", "urlopen", "urlretrieve"}
+    {
+        "open",
+        "read_text",
+        "write_text",
+        "read_bytes",
+        "write_bytes",
+        "read_parquet",
+        "to_parquet",
+        "read_csv",
+        "to_csv",
+        "read_json",
+        "to_json",
+        "urlopen",
+        "urlretrieve",
+    }
 )
 FORBIDDEN_PURE_BUILTIN_CALLS = frozenset({"open"})
+NON_PURE_STUDY_FILES = frozenset({"__init__.py", "cli.py", "config.py", "export.py", "presets.py", "citations.py"})
+NON_PURE_STUDY_DIRS = frozenset({"ingest", "export"})
 
 
 def _pure_model_files() -> list[Path]:
+    """Collect core modules and every pure study computation module (including future sibling modules)."""
     files = list((SRC_ROOT / "core").rglob("*.py"))
     for study in STUDIES:
         study_dir = SRC_ROOT / "studies" / study.slug
-        models_dir = study_dir / "models"
-        if models_dir.is_dir():
-            files.extend(models_dir.rglob("*.py"))
-        models_file = study_dir / "models.py"
-        if models_file.is_file():
-            files.append(models_file)
-        cal_file = study_dir / "calibration.py"
-        if cal_file.is_file():
-            files.append(cal_file)
-    return sorted(files)
+        for path in study_dir.rglob("*.py"):
+            rel_parts = path.relative_to(study_dir).parts
+            if rel_parts[0] in NON_PURE_STUDY_DIRS:
+                continue
+            if len(rel_parts) == 1 and rel_parts[0] in NON_PURE_STUDY_FILES:
+                continue
+            files.append(path)
+    return sorted(set(files))
 
 
 def test_pure_core_and_study_models_contain_zero_io_or_network_calls() -> None:
     """Core and study models must never import network/DB/pickle libs or invoke disk parquet/file I/O."""
     pure_files = _pure_model_files()
-    assert len(pure_files) >= 8
+    assert len(pure_files) >= 10
 
     violations: list[str] = []
     for path in pure_files:
@@ -73,6 +90,50 @@ def test_every_registered_study_has_standardized_test_directory_and_schema_contr
         assert study_tests.is_dir(), f"Missing standardized test dir: {study_tests}"
         assert any(study_tests.glob("test_*.py")), f"No test_*.py files in {study_tests}"
         assert study.slug in contract_slugs, f"Study `{study.slug}` missing from SCHEMA_CONTRACTS"
+
+
+def test_importlinter_covers_every_registered_study() -> None:
+    """Every study in STUDIES must appear in [tool.importlinter] independence and forbidden contracts."""
+    pyproject = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))
+    contracts = pyproject["tool"]["importlinter"]["contracts"]
+
+    indep_modules: set[str] = set()
+    forbidden_sources: set[str] = set()
+    for contract in contracts:
+        if contract.get("type") == "independence":
+            indep_modules.update(contract.get("modules", []))
+        elif contract.get("type") == "forbidden":
+            forbidden_sources.update(contract.get("source_modules", []))
+
+    for study in STUDIES:
+        study_pkg = f"decision_lab.studies.{study.slug}"
+        assert study_pkg in indep_modules, f"{study_pkg} missing from [tool.importlinter] independence contract"
+        expected_models = f"{study_pkg}.models"
+        assert expected_models in forbidden_sources, (
+            f"{expected_models} missing from [tool.importlinter] pure-model forbidden contract"
+        )
+
+
+def test_zero_pytest_skip_in_test_suite() -> None:
+    """Tests must remain 100% offline and deterministic with zero `pytest.skip()` or `@pytest.mark.skip`."""
+    violations: list[str] = []
+    for path in sorted(TESTS_ROOT.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        rel = path.relative_to(ROOT_DIR)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                func = node.func
+                if isinstance(func, ast.Attribute) and func.attr in {"skip", "skipif"}:
+                    violations.append(f"{rel}:{node.lineno} forbidden `.{func.attr}()` call")
+            elif (
+                isinstance(node, ast.Attribute)
+                and node.attr in {"skip", "skipif"}
+                and isinstance(node.value, ast.Attribute)
+                and node.value.attr == "mark"
+            ):
+                violations.append(f"{rel}:{node.lineno} forbidden `@pytest.mark.{node.attr}`")
+
+    assert not violations, "Skipped tests violate offline CI invariant:\n" + "\n".join(violations)
 
 
 def test_committed_json_schemas_match_pydantic_models_without_drift() -> None:

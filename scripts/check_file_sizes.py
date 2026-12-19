@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def count_lines(path: Path) -> int:
-    """Count lines matching `wc -l` semantics via splitlines()."""
+    """Count logical lines in a UTF-8 source file via splitlines()."""
     return len(path.read_text(encoding="utf-8").splitlines())
 
 

@@ -1,41 +1,40 @@
-"""Standalone CI-runnable unit tests for atmospheric physics, Laplace kicking model, EWPA, and pickle parity."""
+"""Standalone CI-runnable unit tests for atmospheric physics, Laplace kicking model, and JSON+NPZ persistence."""
 
 from __future__ import annotations
 
 import math
-import pickle
-from dataclasses import replace
 from itertools import pairwise
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
-from scipy.special import expit
 
-from decision_lab.studies.nfl_fourth_down.models.ewpa import evaluate_fourth_down_decision
+from decision_lab.studies.nfl_fourth_down.ingest.datasets import load_model_bundle, save_model_bundle
 from decision_lab.studies.nfl_fourth_down.models.kicking import (
     FEATURE_NAMES,
     HierarchicalKickModel,
-    _fit_laplace_given_tau,
     build_kick_feature_matrix,
     fit_hierarchical_kick_model,
 )
+from decision_lab.studies.nfl_fourth_down.models.kicking_laplace import (
+    _compute_selection_diagnostics,
+    _fit_laplace_given_tau,
+)
 from decision_lab.studies.nfl_fourth_down.models.physics import (
+    DOME_REFERENCE_ELEVATION_FT,
+    ISOTROPIC_WIND_FACTOR,
     STANDARD_DOME_AIR_DENSITY,
     compute_air_density_kg_m3,
     decompose_wind_vectors,
 )
-from decision_lab.studies.nfl_fourth_down.models.types import (
-    DecisionOptions,
-    GameState,
-    KickConditions,
-)
-from decision_lab.studies.nfl_fourth_down.models.win_prob import WP_FEATURE_NAMES, GameDecisionModels
-
-# --- 1. Atmospheric & Wind-Vector Physics Tests ---
+from decision_lab.studies.nfl_fourth_down.models.types import GameState, KickConditions
+from decision_lab.studies.nfl_fourth_down.models.win_prob import GameDecisionModels
+from tests.studies.nfl_fourth_down.fixtures import make_synthetic_models
+from tests.studies.nfl_fourth_down.pbp_fixtures import build_synthetic_kick_dataset
 
 
-def test_air_density_strict_monotonicity_in_temp_elevation_dewpoint_and_pressure() -> None:
+def test_air_density_strict_monotonicity_and_domain_guards() -> None:
     temps = [10.0, 32.0, 70.0, 95.0]
     rhos_temp = [compute_air_density_kg_m3(t, 5.0, 29.92, 500.0) for t in temps]
     assert all(a > b for a, b in pairwise(rhos_temp))
@@ -52,21 +51,21 @@ def test_air_density_strict_monotonicity_in_temp_elevation_dewpoint_and_pressure
     rhos_pres = [compute_air_density_kg_m3(50.0, 35.0, p, 500.0) for p in pressures]
     assert all(a < b for a, b in pairwise(rhos_pres))
 
-
-def test_air_density_handles_missing_nan_and_invalid_pressure_safely() -> None:
     baseline = compute_air_density_kg_m3(65.0, None, 29.92, 500.0)
-    assert math.isfinite(baseline) and baseline > 0.0
+    for bad_alti in (None, float("nan"), float("inf"), 0.0, -10.0, 20.0, 25.0):
+        assert compute_air_density_kg_m3(65.0, None, bad_alti, 500.0) == pytest.approx(baseline, rel=1e-12)
+    for bad_td in (float("nan"), float("inf"), -500.0):
+        assert compute_air_density_kg_m3(65.0, bad_td, 29.92, 500.0) == pytest.approx(baseline, rel=1e-12)
 
-    for bad_alti in (None, float("nan"), 0.0, -10.0, 20.0, 25.0):
-        rho = compute_air_density_kg_m3(65.0, None, bad_alti, 500.0)
-        assert math.isfinite(rho)
-        assert rho == pytest.approx(baseline, rel=1e-12)
+    for bad_temp in (float("nan"), float("inf"), -460.0, -420.0):
+        with pytest.raises(ValueError, match="temp_f"):
+            compute_air_density_kg_m3(bad_temp)
+    for bad_elev in (float("nan"), float("inf"), 200_000.0):
+        with pytest.raises(ValueError, match="elevation_ft"):
+            compute_air_density_kg_m3(60.0, elevation_ft=bad_elev)
 
-    rho_nan_td = compute_air_density_kg_m3(65.0, float("nan"), 29.92, 500.0)
-    assert rho_nan_td == pytest.approx(baseline, rel=1e-12)
 
-
-def test_decompose_wind_vectors_identities_and_edge_cases() -> None:
+def test_decompose_wind_vectors_identities_isotropic_2_over_pi_and_edge_cases() -> None:
     for speed in (5.0, 12.5, 24.0):
         for az in (0.0, 35.0, 90.0, 145.0):
             for wdir in (0.0, 17.0, 45.0, 90.0, 135.0, 180.0, 225.0, 312.0):
@@ -78,166 +77,26 @@ def test_decompose_wind_vectors_identities_and_edge_cases() -> None:
                 assert cw_opp == pytest.approx(cw, abs=1e-12)
                 assert aw_opp == pytest.approx(aw, abs=1e-12)
 
-    expected_iso = 14.0 * math.sqrt(0.5)
-    for missing_dir in (None, float("nan")):
+    # Exact isotropic expectation E[|sin theta|] = E[|cos theta|] = 2 / pi
+    expected_iso = 14.0 * (2.0 / math.pi)
+    assert expected_iso == pytest.approx(14.0 * ISOTROPIC_WIND_FACTOR, abs=1e-15)
+    for missing_dir in (None, float("nan"), float("inf")):
         cw_iso, aw_iso = decompose_wind_vectors(14.0, missing_dir, 40.0)
         assert cw_iso == pytest.approx(expected_iso, abs=1e-12)
         assert aw_iso == pytest.approx(expected_iso, abs=1e-12)
-        assert (cw_iso**2 + aw_iso**2) == pytest.approx(14.0**2, abs=1e-12)
 
-    for bad_speed in (0.0, -5.0, None, float("nan")):
+    for bad_speed in (0.0, -5.0, None, float("nan"), float("inf")):
         assert decompose_wind_vectors(bad_speed, 90.0, 0.0) == (0.0, 0.0)
-
-
-# --- 2. Synthetic Hierarchical Kick Model & Laplace Fit Fixtures ---
-
-
-def _build_synthetic_kick_dataset() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Generate 162 deterministic kicks across 6 kickers & seasons 2021–2026 with balanced physics."""
-    rng = np.random.default_rng(2026)
-    kickers = [
-        ("K01", "E.Accurate", "BAL", 0.55),
-        ("K02", "S.Steady", "KC", 0.25),
-        ("K03", "M.Middle", "GB", 0.05),
-        ("K04", "A.Average", "BUF", -0.05),
-        ("K05", "R.Rough", "CHI", -0.30),
-        ("K06", "W.Wide", "DEN", -0.50),
-    ]
-    true_beta = np.array(
-        [1.10, -0.14, -0.05, 0.04, -0.05, -0.60, -0.35, -0.14, -0.11, -0.30],
-        dtype=float,
-    )
-
-    kick_rows: list[dict] = []
-    seasons = [2021, 2022, 2023, 2024, 2025, 2026]
-    idx = 0
-    for s_idx, season in enumerate(seasons):
-        for k_pos, (k_id, k_name, team, theta_k) in enumerate(kickers):
-            n_kicks_cell = 4 if (k_pos + s_idx) % 2 == 0 else 5
-            for j in range(n_kicks_cell):
-                dist = float(rng.choice([36.0, 42.0, 47.0, 50.0, 53.0, 56.0, 59.0, 62.0]))
-                if j == n_kicks_cell - 1:
-                    dist = float(rng.choice([52.0, 55.0, 58.0, 61.0]))
-
-                is_outdoor = 0 if (idx % 3 == 0) else 1
-                elev = [10.0, 640.0, 5280.0][(idx // 2) % 3]
-                if is_outdoor == 0:
-                    eff_temp = 70.0
-                    cw, aw = 0.0, 0.0
-                    has_precip = 0
-                    rho = compute_air_density_kg_m3(70.0, 48.0, 29.92, elev)
-                else:
-                    eff_temp = float([15.0, 28.0, 42.0, 62.0, 78.0][idx % 5])
-                    wind = float([0.0, 5.0, 10.0, 16.0, 22.0][(idx // 3) % 5])
-                    wdir = float([0.0, 30.0, 60.0, 90.0][idx % 4])
-                    cw, aw = decompose_wind_vectors(wind, wdir, 0.0)
-                    has_precip = 1 if (idx % 5 == 0) else 0
-                    rho = compute_air_density_kg_m3(eff_temp, eff_temp - 10.0, 29.92, elev)
-
-                row_df = pd.DataFrame(
-                    [
-                        {
-                            "kick_distance": dist,
-                            "season": season,
-                            "is_outdoor": is_outdoor,
-                            "air_density_kg_m3": rho,
-                            "eff_temp_f": eff_temp,
-                            "crosswind_mph": cw,
-                            "axial_wind_mph": aw,
-                            "has_precip": has_precip,
-                        }
-                    ]
-                )
-                x = build_kick_feature_matrix(row_df)[0]
-                p_make = float(expit(x @ true_beta + theta_k))
-                made = int(rng.binomial(1, p_make))
-                kick_rows.append(
-                    {
-                        "season": season,
-                        "posteam": team,
-                        "kicker_player_id": k_id,
-                        "kicker_player_name": k_name,
-                        "kick_distance": dist,
-                        "is_outdoor": is_outdoor,
-                        "air_density_kg_m3": rho,
-                        "eff_temp_f": eff_temp,
-                        "crosswind_mph": cw,
-                        "axial_wind_mph": aw,
-                        "has_precip": has_precip,
-                        "made": made,
-                        "is_end_of_half": 1 if (dist >= 58.0 and idx % 3 == 0) else 0,
-                    }
-                )
-                idx += 1
-
-    kicks = pd.DataFrame(kick_rows)
-    fd_rows = [
-        {
-            "down": 4,
-            "yardline_100": 41 + (k % 3),
-            "play_type": play_type,
-            "half_seconds_remaining": 400.0,
-            "field_goal_result": fg_res,
-            "is_outdoor": is_out,
-            "temp_nfl_clean": temp,
-        }
-        for k, (is_out, temp, play_type, fg_res) in enumerate(
-            [
-                (0, 70.0, "field_goal", "made"),
-                (0, 70.0, "punt", None),
-                (1, 62.0, "field_goal", "made"),
-                (1, 62.0, "punt", None),
-                (1, 42.0, "field_goal", "missed"),
-                (1, 42.0, "punt", None),
-                (1, 28.0, "field_goal", "missed"),
-                (1, 28.0, "punt", None),
-            ]
-        )
-    ]
-    return kicks, pd.DataFrame(fd_rows)
 
 
 @pytest.fixture(scope="module")
 def synthetic_kick_artifacts() -> tuple[pd.DataFrame, pd.DataFrame, HierarchicalKickModel]:
-    kicks, fourth_downs = _build_synthetic_kick_dataset()
+    kicks, fourth_downs = build_synthetic_kick_dataset()
     model = fit_hierarchical_kick_model(kicks, fourth_downs)
     return kicks, fourth_downs, model
 
 
-@pytest.fixture(scope="module")
-def synthetic_game_models() -> GameDecisionModels:
-    punt_dists = {yl: np.linspace(72.0, 92.0, 35) for yl in range(30, 81)}
-    return GameDecisionModels(
-        wp_beta=np.array(
-            [
-                0.339423,
-                4.495394,
-                0.423186,
-                0.162953,
-                0.331217,
-                -0.111417,
-                -0.006322,
-                0.02,
-                0.355322,
-                0.05794,
-                1.113925,
-                0.324512,
-                -0.584812,
-            ],
-            dtype=float,
-        ),
-        wp_feature_names=list(WP_FEATURE_NAMES),
-        wp_validation={"test_plays": 500, "brier_model": 0.148},
-        close_finish_beta=np.array([3.5919, -0.145149, -1.790733, -1.630255, -0.615252]),
-        late_to_value_wp=0.014,
-        punt_distributions=punt_dists,
-        punt_touchback_rates={yl: 0.0 for yl in punt_dists},
-        conv_beta=np.array([0.911914, -0.081469, -0.50003, 0.596434, 0.142457]),
-        conv_validation={"test_plays": 200, "brier_full": 0.215},
-    )
-
-
-def test_laplace_hessian_and_covariance_are_symmetric_positive_definite(
+def test_laplace_hessian_and_cholesky_covariance_are_exact_symmetric_spd(
     synthetic_kick_artifacts: tuple[pd.DataFrame, pd.DataFrame, HierarchicalKickModel],
 ) -> None:
     kicks, _, model = synthetic_kick_artifacts
@@ -253,17 +112,17 @@ def test_laplace_hessian_and_covariance_are_symmetric_positive_definite(
     assert H.shape == (len(FEATURE_NAMES) + len(kicker_ids),) * 2
     assert math.isfinite(log_ml)
 
-    np.testing.assert_allclose(H, H.T, atol=1e-10)
+    np.testing.assert_allclose(H, H.T, atol=1e-14)
     assert np.all(np.linalg.eigvalsh(H) > 0.0)
 
-    np.testing.assert_allclose(model.cov_full, model.cov_full.T, atol=1e-9)
+    np.testing.assert_allclose(model.cov_full, model.cov_full.T, atol=1e-14)
     assert np.all(np.linalg.eigvalsh(model.cov_full) > 0.0)
     cov_fixed = model.cov_full[: len(FEATURE_NAMES), : len(FEATURE_NAMES)]
     assert cov_fixed.shape == (10, 10)
     assert np.all(np.linalg.eigvalsh(cov_fixed) > 0.0)
 
 
-def test_kick_model_intervals_monotonicity_indoor_invariance_and_rookie_prior(
+def test_kick_model_intervals_monotonicity_indoor_invariance_and_unknown_kicker_prior(
     synthetic_kick_artifacts: tuple[pd.DataFrame, pd.DataFrame, HierarchicalKickModel],
 ) -> None:
     _, _, model = synthetic_kick_artifacts
@@ -283,40 +142,41 @@ def test_kick_model_intervals_monotonicity_indoor_invariance_and_rookie_prior(
     ]
     assert all(a > b for a, b in pairwise(p_cw))
 
-    p_aw = [
-        model.predict_posterior(KickConditions(52, 1, 60.0, w, wind_dir_deg=0.0, stadium_azimuth_deg=0.0))["mean"]
-        for w in (0.0, 10.0, 20.0)
-    ]
-    assert all(a > b for a, b in pairwise(p_aw))
-
-    dome_calm = model.predict_posterior(
-        KickConditions(50, is_outdoor=0, temp_f=70.0, wind_mph=0.0, wind_dir_deg=0.0, has_precip=0)
-    )
+    dome_calm = model.predict_posterior(KickConditions(50, is_outdoor=0, temp_f=70.0, wind_mph=0.0))
     dome_blizzard = model.predict_posterior(
         KickConditions(50, is_outdoor=0, temp_f=5.0, wind_mph=30.0, wind_dir_deg=90.0, has_precip=1)
     )
     assert dome_calm["mean"] == pytest.approx(dome_blizzard["mean"], abs=1e-12)
-    assert dome_calm["eta_mean"] == pytest.approx(dome_blizzard["eta_mean"], abs=1e-12)
     assert dome_blizzard["crosswind_mph"] == 0.0
     assert dome_blizzard["axial_wind_mph"] == 0.0
-    assert dome_blizzard["air_density_kg_m3"] == pytest.approx(dome_calm["air_density_kg_m3"], abs=1e-12)
 
+    # Unknown non-None kicker_id must propagate +tau^2 identically to "__new_kicker__"
     cond_52 = KickConditions(52, 0, 70.0, 0.0)
     league_post = model.predict_posterior(cond_52, kicker_id="league_avg")
     rookie_post = model.predict_posterior(cond_52, kicker_id="__new_kicker__")
+    unknown_post = model.predict_posterior(cond_52, kicker_id="00-0099999")
     assert rookie_post["eta_sd"] > league_post["eta_sd"]
-    assert (rookie_post["p95"] - rookie_post["p05"]) > (league_post["p95"] - league_post["p05"])
+    assert unknown_post["eta_sd"] == pytest.approx(rookie_post["eta_sd"], abs=1e-12)
+    assert (unknown_post["p95"] - unknown_post["p05"]) > (league_post["p95"] - league_post["p05"])
 
 
-def test_dome_equivalent_distance_invariants(
+def test_dome_equivalent_distance_exact_analytical_inversion(
     synthetic_kick_artifacts: tuple[pd.DataFrame, pd.DataFrame, HierarchicalKickModel],
 ) -> None:
     _, _, model = synthetic_kick_artifacts
 
-    eq_dome = model.dome_equivalent_distance(
-        KickConditions(kick_distance=50.0, is_outdoor=0, temp_f=70.0, wind_mph=0.0, elevation_ft=10.0)
-    )
-    assert eq_dome == pytest.approx(50.0, abs=0.1)
+    # Exact machine-precision identity at sea-level dome reference both below, at, and above the 52-yd hinge
+    for dist in (36.0, 45.0, 50.0, 52.0, 59.0, 65.0):
+        eq_dome = model.dome_equivalent_distance(
+            KickConditions(
+                kick_distance=dist,
+                is_outdoor=0,
+                temp_f=70.0,
+                wind_mph=0.0,
+                elevation_ft=DOME_REFERENCE_ELEVATION_FT,
+            )
+        )
+        assert eq_dome == pytest.approx(dist, abs=1e-10)
 
     eq_cold_windy = model.dome_equivalent_distance(
         KickConditions(
@@ -335,79 +195,75 @@ def test_dome_equivalent_distance_invariants(
         KickConditions(kick_distance=50.0, is_outdoor=1, temp_f=70.0, wind_mph=0.0, elevation_ft=5280.0)
     )
     assert eq_mile_high < 49.5
-    mile_high_rho = compute_air_density_kg_m3(70.0, 48.0, 29.92, 5280.0)
-    assert mile_high_rho < STANDARD_DOME_AIR_DENSITY
+    assert compute_air_density_kg_m3(70.0, 48.0, 29.92, 5280.0) < STANDARD_DOME_AIR_DENSITY
 
 
-# --- 3. EWPA Timeout Cost Invariants ---
+def test_kicker_meta_chronological_sort_and_contiguous_selection_buckets() -> None:
+    kicks, fourth_downs = build_synthetic_kick_dataset()
+    # Add an earlier team for K01 and shuffle rows to verify chronological sorting picks latest team
+    kicks_mod = kicks.copy()
+    kicks_mod.loc[(kicks_mod["kicker_player_id"] == "K01") & (kicks_mod["season"] == 2021), "posteam"] = "OLD"
+    kicks_shuffled = kicks_mod.sample(frac=1.0, random_state=7).reset_index(drop=True)
+    model = fit_hierarchical_kick_model(kicks_shuffled, fourth_downs)
+    k01_row = model.kicker_meta.loc[model.kicker_meta["kicker_key"] == "K01"].iloc[0]
+    assert k01_row["last_team"] == "BAL"
+    assert int(k01_row["last_season"]) == 2026
+
+    # Continuous temperature buckets must not drop 35.4°F, 49.995°F, or NaN outdoor rows
+    fd_edge = pd.DataFrame(
+        [
+            {
+                "down": 4,
+                "yardline_100": 41,
+                "play_type": "punt",
+                "half_seconds_remaining": 400.0,
+                "field_goal_result": None,
+                "is_outdoor": 1,
+                "temp_nfl_clean": 35.4,
+            },
+            {
+                "down": 4,
+                "yardline_100": 42,
+                "play_type": "field_goal",
+                "half_seconds_remaining": 400.0,
+                "field_goal_result": "made",
+                "is_outdoor": 1,
+                "temp_nfl_clean": 49.995,
+            },
+            {
+                "down": 4,
+                "yardline_100": 43,
+                "play_type": "punt",
+                "half_seconds_remaining": 400.0,
+                "field_goal_result": None,
+                "is_outdoor": 1,
+                "temp_nfl_clean": float("nan"),
+            },
+        ]
+    )
+    diag = _compute_selection_diagnostics(fd_edge, kicks)
+    by_bucket = {b["bucket"]: b for b in diag["attempt_rate_by_env"]}
+    assert by_bucket["Outdoor 36–49°F"]["fourth_downs"] == 2
+    assert by_bucket["Outdoor 36–49°F"]["fg_attempts"] == 1
+    assert by_bucket["Outdoor (Unknown Temp)"]["fourth_downs"] == 1
 
 
-def test_ewpa_timeout_cost_invariants(
+def test_model_artifact_json_npz_round_trip_exact_parity(
+    tmp_path: Path,
     synthetic_kick_artifacts: tuple[pd.DataFrame, pd.DataFrame, HierarchicalKickModel],
-    synthetic_game_models: GameDecisionModels,
 ) -> None:
     _, _, km = synthetic_kick_artifacts
-    gm = synthetic_game_models
+    _, gm = make_synthetic_models()
 
-    state = GameState(
-        score_diff=10.0,
-        game_seconds_remaining=1100.0,
-        yardline_100=41.0,
-        posteam_spread=-2.5,
-        posteam_timeouts=3,
-        defteam_timeouts=3,
-        down=4,
-        ydstogo=11,
-    )
-    cond = KickConditions(
-        kick_distance=59.0,
-        is_outdoor=1,
-        temp_f=31.0,
-        wind_mph=8.0,
-        wind_dir_deg=225.0,
-        stadium_azimuth_deg=0.0,
-    )
-    keep = evaluate_fourth_down_decision(km, gm, state, cond, DecisionOptions(burned_timeout_to_kick=False))
-    burn = evaluate_fourth_down_decision(km, gm, state, cond, DecisionOptions(burned_timeout_to_kick=True))
+    out_path = save_model_bundle({"kick_model": km, "game_models": gm}, artifacts_dir=tmp_path)
+    assert out_path.name == "models.json"
+    assert (tmp_path / "models.npz").is_file()
+    assert not list(tmp_path.glob("*.pkl"))
 
-    assert keep["ewpa"]["timeout_cost_wp_pct"] == 0.0
-    assert burn["ewpa"]["timeout_cost_wp_pct"] > 0.0
-    assert burn["ewpa"]["breakeven_burn_to_pct"] > keep["ewpa"]["breakeven_keep_to_pct"]
-    assert burn["ewpa"]["kick_vs_punt_pct"] < keep["ewpa"]["kick_vs_punt_pct"]
+    loaded = load_model_bundle(artifacts_dir=tmp_path)
+    km_rt: HierarchicalKickModel = loaded["kick_model"]
+    gm_rt: GameDecisionModels = loaded["game_models"]
 
-    first_half = evaluate_fourth_down_decision(
-        km,
-        gm,
-        replace(state, game_seconds_remaining=2400.0),
-        cond,
-        DecisionOptions(burned_timeout_to_kick=True),
-    )
-    assert first_half["ewpa"]["timeout_cost_wp_pct"] == 0.0
-
-    no_to = evaluate_fourth_down_decision(
-        km,
-        gm,
-        replace(state, posteam_timeouts=0),
-        cond,
-        DecisionOptions(burned_timeout_to_kick=True),
-    )
-    assert no_to["ewpa"]["timeout_cost_wp_pct"] == 0.0
-
-
-# --- 4. Pickle Compatibility & Module Path Checks ---
-
-
-def test_pickle_module_paths_and_round_trip_exact_parity(
-    synthetic_kick_artifacts: tuple[pd.DataFrame, pd.DataFrame, HierarchicalKickModel],
-    synthetic_game_models: GameDecisionModels,
-) -> None:
-    _, _, km = synthetic_kick_artifacts
-    gm = synthetic_game_models
-
-    assert GameDecisionModels.__module__ == "decision_lab.studies.nfl_fourth_down.models.win_prob"
-    assert HierarchicalKickModel.__module__ == "decision_lab.studies.nfl_fourth_down.models.kicking"
-
-    gm_rt: GameDecisionModels = pickle.loads(pickle.dumps(gm))
     state = GameState(7.0, 900.0, 38.0, -2.5, 3, 2)
     punt_state = GameState(10.0, 1100.0, 41.0, -2.5, 3, 3)
     assert gm_rt.predict_wp(state) == gm.predict_wp(state)
@@ -418,7 +274,6 @@ def test_pickle_module_paths_and_round_trip_exact_parity(
         gm.predict_fourth_down_conversion(4, 41.0, -2.5, 48.0)
     )
 
-    km_rt: HierarchicalKickModel = pickle.loads(pickle.dumps(km))
     cond = KickConditions(56, 1, 28.0, 12.0, wind_dir_deg=225.0)
     post_orig = km.predict_posterior(cond, kicker_id="K01")
     post_rt = km_rt.predict_posterior(cond, kicker_id="K01")

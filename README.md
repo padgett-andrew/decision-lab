@@ -29,11 +29,12 @@ Good decision-making and public policy analysis share the same core discipline:
 ## Usage
 
 ```bash
-make setup            # Sync uv environment (Python 3.12+)
-make list             # List registered decision & policy studies
-make verify           # Full CI parity: Ruff check + format + import-linter + file sizes + pytest
-make verify-fast      # Fast inner-loop verification
-make export-schemas   # Regenerate schemas/*.v1.schema.json from Pydantic v2 models
+make setup                  # Sync uv environment (Python 3.12+)
+make list                   # List registered decision & policy studies
+make verify                 # Full CI parity: Ruff check + format + mypy + import-linter + file sizes + pytest
+make verify-fast            # Fast inner-loop verification
+make export-schemas         # Regenerate schemas/*.v1.schema.json from Pydantic v2 models
+make sync-apadgett-schemas  # Regenerate and copy schemas/*.v1.schema.json to ../apadgett-com/schemas/decision-lab/
 
 # Study 01: NFL 4th-Down & Kicking Decisions
 make nfl-ingest       # Download & clean 2016–2026 nflverse play-by-play
@@ -51,7 +52,7 @@ make screening-export # Export static JSON bundle to ../apadgett-com/src/data/de
 
 ```text
 ├── schemas/                              # Committed Draft 2020-12 JSON Schemas for apadgett-com
-├── data/reference/nfl/stadiums.json      # Study 01 reference data (32 stadium azimuths & ASOS IDs)
+├── data/reference/nfl/stadiums.json      # Study 01 reference data (34 team entries incl. OAK/SD relocations)
 ├── docs/adr/                             # Architecture Decision Records
 ├── scripts/check_file_sizes.py           # Enforces 400-line target / 500-line ceiling on src/
 ├── src/decision_lab/
@@ -61,7 +62,7 @@ make screening-export # Export static JSON bundle to ../apadgett-com/src/data/de
 │   ├── schemas/                          # Strict Pydantic v2 web bundle contracts & schema exporter
 │   └── studies/
 │       ├── nfl_fourth_down/              # Study 01 (`cli`, `config`, `ingest`, pure `models`, `export`)
-│       └── screening_thresholds/         # Study 02 (`cli`, `models`, `calibration`, `presets`, `export`)
+│       └── screening_thresholds/         # Study 02 (`cli`, `models`, `calibration`, `presets`, `citations`, `export`)
 └── tests/
     ├── test_architecture.py              # Pure-model I/O AST guard, study layout, schema drift checks
     ├── test_cli.py                       # Root CLI & study registry tests

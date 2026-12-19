@@ -24,3 +24,4 @@ jobs:
       run-import-linter: true
       size-check-command: "uv run python scripts/check_file_sizes.py"
       test-command: "uv run pytest -v"
+      post-verify-command: "uv run mypy src scripts"
