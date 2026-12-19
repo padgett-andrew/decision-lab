@@ -1,5 +1,6 @@
 """Versioned Pydantic v2 and JSON Schema contracts for Decision Lab web bundles."""
 
+from decision_lab.schemas.base import StrictSchemaModel, write_validated_bundle
 from decision_lab.schemas.export import (
     JSON_SCHEMA_DRAFT,
     SCHEMA_CONTRACTS,
@@ -34,6 +35,8 @@ __all__ = [
     "SCREENING_SCHEMA_VERSION",
     "SchemaContract",
     "ScreeningWebBundle",
+    "StrictSchemaModel",
     "build_contract_json_schema",
     "export_all_schemas",
+    "write_validated_bundle",
 ]

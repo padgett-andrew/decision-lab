@@ -132,6 +132,7 @@
           "type": "number"
         },
         "wind_mph": {
+          "minimum": 0.0,
           "title": "Wind Mph",
           "type": "number"
         },
@@ -202,6 +203,7 @@
           "type": "number"
         },
         "wind_mph": {
+          "minimum": 0.0,
           "title": "Wind Mph",
           "type": "number"
         },
@@ -253,11 +255,13 @@
           "type": "integer"
         },
         "brier_full": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier Full",
           "type": "number"
         },
         "brier_dist_only": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier Dist Only",
           "type": "number"
@@ -307,6 +311,8 @@
         "make_pct": {
           "anyOf": [
             {
+              "maximum": 100.0,
+              "minimum": 0.0,
               "type": "number"
             },
             {
@@ -550,6 +556,8 @@
             "items": {
               "type": "number"
             },
+            "maxItems": 10,
+            "minItems": 10,
             "type": "array"
           },
           "maxItems": 10,
@@ -708,6 +716,7 @@
           "type": "number"
         },
         "in_sample_brier": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "In Sample Brier",
           "type": "number"
@@ -746,11 +755,13 @@
           "type": "integer"
         },
         "brier_full": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier Full",
           "type": "number"
         },
         "brier_dist_only": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier Dist Only",
           "type": "number"
@@ -766,11 +777,13 @@
           "type": "number"
         },
         "brier_50plus_full": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier 50Plus Full",
           "type": "number"
         },
         "brier_50plus_dist_only": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier 50Plus Dist Only",
           "type": "number"
@@ -844,6 +857,8 @@
               "items": {
                 "type": "number"
               },
+              "maxItems": 10,
+              "minItems": 10,
               "type": "array"
             },
             {
@@ -905,6 +920,7 @@
           "type": "number"
         },
         "wind_mph": {
+          "minimum": 0.0,
           "title": "Wind Mph",
           "type": "number"
         },
@@ -1020,7 +1036,6 @@
       "properties": {
         "schema_version": {
           "const": "1.0.0",
-          "default": "1.0.0",
           "title": "Schema Version",
           "type": "string"
         },
@@ -1070,6 +1085,7 @@
         }
       },
       "required": [
+        "schema_version",
         "generated_utc",
         "seasons",
         "total_kicks",
@@ -1088,18 +1104,26 @@
       "description": "Expected net-punt field position and delay-of-game penalty metrics.",
       "properties": {
         "now_median_opp_yd": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Now Median Opp Yd",
           "type": "number"
         },
         "now_tb_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Now Tb Pct",
           "type": "number"
         },
         "delay_median_opp_yd": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Delay Median Opp Yd",
           "type": "number"
         },
         "delay_tb_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Delay Tb Pct",
           "type": "number"
         },
@@ -1131,10 +1155,14 @@
           "type": "array"
         },
         "median_opp_own": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Median Opp Own",
           "type": "number"
         },
         "tb_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Tb Pct",
           "type": "number"
         }
@@ -1152,14 +1180,20 @@
       "description": "Realized play-by-play win probability swing for the flagship kick.",
       "properties": {
         "pre_vegas_wp_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Pre Vegas Wp Pct",
           "type": "number"
         },
         "vegas_wpa_pct": {
+          "maximum": 100.0,
+          "minimum": -100.0,
           "title": "Vegas Wpa Pct",
           "type": "number"
         },
         "post_vegas_wp_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Post Vegas Wp Pct",
           "type": "number"
         },
@@ -1259,6 +1293,7 @@
           "type": "number"
         },
         "wind_mph": {
+          "minimum": 0.0,
           "title": "Wind Mph",
           "type": "number"
         },
@@ -1267,6 +1302,8 @@
           "type": "boolean"
         },
         "p_make_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "P Make Pct",
           "type": "number"
         },
@@ -1279,10 +1316,13 @@
           "type": "number"
         },
         "breakeven_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Breakeven Pct",
           "type": "number"
         },
         "timeout_cost_pct": {
+          "minimum": 0.0,
           "title": "Timeout Cost Pct",
           "type": "number"
         },
@@ -1355,6 +1395,8 @@
           "type": "array"
         },
         "cold_58plus_end_of_half_share_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Cold 58Plus End Of Half Share Pct",
           "type": "number"
         }
@@ -1385,12 +1427,16 @@
           "type": "integer"
         },
         "attempt_rate_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
           "title": "Attempt Rate Pct",
           "type": "number"
         },
         "fg_make_rate_pct": {
           "anyOf": [
             {
+              "maximum": 100.0,
+              "minimum": 0.0,
               "type": "number"
             },
             {
@@ -1539,11 +1585,13 @@
           "type": "integer"
         },
         "brier_model": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier Model",
           "type": "number"
         },
         "brier_nflverse_vegas_wp": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier Nflverse Vegas Wp",
           "type": "number"
