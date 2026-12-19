@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+from scipy.optimize import minimize_scalar
 from scipy.special import expit
 from scipy.stats import norm
 
@@ -35,14 +38,16 @@ class BinormalScenario:
     seed: int = 202602
 
     def __post_init__(self) -> None:
-        if not (0.0 < self.prevalence < 1.0):
-            raise ValueError(f"prevalence must be in (0, 1), got {self.prevalence}")
-        if not (MIN_AUC < self.auc < MAX_AUC):
-            raise ValueError(f"auc must be in ({MIN_AUC}, {MAX_AUC}), got {self.auc}")
+        if not (math.isfinite(self.prevalence) and 0.0 < self.prevalence < 1.0):
+            raise ValueError(f"prevalence must be finite and in (0, 1), got {self.prevalence}")
+        if not (math.isfinite(self.auc) and MIN_AUC < self.auc < MAX_AUC):
+            raise ValueError(f"auc must be finite and in ({MIN_AUC}, {MAX_AUC}), got {self.auc}")
         if self.n_samples < MIN_SAMPLES:
             raise ValueError(f"n_samples must be >= {MIN_SAMPLES}, got {self.n_samples}")
         if self.n_bootstrap < MIN_BOOTSTRAP:
             raise ValueError(f"n_bootstrap must be >= {MIN_BOOTSTRAP}, got {self.n_bootstrap}")
+        # Eagerly validate cost structure finiteness and positivity
+        CostStructure(fp_cost=self.fp_cost, fn_cost=self.fn_cost)
 
     @property
     def mu(self) -> float:
@@ -63,6 +68,8 @@ def bayes_posterior_from_score(scores: np.ndarray, *, prevalence: float, mu: flo
 
 def score_threshold_from_prob(prob_threshold: float, *, prevalence: float, mu: float) -> float:
     """Invert q(s) = prob_threshold to obtain the score cutoff s*."""
+    if not math.isfinite(prob_threshold):
+        raise ValueError(f"prob_threshold must be finite, got {prob_threshold}")
     if prob_threshold <= 0.0:
         return float("-inf")
     if prob_threshold >= 1.0:
@@ -152,17 +159,33 @@ def _score_probability_forecasts(
     ]
 
 
-def _find_f1_optimal_threshold(y: np.ndarray, q_bayes: np.ndarray, costs: CostStructure) -> float:
-    """Identify F1-maximizing probability threshold over a dense log/linear grid."""
-    f1_grid = np.unique(np.concatenate([np.geomspace(0.002, 0.90, 120), np.linspace(0.05, 0.90, 86)]))
-    best_f1 = -1.0
-    p_f1 = 0.5
-    for pt in f1_grid:
-        m = _evaluate_binary_decisions(y, (q_bayes >= pt).astype(int), costs)
-        if m["f1"] > best_f1:
-            best_f1 = m["f1"]
-            p_f1 = float(pt)
-    return p_f1
+def _find_population_f1_optimal_threshold(*, prevalence: float, mu: float) -> float:
+    """Compute the exact analytical population F1-maximizing posterior threshold for the binormal model.
+
+    Maximizing analytical population F1(s) eliminates in-sample threshold overfitting and keeps the
+    fixed-threshold paired bootstrap statistically valid alongside p*, 0.50, and Youden's J.
+    """
+
+    def neg_population_f1(score_cut: float) -> float:
+        se = float(norm.sf(score_cut - mu))
+        fpr = float(norm.sf(score_cut))
+        tp = prevalence * se
+        flagged = tp + (1.0 - prevalence) * fpr
+        denom = prevalence + flagged
+        if denom <= 0.0:
+            return 0.0
+        return -(2.0 * tp / denom)
+
+    res = minimize_scalar(
+        neg_population_f1,
+        bounds=(-4.0, mu + 6.0),
+        method="bounded",
+        options={"xatol": 1e-8},
+    )
+    if not res.success:
+        raise RuntimeError(f"Population F1 threshold optimization failed: {res.message}")
+    best_score = float(res.x)
+    return float(bayes_posterior_from_score(np.array([best_score]), prevalence=prevalence, mu=mu)[0])
 
 
 def _evaluate_threshold_policies(
@@ -170,7 +193,7 @@ def _evaluate_threshold_policies(
     q_bayes: np.ndarray,
     policy_specs: list[tuple[str, str, float]],
     cfg: BinormalScenario,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Evaluate threshold policies with exact paired multinomial bootstrap credible intervals."""
     n = len(y)
     costs = cfg.costs
@@ -194,7 +217,7 @@ def _evaluate_threshold_policies(
     ev_vs_never = expected_value_comparison(boot_draws, baseline="never_intervene", ci=0.90)
     ev_vs_acc = expected_value_comparison(boot_draws, baseline="accuracy_optimal", ci=0.90)
 
-    policies_out = []
+    policies_out: list[dict[str, Any]] = []
     for key, label, pt in policy_specs:
         m = policy_metrics[key]
         clamped_pt = min(1.0, pt)
@@ -252,15 +275,15 @@ def _build_threshold_sweep(
     return sweep_cols
 
 
-def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> dict:
-    """Simulate a binormal screening cohort and compare calibration & operating thresholds."""
+def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> dict[str, Any]:
+    """Simulate an i.i.d. binormal screening cohort and compare calibration & operating thresholds."""
     cfg = scenario or BinormalScenario()
     costs = cfg.costs
     mu = cfg.mu
     p_star = costs.decision_threshold
 
     rng = np.random.default_rng(cfg.seed)
-    n_pos = max(1, int(round(cfg.n_samples * cfg.prevalence)))
+    n_pos = int(np.clip(rng.binomial(cfg.n_samples, cfg.prevalence), 1, cfg.n_samples - 1))
     n_neg = cfg.n_samples - n_pos
     y = np.concatenate([np.ones(n_pos, dtype=int), np.zeros(n_neg, dtype=int)])
     scores = np.concatenate([rng.normal(mu, 1.0, size=n_pos), rng.normal(0.0, 1.0, size=n_neg)])
@@ -268,7 +291,7 @@ def evaluate_binormal_calibration(scenario: BinormalScenario | None = None) -> d
     q_bayes = bayes_posterior_from_score(scores, prevalence=cfg.prevalence, mu=mu)
     prob_scoring = _score_probability_forecasts(y, scores, q_bayes, cfg)
 
-    p_f1 = _find_f1_optimal_threshold(y, q_bayes, costs)
+    p_f1 = _find_population_f1_optimal_threshold(prevalence=cfg.prevalence, mu=mu)
     p_youden = float(bayes_posterior_from_score(np.array([0.5 * mu]), prevalence=cfg.prevalence, mu=mu)[0])
     policy_specs: list[tuple[str, str, float]] = [
         ("cost_optimal", "Bayes Cost-Optimal (q >= p*)", p_star),
