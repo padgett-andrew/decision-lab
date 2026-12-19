@@ -27,7 +27,7 @@ from decision_lab.studies.screening_thresholds import (
     two_stage_effective_chars,
 )
 from decision_lab.studies.screening_thresholds.calibration import score_threshold_from_prob
-from tests.studies.nfl_fourth_down.pbp_fixtures import reject_non_finite
+from tests.helpers import reject_non_finite
 
 
 def test_exact_bayes_identities_classic_base_rate_illusion() -> None:

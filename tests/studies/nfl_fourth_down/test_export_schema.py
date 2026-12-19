@@ -16,11 +16,11 @@ from decision_lab.schemas import NFL_SCHEMA_FILENAME, NFL_SCHEMA_VERSION, SCHEMA
 from decision_lab.studies.nfl_fourth_down.export import web_bundle
 from decision_lab.studies.nfl_fourth_down.export.web_bundle import export_web_bundle
 from decision_lab.studies.nfl_fourth_down.ingest.datasets import save_model_bundle
+from tests.helpers import reject_non_finite
 from tests.studies.nfl_fourth_down.fixtures import (
     make_synthetic_kicks_and_fourth_downs,
     make_synthetic_models,
 )
-from tests.studies.nfl_fourth_down.pbp_fixtures import reject_non_finite
 
 SCHEMA_PATH = SCHEMAS_DIR / NFL_SCHEMA_FILENAME
 

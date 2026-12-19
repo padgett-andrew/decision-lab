@@ -80,9 +80,9 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "crossover at 2.50% prior risk)."
         ),
         cost_unit="harm units",
-        cost_unit_detail="1.0 = unnecessary biopsy & overtreatment disutility",
+        cost_unit_detail="1 unit = unnecessary biopsy",
         test1_label="Serum PSA >= 4.0 ng/mL",
-        test2_label="Multiparametric MRI Triage",
+        test2_label="Follow-up prostate MRI",
         intervention_label="Prostate Biopsy & Treatment",
         prevalence=0.025,
         test1=TestOperatingChars(sensitivity=0.72, specificity=0.88, cost=0.04),
@@ -94,7 +94,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
     ScreeningPreset(
         id="mammography_40s",
         name="Screening Mammography, Age 40–49 (BCSC)",
-        short_name="Mammography 40–49",
+        short_name="Mammography (40–49)",
         domain="Clinical Screening",
         tagline="Low base rate (4.0 per 1,000) means 97% of initial recalls are false alarms.",
         summary=(
@@ -104,9 +104,9 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "making diagnostic mammography + targeted ultrasound triage essential before biopsy."
         ),
         cost_unit="harm units",
-        cost_unit_detail="1.0 = unnecessary biopsy & diagnostic workup disutility",
+        cost_unit_detail="1 unit = unnecessary biopsy",
         test1_label="Screening Mammogram",
-        test2_label="Diagnostic Views + Ultrasound",
+        test2_label="Diagnostic views & ultrasound",
         intervention_label="Core Needle Biopsy",
         prevalence=0.0040,
         test1=TestOperatingChars(sensitivity=0.73, specificity=0.902, cost=0.06),
@@ -118,7 +118,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
     ScreeningPreset(
         id="mammography_60s",
         name="Screening Mammography, Age 60–69 (BCSC)",
-        short_name="Mammography 60–69",
+        short_name="Mammography (60–69)",
         domain="Clinical Screening",
         tagline="Same screening test, 2.1x higher base rate: PPV nearly triples from 2.9% to 8.4%.",
         summary=(
@@ -129,9 +129,9 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "screening expands more than 5x."
         ),
         cost_unit="harm units",
-        cost_unit_detail="1.0 = unnecessary biopsy & diagnostic workup disutility",
+        cost_unit_detail="1 unit = unnecessary biopsy",
         test1_label="Screening Mammogram",
-        test2_label="Diagnostic Views + Ultrasound",
+        test2_label="Diagnostic views & ultrasound",
         intervention_label="Core Needle Biopsy",
         prevalence=0.0085,
         test1=TestOperatingChars(sensitivity=0.84, specificity=0.921, cost=0.06),
@@ -159,9 +159,9 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "hereditary syndromes)."
         ),
         cost_unit="harm units",
-        cost_unit_detail="1.0 = unnecessary biopsy & diagnostic cascade disutility",
+        cost_unit_detail="1 unit = unnecessary biopsy",
         test1_label="Elective Whole-Body MRI",
-        test2_label="Targeted Contrast MRI / CT Workup",
+        test2_label="Follow-up contrast scan",
         intervention_label="Invasive Biopsy / Intervention",
         prevalence=0.015,
         test1=TestOperatingChars(sensitivity=0.85, specificity=0.70, cost=0.25),
@@ -173,7 +173,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
     ScreeningPreset(
         id="rare_disease",
         name="Rare Condition Population Screen (99% / 99%)",
-        short_name="Rare Condition (0.1%)",
+        short_name="Rare Disease",
         domain="Bayesian Benchmark",
         tagline="The classic 99%/99% illusion: at 0.1% prevalence, PPV collapses to 9.0%.",
         summary=(
@@ -184,9 +184,9 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "if its error correlation rho stays low."
         ),
         cost_unit="cost units",
-        cost_unit_detail="Normalized 10:1 FN-to-FP harm ratio (p* = 9.09%)",
+        cost_unit_detail="Scale: 10 per false alarm, 100 per miss",
         test1_label="99%/99% Population Screen",
-        test2_label="Orthogonal Confirmatory Assay",
+        test2_label="Independent follow-up test",
         intervention_label="Invasive / High-Risk Treatment",
         prevalence=0.001,
         test1=TestOperatingChars(sensitivity=0.99, specificity=0.99, cost=0.05),
@@ -198,7 +198,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
     ScreeningPreset(
         id="payment_fraud",
         name="Payment Fraud Alert Triage (0.15% Base Rate)",
-        short_name="Payment Fraud (15 bps)",
+        short_name="Payment Fraud",
         domain="FinTech Risk",
         tagline="Hard-declining 98.5%-specific ML alerts insults 11 legitimate buyers per fraudster.",
         summary=(
@@ -209,9 +209,9 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "through 3DS step-up or analyst review slashes total expected loss by more than half."
         ),
         cost_unit="USD",
-        cost_unit_detail="USD per payment transaction ($18 false-decline churn vs. $250 fraud)",
+        cost_unit_detail="$18 false decline vs. $250 fraud",
         test1_label="Real-Time ML Fraud Scorer",
-        test2_label="Step-Up 3DS / Analyst Review",
+        test2_label="Step-up verification or analyst review",
         intervention_label="Hard Decline & Card Block",
         prevalence=0.0015,
         test1=TestOperatingChars(sensitivity=0.88, specificity=0.985, cost=0.01),
@@ -223,7 +223,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
     ScreeningPreset(
         id="ai_escalation",
         name="High-Stakes AI Escalation Detector (2.0% Error Rate)",
-        short_name="AI Escalation (2.0%)",
+        short_name="AI Escalation",
         domain="AI Evals & Safety",
         tagline="Correlated LLM judges (rho = 0.35) blunt two-stage auditing unless monitors are orthogonal.",
         summary=(
@@ -235,9 +235,9 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "27.1 per 1,000, dropping PPV from 58.5% to 38.2%)."
         ),
         cost_unit="USD",
-        cost_unit_detail="USD per trajectory ($12 human specialist review vs. $150 uncaught error)",
+        cost_unit_detail="$12 human review vs. $150 missed error",
         test1_label="Fast Automated LLM Monitor",
-        test2_label="Independent Critic Verifier",
+        test2_label="Independent model check",
         intervention_label="Human Specialist Escalation",
         prevalence=0.020,
         test1=TestOperatingChars(sensitivity=0.90, specificity=0.88, cost=0.05),

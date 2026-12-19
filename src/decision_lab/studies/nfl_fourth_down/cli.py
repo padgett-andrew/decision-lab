@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from decision_lab.config import DEFAULT_WEB_DATA_DIR
+from decision_lab.config import DEFAULT_EXPORT_DIR
 from decision_lab.studies.nfl_fourth_down.export.web_bundle import export_web_bundle
 from decision_lab.studies.nfl_fourth_down.ingest.datasets import (
     load_enriched_tables,
@@ -49,12 +49,12 @@ def register_subcommands(subparsers: argparse._SubParsersAction[argparse.Argumen
     p_metar = nfl_sub.add_parser("enrich-metar", help="Enrich kicks with IEM hourly ASOS/METAR physics.")
     p_metar.add_argument("--force", action="store_true", help="Re-download METAR station archives.")
     nfl_sub.add_parser("fit", help="Fit Hierarchical Bayesian kick, WP, and timeout models.")
-    p_exp = nfl_sub.add_parser("export", help="Export compact JSON artifact for apadgett-com.")
+    p_exp = nfl_sub.add_parser("export", help="Export compact JSON artifact (defaults to ./exports/).")
     p_exp.add_argument(
         "--out",
         type=Path,
-        default=DEFAULT_WEB_DATA_DIR / "decision-lab-nfl.json",
-        help="Destination JSON path.",
+        default=DEFAULT_EXPORT_DIR / "decision-lab-nfl.json",
+        help="Destination JSON path (default: ./exports/decision-lab-nfl.json).",
     )
     nfl_parser.set_defaults(handler=dispatch)
 

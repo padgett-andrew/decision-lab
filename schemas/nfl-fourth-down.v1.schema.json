@@ -1297,6 +1297,40 @@
           "title": "Wind Mph",
           "type": "number"
         },
+        "wind_angle_deg": {
+          "anyOf": [
+            {
+              "maximum": 90.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wind Angle Deg"
+        },
+        "elevation_ft": {
+          "title": "Elevation Ft",
+          "type": "number"
+        },
+        "has_precip": {
+          "title": "Has Precip",
+          "type": "boolean"
+        },
+        "timeouts_before": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Timeouts Before",
+          "type": "integer"
+        },
+        "defteam_timeouts": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Defteam Timeouts",
+          "type": "integer"
+        },
         "burned_to": {
           "title": "Burned To",
           "type": "boolean"
@@ -1369,6 +1403,10 @@
         "is_outdoor",
         "temp_f",
         "wind_mph",
+        "elevation_ft",
+        "has_precip",
+        "timeouts_before",
+        "defteam_timeouts",
         "burned_to",
         "p_make_pct",
         "dome_equiv_yd",

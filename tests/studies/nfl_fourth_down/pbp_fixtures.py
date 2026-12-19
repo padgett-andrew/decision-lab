@@ -16,11 +16,6 @@ from decision_lab.studies.nfl_fourth_down.models.physics import (
 )
 
 
-def reject_non_finite(token: str) -> None:
-    """`json.loads(..., parse_constant=...)` guard rejecting NaN/Infinity tokens."""
-    raise ValueError(f"Non-finite JSON constant encountered: {token}")
-
-
 def build_synthetic_kick_dataset() -> tuple[pd.DataFrame, pd.DataFrame]:
     """Generate 162 deterministic kicks across 6 kickers & seasons 2021–2026 with balanced physics."""
     rng = np.random.default_rng(2026)

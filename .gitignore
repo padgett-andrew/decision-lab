@@ -5,6 +5,7 @@ __pycache__/
 .ruff_cache/
 data/raw/
 data/processed/
+exports/
 dist/
 *.egg-info/
 .DS_Store

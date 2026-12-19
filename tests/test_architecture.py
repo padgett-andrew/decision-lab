@@ -149,3 +149,26 @@ def test_committed_json_schemas_match_pydantic_models_without_drift() -> None:
             f"Schema drift in {schema_path.relative_to(ROOT_DIR)}. "
             "Run `make export-schemas` and commit the updated schema."
         )
+
+
+def test_study_tests_have_zero_cross_study_imports() -> None:
+    """Study test directories must remain independent and import shared helpers from `tests.helpers`."""
+    study_slugs = {s.slug for s in STUDIES}
+    violations: list[str] = []
+    for slug in sorted(study_slugs):
+        other_slugs = study_slugs - {slug}
+        study_test_dir = TESTS_ROOT / "studies" / slug
+        for path in sorted(study_test_dir.rglob("*.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            rel = path.relative_to(ROOT_DIR)
+            for node in ast.walk(tree):
+                imported: list[str] = []
+                if isinstance(node, ast.Import):
+                    imported = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    imported = [node.module]
+                for mod in imported:
+                    for other in other_slugs:
+                        if f"studies.{other}" in mod:
+                            violations.append(f"{rel}:{node.lineno} cross-study test import `{mod}`")
+    assert not violations, "Cross-study test imports found:\n" + "\n".join(violations)

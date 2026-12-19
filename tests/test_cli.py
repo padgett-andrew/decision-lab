@@ -8,7 +8,13 @@ from typing import Any
 import pytest
 
 from decision_lab.cli import build_parser, main
-from decision_lab.config import PROCESSED_DIR, RAW_DIR, REFERENCE_DIR, get_study_paths
+from decision_lab.config import (
+    DEFAULT_EXPORT_DIR,
+    PROCESSED_DIR,
+    RAW_DIR,
+    REFERENCE_DIR,
+    get_study_paths,
+)
 from decision_lab.studies import STUDIES
 from decision_lab.studies.nfl_fourth_down import cli as nfl_cli
 from scripts import check_file_sizes
@@ -29,7 +35,7 @@ def test_cli_parses_nfl_export_default_path() -> None:
     args = parser.parse_args(["nfl", "export"])
     assert args.command == "nfl"
     assert args.nfl_cmd == "export"
-    assert args.out.name == "decision-lab-nfl.json"
+    assert args.out == DEFAULT_EXPORT_DIR / "decision-lab-nfl.json"
 
 
 def test_cli_screening_export_and_presets(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -37,7 +43,7 @@ def test_cli_screening_export_and_presets(tmp_path: Path, capsys: pytest.Capture
     args = parser.parse_args(["screening", "export"])
     assert args.command == "screening"
     assert args.screening_cmd == "export"
-    assert args.out.name == "decision-lab-screening.json"
+    assert args.out == DEFAULT_EXPORT_DIR / "decision-lab-screening.json"
 
     main(["screening", "presets"])
     presets_out = capsys.readouterr().out

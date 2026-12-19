@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 import pandas as pd
@@ -52,7 +53,11 @@ def _empirical_grid(kicks: pd.DataFrame, min_season: int) -> list[dict[str, Any]
     return rows
 
 
-def _select_featured_kickers(kick_model: HierarchicalKickModel) -> list[dict[str, Any]]:
+def _select_featured_kickers(
+    kick_model: HierarchicalKickModel,
+    *,
+    extra_kicker_keys: Iterable[str] | None = None,
+) -> list[dict[str, Any]]:
     km = kick_model.kicker_meta.copy()
     p_fixed = len(kick_model.beta)
     zero_cross = [0.0] * p_fixed
@@ -60,11 +65,14 @@ def _select_featured_kickers(kick_model: HierarchicalKickModel) -> list[dict[str
     active_2026 = km[(km["last_season"] == TARGET_SEASON) & (km["attempts"] >= MIN_FEATURED_ATTEMPTS)].copy()
     smack_rows = km[km["kicker_name"].fillna("").str.contains("Smack", case=False)]
     borr_rows = km[km["kicker_name"].fillna("").str.contains("Borregales", case=False)]
+    extra_keys = set(extra_kicker_keys) if extra_kicker_keys else set()
+    extra_rows = km[km["kicker_key"].isin(extra_keys)] if extra_keys else km.iloc[0:0]
 
     picks = pd.concat(
         [
             smack_rows,
             borr_rows,
+            extra_rows,
             active_2026.sort_values("fg_over_expected_50yd_pct", ascending=False).head(6),
             active_2026.sort_values("attempts", ascending=False).head(6),
         ]
@@ -137,6 +145,33 @@ def _resolve_kicker_key(row: pd.Series) -> str | None:
     return None
 
 
+def _relative_wind_angle_deg(wind_dir_deg: float | None, azimuth_deg: float, is_outdoor: int) -> float | None:
+    """Fold compass wind angle relative to field azimuth into acute [0, 90] degrees (None if indoor/unknown)."""
+    if not is_outdoor or wind_dir_deg is None or pd.isna(wind_dir_deg):
+        return None
+    raw_delta = (float(wind_dir_deg) - float(azimuth_deg)) % 180.0
+    return round(min(raw_delta, 180.0 - raw_delta), 1)
+
+
+def _resolve_explorer_kicker_keys(kicks: pd.DataFrame, explorer_plays: list[dict[str, Any]]) -> set[str]:
+    """Return every model `kicker_key` referenced by the selected explorer plays."""
+    if not explorer_plays:
+        return set()
+    play_keys = {
+        (str(rec["game_id"]), int(rec["qtr"]), str(rec["time"]), int(rec["kick_distance"]))
+        for rec in explorer_plays
+    }
+    k26 = kicks[kicks["season"] == TARGET_SEASON]
+    resolved: set[str] = set()
+    for _, row in k26.iterrows():
+        key = (str(row["game_id"]), int(row["qtr"]), str(row["time"]), int(row["kick_distance"]))
+        if key in play_keys:
+            kicker_key = _resolve_kicker_key(row)
+            if kicker_key is not None:
+                resolved.add(kicker_key)
+    return resolved
+
+
 def _evaluate_explorer_kick(
     row: pd.Series,
     stadiums: dict[str, dict[str, Any]] | None,
@@ -154,6 +189,10 @@ def _evaluate_explorer_kick(
     to_before = min(3, to_rem + 1) if burned_to else to_rem
     def_to = int(row["defteam_timeouts_remaining"]) if pd.notna(row["defteam_timeouts_remaining"]) else 3
     ydstogo = int(row["ydstogo"]) if pd.notna(row["ydstogo"]) else 8
+    is_outdoor = int(row["is_outdoor"])
+    elevation_ft = float(row["elevation_ft"])
+    wind_dir_deg = None if pd.isna(row["eff_wind_dir_deg"]) else float(row["eff_wind_dir_deg"])
+    has_precip = int(row["has_precip"])
 
     row_az = row.get("azimuth_deg")
     if pd.notna(row_az):
@@ -176,15 +215,15 @@ def _evaluate_explorer_kick(
     )
     conditions = KickConditions(
         kick_distance=float(row["kick_distance"]),
-        is_outdoor=int(row["is_outdoor"]),
+        is_outdoor=is_outdoor,
         temp_f=float(row["eff_temp_f"]),
         wind_mph=float(row["eff_wind_mph"]),
-        wind_dir_deg=None if pd.isna(row["eff_wind_dir_deg"]) else float(row["eff_wind_dir_deg"]),
+        wind_dir_deg=wind_dir_deg,
         stadium_azimuth_deg=azimuth_deg,
-        elevation_ft=float(row["elevation_ft"]),
+        elevation_ft=elevation_ft,
         dewpoint_f=None if pd.isna(row["metar_dwpf"]) else float(row["metar_dwpf"]),
         altimeter_inhg=29.92 if pd.isna(row["metar_alti"]) else float(row["metar_alti"]),
-        has_precip=int(row["has_precip"]),
+        has_precip=has_precip,
         season=TARGET_SEASON,
     )
     options = DecisionOptions(
@@ -211,9 +250,14 @@ def _evaluate_explorer_kick(
         "kick_distance": int(row["kick_distance"]),
         "kicker": str(row["kicker_player_name"]),
         "result": str(row["field_goal_result"]),
-        "is_outdoor": bool(row["is_outdoor"]),
+        "is_outdoor": bool(is_outdoor),
         "temp_f": round(float(row["eff_temp_f"]), 1),
         "wind_mph": round(float(row["eff_wind_mph"]), 1),
+        "wind_angle_deg": _relative_wind_angle_deg(wind_dir_deg, azimuth_deg, is_outdoor),
+        "elevation_ft": round(elevation_ft, 1),
+        "has_precip": bool(has_precip),
+        "timeouts_before": to_before,
+        "defteam_timeouts": def_to,
         "burned_to": burned_to,
         "p_make_pct": round(ev["p_make"]["mean"] * 100.0, 1),
         "dome_equiv_yd": ev["dome_equiv_distance"],

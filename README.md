@@ -40,10 +40,13 @@ make sync-apadgett-schemas  # Regenerate and copy schemas/*.v1.schema.json to ..
 make nfl-ingest       # Download & clean 2016–2026 nflverse play-by-play
 make nfl-metar        # Fetch/cache hourly IEM ASOS/METAR weather & wind vectors
 make nfl-fit          # Fit Hierarchical Bayesian kick, WP, and Option-Value Timeout models
-make nfl-export       # Export static JSON bundle to ../apadgett-com/src/data/decision-lab-nfl.json
+make nfl-export       # Export static JSON bundle to ./exports/decision-lab-nfl.json (override OUT_DIR=...)
 
 # Study 02: Bayesian Screening & Decision Thresholds
-make screening-export # Export static JSON bundle to ../apadgett-com/src/data/decision-lab-screening.json
+make screening-export # Export static JSON bundle to ./exports/decision-lab-screening.json
+
+# Sync schemas & bundles to a sibling apadgett-com checkout (override APADGETT_DIR=...)
+make sync-apadgett
 ```
 
 ---
