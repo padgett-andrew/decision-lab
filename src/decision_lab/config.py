@@ -28,12 +28,20 @@ class StudyPaths:
             directory.mkdir(parents=True, exist_ok=True)
 
 
-def get_study_paths(slug: str) -> StudyPaths:
+def get_study_paths(
+    slug: str,
+    *,
+    raw_dir: Path | None = None,
+    processed_dir: Path | None = None,
+    reference_dir: Path | None = None,
+    artifacts_dir: Path | None = None,
+) -> StudyPaths:
     """Return conventional raw/processed/reference/artifacts paths for a study."""
+    resolved_processed = PROCESSED_DIR / slug if processed_dir is None else processed_dir
     return StudyPaths(
         slug=slug,
-        raw_dir=RAW_DIR / slug,
-        processed_dir=PROCESSED_DIR / slug,
-        reference_dir=REFERENCE_DIR / slug,
-        artifacts_dir=PROCESSED_DIR / slug / "artifacts",
+        raw_dir=RAW_DIR / slug if raw_dir is None else raw_dir,
+        processed_dir=resolved_processed,
+        reference_dir=REFERENCE_DIR / slug if reference_dir is None else reference_dir,
+        artifacts_dir=resolved_processed / "artifacts" if artifacts_dir is None else artifacts_dir,
     )

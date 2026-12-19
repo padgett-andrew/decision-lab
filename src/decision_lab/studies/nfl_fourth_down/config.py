@@ -1,12 +1,27 @@
 """Configuration and path constants for the NFL 4th-Down study."""
 
-from decision_lab.config import DATA_DIR, PROCESSED_DIR, RAW_DIR, REFERENCE_DIR, ROOT_DIR
+from decision_lab.config import (
+    DATA_DIR,
+    PROCESSED_DIR,
+    RAW_DIR,
+    REFERENCE_DIR,
+    ROOT_DIR,
+    get_study_paths,
+)
 
-NFLVERSE_DIR = RAW_DIR / "nflverse"
-METAR_DIR = RAW_DIR / "metar"
-ARTIFACTS_DIR = PROCESSED_DIR / "artifacts"
+STUDY_PATHS = get_study_paths(
+    "nfl_fourth_down",
+    raw_dir=RAW_DIR,
+    processed_dir=PROCESSED_DIR,
+    reference_dir=REFERENCE_DIR / "nfl",
+    artifacts_dir=PROCESSED_DIR / "artifacts",
+)
 
-STADIUMS_PATH = REFERENCE_DIR / "nfl" / "stadiums.json"
+NFLVERSE_DIR = STUDY_PATHS.raw_dir / "nflverse"
+METAR_DIR = STUDY_PATHS.raw_dir / "metar"
+ARTIFACTS_DIR = STUDY_PATHS.artifacts_dir
+
+STADIUMS_PATH = STUDY_PATHS.reference_dir / "stadiums.json"
 
 START_SEASON = 2016
 END_SEASON = 2026
@@ -18,7 +33,8 @@ IEM_ASOS_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 
 
 def ensure_dirs() -> None:
-    for d in (NFLVERSE_DIR, METAR_DIR, PROCESSED_DIR, ARTIFACTS_DIR):
+    STUDY_PATHS.ensure_dirs()
+    for d in (NFLVERSE_DIR, METAR_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
 
@@ -37,6 +53,7 @@ __all__ = [
     "ROOT_DIR",
     "STADIUMS_PATH",
     "START_SEASON",
+    "STUDY_PATHS",
     "TRAIN_CUTOFF_SEASON",
     "ensure_dirs",
 ]

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,13 +10,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from decision_lab.schemas import NFL_SCHEMA_VERSION, NflWebBundle
+from decision_lab.schemas import NFL_SCHEMA_VERSION, NflWebBundle, write_validated_bundle
 from decision_lab.studies.nfl_fourth_down.config import (
     ARTIFACTS_DIR,
     MODERN_ERA_START,
     PROCESSED_DIR,
 )
 from decision_lab.studies.nfl_fourth_down.export.sections import (
+    TARGET_SEASON,
     _build_season_2026_explorer,
     _empirical_grid,
     _select_featured_kickers,
@@ -26,9 +26,13 @@ from decision_lab.studies.nfl_fourth_down.ingest.datasets import (
     load_enriched_tables,
     load_model_bundle,
 )
+from decision_lab.studies.nfl_fourth_down.ingest.nflverse import load_stadiums
 from decision_lab.studies.nfl_fourth_down.models.ewpa import evaluate_fourth_down_decision
 from decision_lab.studies.nfl_fourth_down.models.kicking import HierarchicalKickModel
-from decision_lab.studies.nfl_fourth_down.models.physics import STANDARD_DOME_AIR_DENSITY
+from decision_lab.studies.nfl_fourth_down.models.physics import (
+    DOME_REFERENCE_ELEVATION_FT,
+    STANDARD_DOME_AIR_DENSITY,
+)
 from decision_lab.studies.nfl_fourth_down.models.types import (
     DecisionOptions,
     GameState,
@@ -71,7 +75,7 @@ def _build_flagship_inputs(gb_target: pd.Series) -> tuple[GameState, KickConditi
         dewpoint_f=None if pd.isna(gb_target["metar_dwpf"]) else float(gb_target["metar_dwpf"]),
         altimeter_inhg=29.92 if pd.isna(gb_target["metar_alti"]) else float(gb_target["metar_alti"]),
         has_precip=int(gb_target["has_precip"]),
-        season=2026,
+        season=TARGET_SEASON,
     )
     return state, conditions, smack_id
 
@@ -98,7 +102,9 @@ def _build_flagship_metar_obs(gb_target: pd.Series) -> dict[str, Any]:
 
 def _build_smack_50plus(kicks: pd.DataFrame, smack_id: str) -> list[dict[str, Any]]:
     smack_kicks = kicks[
-        (kicks["kicker_player_id"] == smack_id) & (kicks["kick_distance"] >= LONG_KICK_YARDS)
+        (kicks["season"] == TARGET_SEASON)
+        & (kicks["kicker_player_id"] == smack_id)
+        & (kicks["kick_distance"] >= LONG_KICK_YARDS)
     ].sort_values(["week", "play_id"])
     return [
         {
@@ -189,16 +195,29 @@ def _build_flagship_section(
     kick_model: HierarchicalKickModel,
     game_models: GameDecisionModels,
 ) -> dict[str, Any]:
-    gb_target = kicks[
-        (kicks["game_id"] == FLAGSHIP_GAME_ID) & (kicks["kick_distance"] == FLAGSHIP_KICK_DISTANCE)
-    ].iloc[0]
+    matches = kicks[(kicks["game_id"] == FLAGSHIP_GAME_ID) & (kicks["kick_distance"] == FLAGSHIP_KICK_DISTANCE)]
+    if matches.empty:
+        raise ValueError(
+            f"Flagship play ({FLAGSHIP_GAME_ID}, {FLAGSHIP_KICK_DISTANCE}-yd FG) not found in kicks table"
+        )
+    gb_target = matches.iloc[0]
     state, conditions, smack_id = _build_flagship_inputs(gb_target)
     base_opts = DecisionOptions(
         kicker_id=smack_id,
         burned_timeout_to_kick=False,
         kick_distance_override=float(gb_target["kick_distance"]),
     )
-    dome_cond = replace(conditions, is_outdoor=0, temp_f=70.0, wind_mph=0.0, elevation_ft=840.0)
+    # Use canonical sea-level dome reference (10.0 ft) matching dome_equivalent_distance & apadgett-com
+    dome_cond = replace(
+        conditions,
+        is_outdoor=0,
+        temp_f=70.0,
+        wind_mph=0.0,
+        elevation_ft=DOME_REFERENCE_ELEVATION_FT,
+    )
+    pre_wp_pct = float(np.clip(float(gb_target["vegas_wp"]) * 100.0, 0.0, 100.0))
+    wpa_pct = float(gb_target["vegas_wpa"]) * 100.0
+    post_wp_pct = float(np.clip(pre_wp_pct + wpa_pct, 0.0, 100.0))
 
     return {
         "title": "Packers vs. Bills — Week 14 SNF (Dec 13, 2026)",
@@ -207,9 +226,9 @@ def _build_flagship_section(
         "stadium": "Lambeau Field (Green Bay, WI · KGRB ASOS)",
         "metar_obs": _build_flagship_metar_obs(gb_target),
         "realized": {
-            "pre_vegas_wp_pct": round(float(gb_target["vegas_wp"]) * 100.0, 2),
-            "vegas_wpa_pct": round(float(gb_target["vegas_wpa"]) * 100.0, 2),
-            "post_vegas_wp_pct": round((float(gb_target["vegas_wp"]) + float(gb_target["vegas_wpa"])) * 100.0, 2),
+            "pre_vegas_wp_pct": round(pre_wp_pct, 2),
+            "vegas_wpa_pct": round(wpa_pct, 2),
+            "post_vegas_wp_pct": round(post_wp_pct, 2),
             "result": str(gb_target["field_goal_result"]),
             "desc": str(gb_target["play_desc"]),
         },
@@ -225,28 +244,43 @@ def _build_flagship_section(
 
 
 def _build_punt_lookup(game_models: GameDecisionModels) -> dict[str, dict[str, Any]]:
-    """Build compact 19-point quantile punt landing lookup for yardlines 30..60."""
+    """Build compact 19-point quantile punt landing lookup for yardlines 30..60 with true touchback rates."""
     punt_lookup: dict[str, dict[str, Any]] = {}
     for yl in range(30, 61):
-        pooled = [
-            game_models.punt_distributions[y] for y in range(yl - 2, yl + 3) if y in game_models.punt_distributions
-        ]
-        arr = np.concatenate(pooled) if pooled else np.array([85.0])
+        pooled_yl: list[np.ndarray] = []
+        pooled_tb: list[np.ndarray] = []
+        for y in range(yl - 2, yl + 3):
+            if y not in game_models.punt_distributions:
+                continue
+            arr_y = game_models.punt_distributions[y]
+            tb_y = game_models.punt_touchbacks.get(y)
+            if tb_y is None or len(tb_y) != len(arr_y):
+                tb_y = arr_y == TOUCHBACK_YARDLINE_100
+            pooled_yl.append(arr_y)
+            pooled_tb.append(np.asarray(tb_y, dtype=bool))
+        arr = np.concatenate(pooled_yl) if pooled_yl else np.array([85.0], dtype=float)
+        tb_flags = np.concatenate(pooled_tb) if pooled_tb else np.array([False], dtype=bool)
         qs = np.quantile(arr, np.linspace(0.05, 0.95, 19))
         punt_lookup[str(yl)] = {
             "opp_yl100_quantiles": [round(float(v), 1) for v in qs],
             "median_opp_own": round(float(100.0 - np.median(arr)), 1),
-            "tb_pct": round(float(100.0 * np.mean(arr == TOUCHBACK_YARDLINE_100)), 1),
+            "tb_pct": round(float(100.0 * np.mean(tb_flags)), 1),
         }
     return punt_lookup
 
 
-def _build_meta_section(kicks: pd.DataFrame, kick_model: HierarchicalKickModel) -> dict[str, Any]:
+def _build_meta_section(
+    kicks: pd.DataFrame,
+    kick_model: HierarchicalKickModel,
+    *,
+    generated_utc: str | None = None,
+) -> dict[str, Any]:
     outdoor_n = int((kicks["is_outdoor"] == 1).sum())
     metar_n = int(((kicks["is_outdoor"] == 1) & (kicks["metar_matched"] == 1)).sum())
+    timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if generated_utc is None else generated_utc
     return {
         "schema_version": NFL_SCHEMA_VERSION,
-        "generated_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_utc": timestamp,
         "seasons": "2016–2026",
         "total_kicks": int(len(kicks)),
         "kicks_30plus": int(kick_model.train_metrics["n_kicks"]),
@@ -302,33 +336,43 @@ def build_web_bundle_payload(
     game_models: GameDecisionModels,
     kicks: pd.DataFrame,
     fourth_downs: pd.DataFrame,
+    *,
+    stadiums: dict[str, dict[str, Any]] | None = None,
+    generated_utc: str | None = None,
 ) -> dict[str, Any]:
-    """Assemble and contract-validate the complete NFL 4th-down JSON payload."""
+    """Assemble and contract-validate the complete NFL 4th-down JSON payload purely in memory."""
     p_fixed = len(kick_model.beta)
     cov_fixed = kick_model.cov_full[:p_fixed, :p_fixed]
     payload: dict[str, Any] = {
-        "meta": _build_meta_section(kicks, kick_model),
+        "meta": _build_meta_section(kicks, kick_model, generated_utc=generated_utc),
         "flagship": _build_flagship_section(kicks, fourth_downs, kick_model, game_models),
         "validation": _build_validation_section(kicks, kick_model, game_models, cov_fixed),
         "interactive": _build_interactive_section(kick_model, game_models, cov_fixed),
-        "season_2026_explorer": _build_season_2026_explorer(kicks, fourth_downs, kick_model, game_models),
+        "season_2026_explorer": _build_season_2026_explorer(
+            kicks, fourth_downs, kick_model, game_models, stadiums=stadiums
+        ),
     }
     NflWebBundle.model_validate(payload)
     return payload
 
 
-def export_web_bundle(out_path: Path) -> Path:
-    """Load local artifacts, assemble/validate the versioned NFL bundle, and write JSON."""
+def export_web_bundle(out_path: Path, *, generated_utc: str | None = None) -> Path:
+    """Load local artifacts, assemble/validate the versioned NFL bundle, and write strict minified JSON."""
     bundle = load_model_bundle(ARTIFACTS_DIR)
     kick_model: HierarchicalKickModel = bundle["kick_model"]
     game_models: GameDecisionModels = bundle["game_models"]
     kicks, fourth_downs = load_enriched_tables(PROCESSED_DIR)
+    stadiums = load_stadiums()
 
-    payload = build_web_bundle_payload(kick_model, game_models, kicks, fourth_downs)
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
+    payload = build_web_bundle_payload(
+        kick_model,
+        game_models,
+        kicks,
+        fourth_downs,
+        stadiums=stadiums,
+        generated_utc=generated_utc,
+    )
+    write_validated_bundle(NflWebBundle, payload, out_path)
     size_kb = out_path.stat().st_size / 1024.0
     print(f"Exported web bundle -> {out_path} ({size_kb:.1f} KB)")
     return out_path

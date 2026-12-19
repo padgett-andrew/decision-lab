@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pandas as pd
@@ -19,7 +18,11 @@ from decision_lab.studies.nfl_fourth_down.config import (
     PROCESSED_DIR,
     STADIUMS_PATH,
     START_SEASON,
-    ensure_dirs,
+)
+from decision_lab.studies.nfl_fourth_down.ingest.io_utils import (
+    atomic_write_bytes,
+    atomic_write_parquet,
+    fetch_https_bytes,
 )
 
 MIN_PBP_CACHE_BYTES = 1_000_000
@@ -44,6 +47,81 @@ COMPASS_TO_DEG: dict[str, float] = {
     "NNW": 337.5,
 }
 
+# Known international/neutral venues keyed by nflverse `stadium_id`.
+# Station is left as None so international games are never erroneously matched to US airports.
+NEUTRAL_STADIUMS: dict[str, dict[str, Any]] = {
+    "LON00": {
+        "stadium": "Wembley Stadium",
+        "station": None,
+        "elevation_ft": 100.0,
+        "azimuth_deg": 90.0,
+        "tz": "Europe/London",
+    },
+    "LON01": {
+        "stadium": "Twickenham Stadium",
+        "station": None,
+        "elevation_ft": 40.0,
+        "azimuth_deg": 0.0,
+        "tz": "Europe/London",
+    },
+    "LON02": {
+        "stadium": "Tottenham Hotspur Stadium",
+        "station": None,
+        "elevation_ft": 60.0,
+        "azimuth_deg": 0.0,
+        "tz": "Europe/London",
+    },
+    "MEX00": {
+        "stadium": "Estadio Azteca",
+        "station": None,
+        "elevation_ft": 7200.0,
+        "azimuth_deg": 18.0,
+        "tz": "America/Mexico_City",
+    },
+    "GER00": {
+        "stadium": "Allianz Arena",
+        "station": None,
+        "elevation_ft": 1690.0,
+        "azimuth_deg": 0.0,
+        "tz": "Europe/Berlin",
+    },
+    "GER01": {
+        "stadium": "Deutsche Bank Park",
+        "station": None,
+        "elevation_ft": 364.0,
+        "azimuth_deg": 15.0,
+        "tz": "Europe/Berlin",
+    },
+    "BRA00": {
+        "stadium": "Arena Corinthians",
+        "station": None,
+        "elevation_ft": 2460.0,
+        "azimuth_deg": 0.0,
+        "tz": "America/Sao_Paulo",
+    },
+    "SAO00": {
+        "stadium": "Arena Corinthians",
+        "station": None,
+        "elevation_ft": 2460.0,
+        "azimuth_deg": 0.0,
+        "tz": "America/Sao_Paulo",
+    },
+    "MAD00": {
+        "stadium": "Santiago Bernabéu",
+        "station": None,
+        "elevation_ft": 2150.0,
+        "azimuth_deg": 0.0,
+        "tz": "Europe/Madrid",
+    },
+    "DUB00": {
+        "stadium": "Croke Park",
+        "station": None,
+        "elevation_ft": 80.0,
+        "azimuth_deg": 0.0,
+        "tz": "Europe/Dublin",
+    },
+}
+
 _KICKS_SQL = """
 SELECT
     season,
@@ -53,6 +131,9 @@ SELECT
     start_time,
     time_of_day,
     play_id,
+    location,
+    stadium_id,
+    stadium,
     home_team,
     away_team,
     posteam,
@@ -182,19 +263,19 @@ def parse_weather_string(weather: str | None) -> dict[str, float | None]:
 
 
 def _download_https_file(url: str, dest: Path) -> None:
-    parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https":
-        raise ValueError(f"Only https:// URLs are permitted, got scheme {parsed.scheme!r}")
-    req = urllib.request.Request(  # noqa: S310 - scheme explicitly validated as https above
-        url, headers={"User-Agent": "decision-lab/0.2 (research; apadgett.com)"}
-    )
-    with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 - scheme validated above
-        dest.write_bytes(resp.read())
+    data = fetch_https_bytes(url, timeout=120)
+    atomic_write_bytes(data, dest)
 
 
-def download_season(season: int, force: bool = False) -> Path:
-    ensure_dirs()
-    dest = NFLVERSE_DIR / f"play_by_play_{season}.parquet"
+def download_season(
+    season: int,
+    force: bool = False,
+    *,
+    nflverse_dir: Path | None = None,
+) -> Path:
+    base_dir = NFLVERSE_DIR if nflverse_dir is None else nflverse_dir
+    base_dir.mkdir(parents=True, exist_ok=True)
+    dest = base_dir / f"play_by_play_{season}.parquet"
     if dest.exists() and dest.stat().st_size > MIN_PBP_CACHE_BYTES and not force:
         return dest
     url = NFLVERSE_PBP_URL.format(season=season)
@@ -206,27 +287,74 @@ def download_all_seasons(
     start_season: int = START_SEASON,
     end_season: int = END_SEASON,
     force: bool = False,
+    *,
+    nflverse_dir: Path | None = None,
 ) -> list[Path]:
     seasons = list(range(start_season, end_season + 1))
     with ThreadPoolExecutor(max_workers=6) as executor:
-        return list(executor.map(lambda s: download_season(s, force=force), seasons))
+        return list(executor.map(lambda s: download_season(s, force=force, nflverse_dir=nflverse_dir), seasons))
 
 
-def load_stadiums() -> dict[str, dict]:
-    with STADIUMS_PATH.open("r", encoding="utf-8") as f:
-        return json.load(f)
+def load_stadiums(path: Path | None = None) -> dict[str, dict[str, Any]]:
+    target = STADIUMS_PATH if path is None else path
+    with target.open("r", encoding="utf-8") as f:
+        loaded: dict[str, dict[str, Any]] = json.load(f)
+    return loaded
+
+
+def _resolve_stadium_metadata(
+    row: pd.Series,
+    stadiums: dict[str, dict[str, Any]],
+) -> tuple[str, str | None, float, float, str]:
+    """Resolve stadium metadata without mapping international/neutral sites to US home airports."""
+    loc = str(row.get("location", "") or "").strip().lower()
+    stad_id = str(row.get("stadium_id", "") or "").strip().upper()
+    home_team = str(row.get("home_team", "") or "")
+
+    if loc == "neutral" or stad_id in NEUTRAL_STADIUMS:
+        neutral = NEUTRAL_STADIUMS.get(stad_id)
+        if neutral is not None:
+            return (
+                str(neutral["stadium"]),
+                None,
+                float(neutral["elevation_ft"]),
+                float(neutral["azimuth_deg"]),
+                str(neutral["tz"]),
+            )
+        raw_stad = row.get("stadium")
+        stad_name = str(raw_stad) if pd.notna(raw_stad) and str(raw_stad).strip() else f"Neutral ({home_team})"
+        return (stad_name, None, 500.0, 0.0, "America/New_York")
+
+    info = stadiums.get(home_team, {})
+    station_val = info.get("station")
+    return (
+        str(info.get("stadium", home_team)),
+        str(station_val) if station_val is not None else None,
+        float(info.get("elevation_ft", 500.0)),
+        float(info.get("azimuth_deg", 0.0)),
+        str(info.get("tz", "America/New_York")),
+    )
 
 
 def build_base_tables(
     start_season: int = START_SEASON,
     end_season: int = END_SEASON,
+    *,
+    nflverse_dir: Path | None = None,
+    processed_dir: Path | None = None,
+    skip_download: bool = False,
 ) -> tuple[Path, Path]:
     """Extract normalized kicks and 4th-down tables from cached nflverse parquet files."""
-    ensure_dirs()
-    download_all_seasons(start_season, end_season)
+    raw_dir = NFLVERSE_DIR if nflverse_dir is None else nflverse_dir
+    out_dir = PROCESSED_DIR if processed_dir is None else processed_dir
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    if not skip_download:
+        download_all_seasons(start_season, end_season, nflverse_dir=raw_dir)
     stadiums = load_stadiums()
 
-    parquet_files = [str(NFLVERSE_DIR / f"play_by_play_{s}.parquet") for s in range(start_season, end_season + 1)]
+    parquet_files = [str(raw_dir / f"play_by_play_{s}.parquet") for s in range(start_season, end_season + 1)]
 
     con = duckdb.connect()
     try:
@@ -242,14 +370,12 @@ def build_base_tables(
     kicks["wind_nfl_clean"] = kicks["wind"].combine_first(kicks["parsed_wind_mph"])
     kicks["is_end_of_half"] = (kicks["half_seconds_remaining"].fillna(999) <= END_OF_HALF_SECONDS).astype(int)
 
-    def get_stad(team: str, key: str, default: object) -> object:
-        return stadiums.get(team, {}).get(key, default)
-
-    kicks["stadium_name"] = kicks["home_team"].map(lambda t: get_stad(t, "stadium", t))
-    kicks["metar_station"] = kicks["home_team"].map(lambda t: get_stad(t, "station", None))
-    kicks["elevation_ft"] = kicks["home_team"].map(lambda t: float(get_stad(t, "elevation_ft", 500)))
-    kicks["azimuth_deg"] = kicks["home_team"].map(lambda t: float(get_stad(t, "azimuth_deg", 0)))
-    kicks["stadium_tz"] = kicks["home_team"].map(lambda t: get_stad(t, "tz", "America/New_York"))
+    meta_rows = [_resolve_stadium_metadata(row, stadiums) for _, row in kicks.iterrows()]
+    kicks["stadium_name"] = [m[0] for m in meta_rows]
+    kicks["metar_station"] = [m[1] for m in meta_rows]
+    kicks["elevation_ft"] = [m[2] for m in meta_rows]
+    kicks["azimuth_deg"] = [m[3] for m in meta_rows]
+    kicks["stadium_tz"] = [m[4] for m in meta_rows]
 
     fd_parsed = fourth_downs["weather"].apply(parse_weather_string).apply(pd.Series)
     fourth_downs = pd.concat([fourth_downs, fd_parsed], axis=1)
@@ -257,10 +383,8 @@ def build_base_tables(
     fourth_downs["temp_nfl_clean"] = fourth_downs["temp"].combine_first(fourth_downs["parsed_temp_f"])
     fourth_downs["wind_nfl_clean"] = fourth_downs["wind"].combine_first(fourth_downs["parsed_wind_mph"])
 
-    kicks_path = PROCESSED_DIR / "kicks.parquet"
-    fd_path = PROCESSED_DIR / "fourth_downs.parquet"
-    kicks.to_parquet(kicks_path, index=False)
-    fourth_downs.to_parquet(fd_path, index=False)
+    kicks_path = atomic_write_parquet(kicks, out_dir / "kicks.parquet")
+    fd_path = atomic_write_parquet(fourth_downs, out_dir / "fourth_downs.parquet")
 
     missing_before = int(((kicks["is_outdoor"] == 1) & (kicks["temp"].isna())).sum())
     missing_after = int(((kicks["is_outdoor"] == 1) & (kicks["temp_nfl_clean"].isna())).sum())

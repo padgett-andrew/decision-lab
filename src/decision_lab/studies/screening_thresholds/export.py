@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
-import json
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
-from decision_lab.schemas import SCREENING_SCHEMA_VERSION, ScreeningWebBundle
+from decision_lab.schemas import (
+    SCREENING_SCHEMA_VERSION,
+    ScreeningWebBundle,
+    write_validated_bundle,
+)
 from decision_lab.studies.screening_thresholds.calibration import evaluate_binormal_calibration
 from decision_lab.studies.screening_thresholds.models import (
     DiagnosticMetrics,
@@ -69,18 +74,26 @@ def _metrics_dict(m: DiagnosticMetrics) -> dict[str, float | None]:
     }
 
 
-def _build_preset_entry(preset: ScreeningPreset) -> dict:
+def _build_preset_entry(preset: ScreeningPreset) -> dict[str, Any]:
     p = preset.prevalence
     m_single = compute_diagnostic_metrics(
         p, preset.test1.sensitivity, preset.test1.specificity, cohort_size=COHORT_SIZE
     )
     two_indep = two_stage_effective_chars(preset.test1, preset.test2, rho=0.0)
     m_two_indep = compute_diagnostic_metrics(
-        p, two_indep.effective_sensitivity, two_indep.effective_specificity, cohort_size=COHORT_SIZE
+        p,
+        two_indep.effective_sensitivity,
+        two_indep.effective_specificity,
+        cohort_size=COHORT_SIZE,
+        fpr=two_indep.joint_fpr,
     )
     two_def = two_stage_effective_chars(preset.test1, preset.test2, rho=preset.default_rho)
     m_two_def = compute_diagnostic_metrics(
-        p, two_def.effective_sensitivity, two_def.effective_specificity, cohort_size=COHORT_SIZE
+        p,
+        two_def.effective_sensitivity,
+        two_def.effective_specificity,
+        cohort_size=COHORT_SIZE,
+        fpr=two_def.joint_fpr,
     )
 
     losses_indep = expected_loss_all_regimes(p, preset.test1, preset.test2, preset.costs, rho=0.0)
@@ -162,10 +175,10 @@ def _build_preset_entry(preset: ScreeningPreset) -> dict:
     }
 
 
-def _build_prevalence_curves() -> dict:
+def _build_prevalence_curves() -> dict[str, Any]:
     """Compute log-spaced prevalence PPV & expected-loss curves for all presets."""
     p_grid = [round(float(v), 5) for v in np.geomspace(0.0005, 0.50, 17)]
-    by_preset: dict[str, dict] = {}
+    by_preset: dict[str, dict[str, Any]] = {}
     for preset in PRESETS:
         two_indep = two_stage_effective_chars(preset.test1, preset.test2, rho=0.0)
         two_def = two_stage_effective_chars(preset.test1, preset.test2, rho=preset.default_rho)
@@ -180,8 +193,18 @@ def _build_prevalence_curves() -> dict:
 
         for p in p_grid:
             m1 = compute_diagnostic_metrics(p, preset.test1.sensitivity, preset.test1.specificity)
-            m2i = compute_diagnostic_metrics(p, two_indep.effective_sensitivity, two_indep.effective_specificity)
-            m2r = compute_diagnostic_metrics(p, two_def.effective_sensitivity, two_def.effective_specificity)
+            m2i = compute_diagnostic_metrics(
+                p,
+                two_indep.effective_sensitivity,
+                two_indep.effective_specificity,
+                fpr=two_indep.joint_fpr,
+            )
+            m2r = compute_diagnostic_metrics(
+                p,
+                two_def.effective_sensitivity,
+                two_def.effective_specificity,
+                fpr=two_def.joint_fpr,
+            )
             losses = expected_loss_all_regimes(p, preset.test1, preset.test2, preset.costs, rho=preset.default_rho)
             ppv_single.append(round(m1.ppv, 4))
             ppv_two_indep.append(round(m2i.ppv, 4))
@@ -206,9 +229,9 @@ def _build_prevalence_curves() -> dict:
     return {"prevalence_grid": p_grid, "by_preset": by_preset}
 
 
-def _build_rho_attenuation_table() -> dict:
+def _build_rho_attenuation_table() -> dict[str, Any]:
     """11-point rho attenuation table (columnar) across all presets."""
-    by_preset: dict[str, dict] = {}
+    by_preset: dict[str, dict[str, Any]] = {}
     for preset in PRESETS:
         p = preset.prevalence
         eff_se: list[float] = []
@@ -221,7 +244,11 @@ def _build_rho_attenuation_table() -> dict:
         for rho in RHO_GRID:
             two = two_stage_effective_chars(preset.test1, preset.test2, rho=rho)
             m = compute_diagnostic_metrics(
-                p, two.effective_sensitivity, two.effective_specificity, cohort_size=COHORT_SIZE
+                p,
+                two.effective_sensitivity,
+                two.effective_specificity,
+                cohort_size=COHORT_SIZE,
+                fpr=two.joint_fpr,
             )
             losses = expected_loss_all_regimes(p, preset.test1, preset.test2, preset.costs, rho=rho)
             eff_se.append(round(two.effective_sensitivity, 4))
@@ -243,14 +270,16 @@ def _build_rho_attenuation_table() -> dict:
     return {"rho_grid": list(RHO_GRID), "by_preset": by_preset}
 
 
-def build_screening_bundle() -> dict:
+def build_screening_bundle(*, generated_utc: str | None = None) -> dict[str, Any]:
     """Assemble and contract-validate the complete, deterministic Study 02 JSON payload (< 50 KB)."""
-    payload = {
+    timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if generated_utc is None else generated_utc
+    payload: dict[str, Any] = {
         "meta": {
             "study_slug": "screening_thresholds",
             "title": "Why More Tests Is Bad, Actually",
             "subtitle": ("Base rates, asymmetric error costs, and why correlated tests erode confirmatory value."),
             "schema_version": SCREENING_SCHEMA_VERSION,
+            "generated_utc": timestamp,
             "cohort_size": int(COHORT_SIZE),
             "rho_grid": list(RHO_GRID),
             "methodology": {
@@ -268,7 +297,8 @@ def build_screening_bundle() -> dict:
                 ),
                 "calibration_model": (
                     "Symmetric binormal ROC score simulator (AUC = 0.90, p = 0.01, c_FP = 1, "
-                    "c_FN = 20) evaluated with decision_lab.core.evaluation."
+                    "c_FN = 20) evaluated with proper scoring rules (Brier score, log loss) and "
+                    "paired multinomial bootstrap expected-value intervals."
                 ),
             },
             "methodology_citation_ids": [c.id for c in METHODOLOGY_CITATIONS],
@@ -283,12 +313,10 @@ def build_screening_bundle() -> dict:
     return payload
 
 
-def export_screening_bundle(out_path: Path) -> Path:
-    """Write the deterministic Study 02 JSON bundle to disk."""
-    payload = build_screening_bundle()
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
-    out_path.write_text(text + "\n", encoding="utf-8")
+def export_screening_bundle(out_path: Path, *, generated_utc: str | None = None) -> Path:
+    """Write the deterministic Study 02 JSON bundle atomically via shared strict serializer."""
+    payload = build_screening_bundle(generated_utc=generated_utc)
+    write_validated_bundle(ScreeningWebBundle, payload, out_path)
     size_kb = out_path.stat().st_size / 1024.0
     print(f"Exported screening bundle -> {out_path} ({size_kb:.1f} KB)")
     return out_path

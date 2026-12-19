@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -30,12 +31,12 @@ class TestOperatingChars:
     cost: float = 0.0
 
     def __post_init__(self) -> None:
-        if not (0.0 < self.sensitivity < 1.0):
-            raise ValueError(f"sensitivity must be in (0, 1), got {self.sensitivity}")
-        if not (0.0 < self.specificity < 1.0):
-            raise ValueError(f"specificity must be in (0, 1), got {self.specificity}")
-        if self.cost < 0.0:
-            raise ValueError(f"cost must be non-negative, got {self.cost}")
+        if not (math.isfinite(self.sensitivity) and 0.0 < self.sensitivity < 1.0):
+            raise ValueError(f"sensitivity must be finite and in (0, 1), got {self.sensitivity}")
+        if not (math.isfinite(self.specificity) and 0.0 < self.specificity < 1.0):
+            raise ValueError(f"specificity must be finite and in (0, 1), got {self.specificity}")
+        if not (math.isfinite(self.cost) and self.cost >= 0.0):
+            raise ValueError(f"cost must be finite and non-negative, got {self.cost}")
 
 
 @dataclass(frozen=True)
@@ -46,10 +47,10 @@ class CostStructure:
     fn_cost: float
 
     def __post_init__(self) -> None:
-        if self.fp_cost <= 0.0:
-            raise ValueError(f"fp_cost must be strictly positive, got {self.fp_cost}")
-        if self.fn_cost <= 0.0:
-            raise ValueError(f"fn_cost must be strictly positive, got {self.fn_cost}")
+        if not (math.isfinite(self.fp_cost) and self.fp_cost > 0.0):
+            raise ValueError(f"fp_cost must be finite and strictly positive, got {self.fp_cost}")
+        if not (math.isfinite(self.fn_cost) and self.fn_cost > 0.0):
+            raise ValueError(f"fn_cost must be finite and strictly positive, got {self.fn_cost}")
 
     @property
     def decision_threshold(self) -> float:
@@ -105,8 +106,8 @@ class RegimeInterval:
 
 
 def _validate_prevalence(prevalence: float) -> float:
-    if not (0.0 <= prevalence <= 1.0):
-        raise ValueError(f"prevalence must be in [0, 1], got {prevalence}")
+    if not (math.isfinite(prevalence) and 0.0 <= prevalence <= 1.0):
+        raise ValueError(f"prevalence must be finite and in [0, 1], got {prevalence}")
     return float(prevalence)
 
 
@@ -116,19 +117,24 @@ def bivariate_normal_joint_prob(p1: float, p2: float, rho: float) -> float:
     Uses Plackett's identity integrated with 32-point Gauss-Legendre quadrature for exact,
     deterministic evaluation without Monte Carlo variance.
     """
+    if not (math.isfinite(p1) and math.isfinite(p2) and math.isfinite(rho)):
+        raise ValueError(f"p1, p2, and rho must all be finite, got ({p1}, {p2}, {rho})")
     if not (-MAX_ABS_RHO <= rho <= MAX_ABS_RHO):
         raise ValueError(f"rho must lie in [{-MAX_ABS_RHO}, {MAX_ABS_RHO}], got {rho}")
     if p1 <= 0.0 or p2 <= 0.0:
         return 0.0
-    if p1 >= 1.0:
-        return float(np.clip(p2, 0.0, 1.0))
-    if p2 >= 1.0:
-        return float(np.clip(p1, 0.0, 1.0))
+    if p1 >= 1.0 or p2 >= 1.0:
+        return float(np.clip(p2 if p1 >= 1.0 else p1, 0.0, 1.0))
     if rho == 0.0:
         return float(p1 * p2)
 
     a = float(norm.ppf(p1))
     b = float(norm.ppf(p2))
+    if not (math.isfinite(a) and math.isfinite(b)):
+        if a < 0.0 or b < 0.0:
+            return 0.0
+        return float(p2 if not math.isfinite(a) else p1)
+
     r = 0.5 * rho * (_GL_NODES + 1.0)
     one_minus_r2 = 1.0 - r * r
     exponent = -(a * a - 2.0 * r * a * b + b * b) / (2.0 * one_minus_r2)
@@ -145,34 +151,44 @@ def compute_diagnostic_metrics(
     specificity: float,
     *,
     cohort_size: float = 1000.0,
+    fpr: float | None = None,
 ) -> DiagnosticMetrics:
-    """Compute exact Bayes PPV, NPV, FDR, FOR, likelihood ratios, and cohort counts."""
+    """Compute exact Bayes PPV, NPV, FDR, FOR, likelihood ratios, and cohort counts.
+
+    Optional `fpr` avoids float64 catastrophic cancellation when `1.0 - effective_specificity`
+    underflows for ultra-specific two-stage cascades.
+    """
     p = _validate_prevalence(prevalence)
-    if not (0.0 <= sensitivity <= 1.0):
-        raise ValueError(f"sensitivity must be in [0, 1], got {sensitivity}")
-    if not (0.0 <= specificity <= 1.0):
-        raise ValueError(f"specificity must be in [0, 1], got {specificity}")
-    if cohort_size <= 0.0:
-        raise ValueError(f"cohort_size must be positive, got {cohort_size}")
+    if not (math.isfinite(sensitivity) and 0.0 <= sensitivity <= 1.0):
+        raise ValueError(f"sensitivity must be finite and in [0, 1], got {sensitivity}")
+    if not (math.isfinite(specificity) and 0.0 <= specificity <= 1.0):
+        raise ValueError(f"specificity must be finite and in [0, 1], got {specificity}")
+    if not (math.isfinite(cohort_size) and cohort_size > 0.0):
+        raise ValueError(f"cohort_size must be finite and positive, got {cohort_size}")
+    if fpr is not None and not (math.isfinite(fpr) and 0.0 <= fpr <= 1.0):
+        raise ValueError(f"fpr must be finite and in [0, 1], got {fpr}")
+
+    eff_fpr = (1.0 - float(specificity)) if fpr is None else float(fpr)
+    eff_sp = float(specificity)
 
     p_tp = p * sensitivity
     p_fn = p * (1.0 - sensitivity)
-    p_fp = (1.0 - p) * (1.0 - specificity)
-    p_tn = (1.0 - p) * specificity
+    p_fp = (1.0 - p) * eff_fpr
+    p_tn = (1.0 - p) * eff_sp
 
     p_pos = p_tp + p_fp
     p_neg = p_tn + p_fn
 
     ppv = (p_tp / p_pos) if p_pos > 0.0 else 0.0
     npv = (p_tn / p_neg) if p_neg > 0.0 else 1.0
-    lr_pos = sensitivity / (1.0 - specificity) if specificity < 1.0 else float("inf")
-    lr_neg = (1.0 - sensitivity) / specificity if specificity > 0.0 else float("inf")
+    lr_pos = (sensitivity / eff_fpr) if eff_fpr > 0.0 else float("inf")
+    lr_neg = ((1.0 - sensitivity) / eff_sp) if eff_sp > 0.0 else float("inf")
     fp_per_tp = (p_fp / p_tp) if p_tp > 0.0 else None
 
     return DiagnosticMetrics(
         prevalence=p,
         sensitivity=float(sensitivity),
-        specificity=float(specificity),
+        specificity=eff_sp,
         cohort_size=float(cohort_size),
         tp=float(cohort_size * p_tp),
         fp=float(cohort_size * p_fp),
@@ -200,8 +216,8 @@ def two_stage_effective_chars(
     scores have correlation rho. Setting rho=0 recovers exact conditional independence:
     Se_joint = Se1 * Se2 and FPR_joint = (1 - Sp1) * (1 - Sp2).
     """
-    if not (0.0 <= rho <= MAX_ABS_RHO):
-        raise ValueError(f"rho must be in [0, {MAX_ABS_RHO}], got {rho}")
+    if not (math.isfinite(rho) and 0.0 <= rho <= MAX_ABS_RHO):
+        raise ValueError(f"rho must be finite and in [0, {MAX_ABS_RHO}], got {rho}")
 
     se_joint = bivariate_normal_joint_prob(test1.sensitivity, test2.sensitivity, rho)
     fpr1 = 1.0 - test1.specificity
@@ -286,6 +302,19 @@ def single_test_thresholds(
     )
 
 
+def _deduplicate_cutpoints(raw_cuts: list[float]) -> list[float]:
+    """Merge cutpoints within NUMERICAL_EPS while snapping endpoints strictly to [0.0, 1.0]."""
+    ordered = sorted(raw_cuts)
+    merged: list[float] = [0.0]
+    for pt in ordered:
+        if pt <= NUMERICAL_EPS or pt >= 1.0 - NUMERICAL_EPS:
+            continue
+        if pt - merged[-1] > NUMERICAL_EPS:
+            merged.append(pt)
+    merged.append(1.0)
+    return merged
+
+
 def regime_map_intervals(
     test1: TestOperatingChars,
     test2: TestOperatingChars,
@@ -293,7 +322,7 @@ def regime_map_intervals(
     *,
     rho: float = 0.0,
 ) -> list[RegimeInterval]:
-    """Compute exact piecewise-linear dominance intervals over prevalence p in [0, 1]."""
+    """Compute exact contiguous piecewise-linear dominance intervals over prevalence p in [0, 1]."""
     two = two_stage_effective_chars(test1, test2, rho=rho)
     fpr1 = 1.0 - test1.specificity
 
@@ -314,7 +343,7 @@ def regime_map_intervals(
     }
 
     names = list(lines.keys())
-    cuts: list[float] = [0.0, 1.0]
+    raw_cuts: list[float] = [0.0, 1.0]
     for i in range(len(names)):
         a_i, b_i = lines[names[i]]
         for j in range(i + 1, len(names)):
@@ -323,13 +352,11 @@ def regime_map_intervals(
             if abs(denom) > NUMERICAL_EPS:
                 p_cross = (a_j - a_i) / denom
                 if 0.0 < p_cross < 1.0:
-                    cuts.append(float(p_cross))
+                    raw_cuts.append(float(p_cross))
 
-    cuts = sorted(set(cuts))
+    cuts = _deduplicate_cutpoints(raw_cuts)
     intervals: list[RegimeInterval] = []
     for lo, hi in zip(cuts[:-1], cuts[1:], strict=True):
-        if hi - lo <= NUMERICAL_EPS:
-            continue
         mid = 0.5 * (lo + hi)
         mid_losses: dict[RegimeName, float] = {name: a + b * mid for name, (a, b) in lines.items()}
         winner = optimal_regime(mid_losses)

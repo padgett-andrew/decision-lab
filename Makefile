@@ -1,4 +1,4 @@
-.PHONY: setup list export-schemas nfl-ingest nfl-metar nfl-fit nfl-export nfl-all screening-export test lint format-check import-lint check-sizes verify verify-fast check
+.PHONY: setup list export-schemas sync-apadgett-schemas nfl-ingest nfl-metar nfl-fit nfl-export nfl-all screening-export test lint format-check typecheck import-lint check-sizes verify verify-fast check
 
 setup:
 	uv sync
@@ -8,6 +8,9 @@ list:
 
 export-schemas:
 	uv run decision-lab export-schemas
+
+sync-apadgett-schemas: export-schemas
+	cp schemas/*.v1.schema.json ../apadgett-com/schemas/decision-lab/
 
 nfl-ingest:
 	uv run decision-lab nfl ingest
@@ -32,6 +35,9 @@ lint:
 format-check:
 	uv run ruff format --check src tests scripts
 
+typecheck:
+	uv run mypy src scripts
+
 import-lint:
 	uv run lint-imports
 
@@ -41,9 +47,9 @@ check-sizes:
 test:
 	uv run pytest -v
 
-verify-fast: lint format-check import-lint check-sizes
+verify-fast: lint format-check typecheck import-lint check-sizes
 	uv run pytest -q -k "not end_to_end"
 
-verify: lint format-check import-lint check-sizes test
+verify: lint format-check typecheck import-lint check-sizes test
 
 check: verify

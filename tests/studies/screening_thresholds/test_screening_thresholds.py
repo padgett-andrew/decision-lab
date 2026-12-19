@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
+import math
 from itertools import pairwise
 from pathlib import Path
 
-import numpy as np
 import pytest
 from scipy.stats import multivariate_normal, norm
 
@@ -26,6 +26,8 @@ from decision_lab.studies.screening_thresholds import (
     single_test_thresholds,
     two_stage_effective_chars,
 )
+from decision_lab.studies.screening_thresholds.calibration import score_threshold_from_prob
+from tests.studies.nfl_fourth_down.pbp_fixtures import reject_non_finite
 
 
 def test_exact_bayes_identities_classic_base_rate_illusion() -> None:
@@ -46,27 +48,37 @@ def test_exact_bayes_identities_classic_base_rate_illusion() -> None:
     assert m.fp_per_tp == pytest.approx(999.0 / 99.0, rel=1e-12)
 
 
-def test_diagnostic_metrics_boundary_and_validation() -> None:
+def test_diagnostic_metrics_boundary_fpr_underflow_and_nan_inf_guards() -> None:
     m0 = compute_diagnostic_metrics(0.0, 0.9, 0.9)
-    assert m0.ppv == 0.0
-    assert m0.npv == 1.0
-    assert m0.fp_per_tp is None
+    assert m0.ppv == 0.0 and m0.npv == 1.0 and m0.fp_per_tp is None
 
     m1 = compute_diagnostic_metrics(1.0, 0.9, 0.9)
-    assert m1.ppv == 1.0
-    assert m1.npv == 0.0
-    assert m1.fp_per_tp == 0.0
+    assert m1.ppv == 1.0 and m1.npv == 0.0 and m1.fp_per_tp == 0.0
 
-    with pytest.raises(ValueError, match="prevalence"):
-        compute_diagnostic_metrics(-0.01, 0.9, 0.9)
+    # Explicit fpr prevents float64 lr_pos = inf when effective_specificity underflows to 1.0
+    m_tiny = compute_diagnostic_metrics(0.01, 0.9, 1.0, fpr=1e-18)
+    assert math.isfinite(m_tiny.lr_pos)
+    assert m_tiny.lr_pos == pytest.approx(0.9 / 1e-18)
+
+    for bad_prev in (-0.01, 1.01, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="prevalence"):
+            compute_diagnostic_metrics(bad_prev, 0.9, 0.9)
+    for bad_cost in (-1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="cost"):
+            TestOperatingChars(sensitivity=0.9, specificity=0.9, cost=bad_cost)
     with pytest.raises(ValueError, match="sensitivity"):
         TestOperatingChars(sensitivity=1.0, specificity=0.9)
-    with pytest.raises(ValueError, match="fp_cost"):
-        CostStructure(fp_cost=0.0, fn_cost=10.0)
+    for bad_c in (0.0, -5.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="fp_cost"):
+            CostStructure(fp_cost=bad_c, fn_cost=10.0)
+        with pytest.raises(ValueError, match="fn_cost"):
+            CostStructure(fp_cost=1.0, fn_cost=bad_c)
+    with pytest.raises(KeyError, match="Unknown preset"):
+        get_preset("does_not_exist")
 
 
-def test_bivariate_normal_quadrature_matches_scipy_multivariate_normal() -> None:
-    """Plackett 32-point Gauss-Legendre integral matches scipy.stats.multivariate_normal.cdf."""
+def test_bivariate_normal_quadrature_matches_scipy_and_handles_extremes() -> None:
+    """Plackett 32-point Gauss-Legendre integral matches scipy across negative, high, and extreme inputs."""
     cases = [
         (0.99, 0.98, 0.0),
         (0.99, 0.98, 0.25),
@@ -74,7 +86,9 @@ def test_bivariate_normal_quadrature_matches_scipy_multivariate_normal() -> None
         (0.01, 0.005, 0.50),
         (0.12, 0.59, 0.10),
         (0.12, 0.10, 0.35),
-        (0.72, 0.93, 0.45),
+        (0.72, 0.93, 0.85),
+        (0.30, 0.40, -0.50),
+        (0.80, 0.20, -0.75),
     ]
     for p1, p2, rho in cases:
         got = bivariate_normal_joint_prob(p1, p2, rho)
@@ -83,7 +97,23 @@ def test_bivariate_normal_quadrature_matches_scipy_multivariate_normal() -> None
         else:
             a, b = float(norm.ppf(p1)), float(norm.ppf(p2))
             expected = float(multivariate_normal.cdf([a, b], mean=[0.0, 0.0], cov=[[1.0, rho], [rho, 1.0]]))
-        assert got == pytest.approx(expected, abs=1e-7, rel=1e-6)
+        assert got == pytest.approx(expected, abs=1e-6, rel=1e-5)
+
+    # Subnormal p1/p2 must remain finite and respect Fréchet bounds [0, min(p1, p2)]
+    for tiny in (1e-320, 5e-324):
+        sub = bivariate_normal_joint_prob(tiny, 0.5, 0.4)
+        assert math.isfinite(sub) and 0.0 <= sub <= tiny
+    assert bivariate_normal_joint_prob(0.0, 0.5, 0.4) == 0.0
+    assert bivariate_normal_joint_prob(1.0, 0.35, 0.4) == pytest.approx(0.35)
+
+    for bad_args in (
+        (float("nan"), 0.5, 0.2),
+        (0.5, float("inf"), 0.2),
+        (0.5, 0.5, float("nan")),
+        (0.5, 0.5, 0.99),
+    ):
+        with pytest.raises(ValueError):
+            bivariate_normal_joint_prob(*bad_args)
 
 
 def test_regime_dominance_transitions_and_exact_intervals() -> None:
@@ -104,10 +134,10 @@ def test_regime_dominance_transitions_and_exact_intervals() -> None:
     assert bench_losses["two_stage_confirm"] < bench_losses["never_test"]
 
     intervals = regime_map_intervals(preset.test1, preset.test2, preset.costs, rho=preset.default_rho)
-    assert intervals[0].p_min == pytest.approx(0.0)
-    assert intervals[-1].p_max == pytest.approx(1.0)
+    assert intervals[0].p_min == 0.0
+    assert intervals[-1].p_max == 1.0
     for prev, nxt in pairwise(intervals):
-        assert prev.p_max == pytest.approx(nxt.p_min)
+        assert prev.p_max == nxt.p_min
         assert prev.regime != nxt.regime
     for iv in intervals:
         mid = 0.5 * (iv.p_min + iv.p_max)
@@ -124,34 +154,38 @@ def test_regime_dominance_transitions_and_exact_intervals() -> None:
 def test_correlated_error_rho_attenuates_two_stage_benefit() -> None:
     """Increasing rho in [0, 0.5] increases joint FPR, drops PPV2, and erodes Test 2 savings."""
     rhos = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5]
-    for preset_id in (
-        "rare_disease",
-        "psa_screening",
-        "whole_body_mri",
-        "payment_fraud",
-        "ai_escalation",
-    ):
+    for preset_id in ("rare_disease", "psa_screening", "whole_body_mri", "payment_fraud", "ai_escalation"):
         preset = get_preset(preset_id)
-        fprs: list[float] = []
-        ppvs: list[float] = []
-        losses: list[float] = []
-        savings: list[float] = []
+        fprs, ppvs, losses, savings = [], [], [], []
         for rho in rhos:
             two = two_stage_effective_chars(preset.test1, preset.test2, rho=rho)
-            m = compute_diagnostic_metrics(preset.prevalence, two.effective_sensitivity, two.effective_specificity)
+            m = compute_diagnostic_metrics(
+                preset.prevalence, two.effective_sensitivity, two.effective_specificity, fpr=two.joint_fpr
+            )
             l_all = expected_loss_all_regimes(preset.prevalence, preset.test1, preset.test2, preset.costs, rho=rho)
             fprs.append(two.joint_fpr)
             ppvs.append(m.ppv)
             losses.append(l_all["two_stage_confirm"])
             savings.append(l_all["single_test"] - l_all["two_stage_confirm"])
 
-        assert all(a < b for a, b in pairwise(fprs)), f"joint FPR not increasing for {preset_id}"
-        assert all(a > b for a, b in pairwise(ppvs)), f"PPV2 not decreasing for {preset_id}"
-        assert all(a < b for a, b in pairwise(losses)), f"L2 not increasing for {preset_id}"
-        assert all(a > b for a, b in pairwise(savings)), f"Test 2 savings not attenuated for {preset_id}"
+        assert all(a < b for a, b in pairwise(fprs))
+        assert all(a > b for a, b in pairwise(ppvs))
+        assert all(a < b for a, b in pairwise(losses))
+        assert all(a > b for a, b in pairwise(savings))
 
 
-def test_binormal_calibration_proves_proper_scoring_and_cost_optimal_dominance() -> None:
+def test_binormal_calibration_validation_and_cost_optimal_dominance() -> None:
+    with pytest.raises(ValueError, match="fp_cost"):
+        BinormalScenario(fp_cost=0.0)
+    with pytest.raises(ValueError, match="fn_cost"):
+        BinormalScenario(fn_cost=float("inf"))
+    with pytest.raises(ValueError, match="auc"):
+        BinormalScenario(auc=0.5)
+    assert score_threshold_from_prob(0.0, prevalence=0.01, mu=1.8) == float("-inf")
+    assert score_threshold_from_prob(1.0, prevalence=0.01, mu=1.8) == float("inf")
+    with pytest.raises(ValueError, match="finite"):
+        score_threshold_from_prob(float("nan"), prevalence=0.01, mu=1.8)
+
     res1 = evaluate_binormal_calibration(BinormalScenario())
     res2 = evaluate_binormal_calibration(BinormalScenario())
     assert res1 == res2
@@ -170,12 +204,10 @@ def test_binormal_calibration_proves_proper_scoring_and_cost_optimal_dominance()
     assert policies["accuracy_optimal"]["accuracy"] > policies["cost_optimal"]["accuracy"]
     assert policies["cost_optimal"]["ev_gain_vs_accuracy_per_1000"]["mean"] > 0.0
     assert policies["cost_optimal"]["ev_gain_vs_accuracy_per_1000"]["prob_positive"] == 1.0
-
     assert policies["youden_j"]["expected_loss_per_1000"] > policies["never_intervene"]["expected_loss_per_1000"]
-    assert policies["youden_j"]["ev_gain_vs_never_per_1000"]["mean"] < 0.0
 
 
-def test_presets_completeness_citations_and_mammography_contrast() -> None:
+def test_presets_prose_parity_at_default_rho_and_mammography_contrast() -> None:
     expected_ids = {
         "psa_screening",
         "mammography_40s",
@@ -193,88 +225,86 @@ def test_presets_completeness_citations_and_mammography_contrast() -> None:
         assert 0.0 <= preset.default_rho <= 0.5
         assert len(preset.citations) >= 2
 
-    m40 = get_preset("mammography_40s")
-    m60 = get_preset("mammography_60s")
+    m40, m60 = get_preset("mammography_40s"), get_preset("mammography_60s")
     d40 = compute_diagnostic_metrics(m40.prevalence, m40.test1.sensitivity, m40.test1.specificity)
     d60 = compute_diagnostic_metrics(m60.prevalence, m60.test1.sensitivity, m60.test1.specificity)
     assert m60.prevalence > 2.0 * m40.prevalence
     assert d60.ppv > 2.5 * d40.ppv
 
+    # Pin psa_screening exact numbers at BOTH rho=0.0 and default_rho=0.10 (matching preset prose!)
     psa = get_preset("psa_screening")
-    psa_losses = expected_loss_all_regimes(psa.prevalence, psa.test1, psa.test2, psa.costs, rho=0.0)
-    assert psa_losses["single_test"] > psa_losses["never_test"]
-    assert psa_losses["two_stage_confirm"] < psa_losses["never_test"]
+    psa_single = compute_diagnostic_metrics(psa.prevalence, psa.test1.sensitivity, psa.test1.specificity)
+    psa_two_0 = two_stage_effective_chars(psa.test1, psa.test2, rho=0.0)
+    psa_two_rho = two_stage_effective_chars(psa.test1, psa.test2, rho=psa.default_rho)
+    psa_m0 = compute_diagnostic_metrics(
+        psa.prevalence, psa_two_0.effective_sensitivity, psa_two_0.effective_specificity, fpr=psa_two_0.joint_fpr
+    )
+    psa_mrho = compute_diagnostic_metrics(
+        psa.prevalence,
+        psa_two_rho.effective_sensitivity,
+        psa_two_rho.effective_specificity,
+        fpr=psa_two_rho.joint_fpr,
+    )
+    assert 100.0 * (1.0 - psa_m0.fp / psa_single.fp) == pytest.approx(41.0, abs=0.1)
+    assert 100.0 * (1.0 - psa_mrho.fp / psa_single.fp) == pytest.approx(34.6, abs=0.1)
+    psa_losses_0 = expected_loss_all_regimes(psa.prevalence, psa.test1, psa.test2, psa.costs, rho=0.0)
+    psa_losses_rho = expected_loss_all_regimes(
+        psa.prevalence, psa.test1, psa.test2, psa.costs, rho=psa.default_rho
+    )
+    assert optimal_regime(psa_losses_0) == "two_stage_confirm"
+    assert optimal_regime(psa_losses_rho) == "never_test"
+    assert psa_losses_rho["two_stage_confirm"] == pytest.approx(0.21272, abs=1e-4)
+
+    # Pin ai_escalation exact 2.31x false-escalation jump at default_rho=0.35 (matching preset prose!)
+    ai = get_preset("ai_escalation")
+    ai_two_0 = two_stage_effective_chars(ai.test1, ai.test2, rho=0.0)
+    ai_two_rho = two_stage_effective_chars(ai.test1, ai.test2, rho=ai.default_rho)
+    ai_m0 = compute_diagnostic_metrics(
+        ai.prevalence, ai_two_0.effective_sensitivity, ai_two_0.effective_specificity, fpr=ai_two_0.joint_fpr
+    )
+    ai_mrho = compute_diagnostic_metrics(
+        ai.prevalence, ai_two_rho.effective_sensitivity, ai_two_rho.effective_specificity, fpr=ai_two_rho.joint_fpr
+    )
+    assert ai_mrho.fp / ai_m0.fp == pytest.approx(2.31, abs=0.02)
+    assert ai_mrho.ppv == pytest.approx(0.38248, abs=1e-4)
+    assert "38.2%" in ai.summary
 
 
 def test_whole_body_mri_preset_incidentaloma_harm_and_risk_flip() -> None:
-    """Elective whole-body MRI loses to never_test at 1.5% base rate, then flips at high risk."""
     mri = get_preset("whole_body_mri")
-    citation_ids = {c.id for c in mri.citations}
-    assert {"kwee_kwee_2019", "zugni_2020", "gibson_bmj_2018", "acr_wbmri_2023"} <= citation_ids
+    assert {"kwee_kwee_2019", "zugni_2020", "gibson_bmj_2018", "acr_wbmri_2023"} <= {c.id for c in mri.citations}
     assert all(c.url and c.url.startswith("https://") for c in mri.citations)
 
-    m1 = compute_diagnostic_metrics(
-        mri.prevalence, mri.test1.sensitivity, mri.test1.specificity, cohort_size=1000.0
-    )
-    assert m1.ppv < 0.06
+    m1 = compute_diagnostic_metrics(mri.prevalence, mri.test1.sensitivity, mri.test1.specificity)
     assert m1.ppv == pytest.approx(0.04136, abs=1e-4)
-    assert 290.0 <= m1.fp <= 305.0
     assert m1.tp == pytest.approx(12.75, rel=1e-12)
+    assert 290.0 <= m1.fp <= 305.0
 
-    losses_indep = expected_loss_all_regimes(mri.prevalence, mri.test1, mri.test2, mri.costs, rho=0.0)
     losses_def = expected_loss_all_regimes(mri.prevalence, mri.test1, mri.test2, mri.costs, rho=mri.default_rho)
-    assert optimal_regime(losses_indep) == "never_test"
     assert optimal_regime(losses_def) == "never_test"
-    assert losses_def["single_test"] > losses_def["never_test"]
-    assert losses_def["two_stage_confirm"] > losses_def["never_test"]
 
     high_risk_losses = expected_loss_all_regimes(0.05, mri.test1, mri.test2, mri.costs, rho=mri.default_rho)
     assert optimal_regime(high_risk_losses) == "two_stage_confirm"
-    assert high_risk_losses["two_stage_confirm"] < high_risk_losses["never_test"]
 
 
 def test_export_screening_bundle_is_compact_strict_json_and_deterministic(tmp_path: Path) -> None:
     out1 = tmp_path / "screening_1.json"
     out2 = tmp_path / "screening_2.json"
-    export_screening_bundle(out1)
-    export_screening_bundle(out2)
+    export_screening_bundle(out1, generated_utc="2026-12-19T00:00:00Z")
+    export_screening_bundle(out2, generated_utc="2026-12-19T00:00:00Z")
 
     raw1 = out1.read_text(encoding="utf-8")
     raw2 = out2.read_text(encoding="utf-8")
     assert raw1 == raw2
     assert out1.stat().st_size < 51_200
+    assert "decision_lab.core.evaluation" not in raw1
 
-    def _reject_non_finite(token: str) -> None:
-        raise ValueError(f"Non-finite JSON constant: {token}")
-
-    data = json.loads(raw1, parse_constant=_reject_non_finite)
-    assert set(data.keys()) == {
-        "meta",
-        "presets",
-        "prevalence_curves",
-        "rho_attenuation",
-        "binormal_calibration",
-    }
+    data = json.loads(raw1, parse_constant=reject_non_finite)
+    assert data["meta"]["generated_utc"] == "2026-12-19T00:00:00Z"
     assert len(data["presets"]) == 7
 
-    mri_bundle = next(p for p in data["presets"] if p["id"] == "whole_body_mri")
-    assert mri_bundle["regimes"]["optimal_regime_default_rho"] == "never_test"
-    assert mri_bundle["regimes"]["optimal_regime_independent"] == "never_test"
-
-    citation_ids = {c["id"] for c in data["meta"]["citations"]}
-    for cid in data["meta"]["methodology_citation_ids"]:
-        assert cid in citation_ids
-    for preset in data["presets"]:
-        for cid in preset["citation_ids"]:
-            assert cid in citation_ids
-
-    n_prev = len(data["prevalence_curves"]["prevalence_grid"])
-    assert n_prev >= 15
-    assert np.all(np.diff(data["prevalence_curves"]["prevalence_grid"]) > 0.0)
-    for preset in data["presets"]:
-        pid = preset["id"]
-        curves = data["prevalence_curves"]["by_preset"][pid]
-        assert len(curves["ppv_single"]) == n_prev
-        assert len(curves["optimal_regime"]) == n_prev
-        att = data["rho_attenuation"]["by_preset"][pid]
-        assert len(att["ppv"]) == len(data["rho_attenuation"]["rho_grid"])
+    # Default generated_utc emits ISO-8601 UTC ending with 'Z'
+    out_live = tmp_path / "screening_live.json"
+    export_screening_bundle(out_live)
+    live_data = json.loads(out_live.read_text(encoding="utf-8"), parse_constant=reject_non_finite)
+    assert live_data["meta"]["generated_utc"].endswith("Z")

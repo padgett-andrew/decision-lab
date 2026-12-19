@@ -5,12 +5,12 @@ description = "Quantitative decision-making and policy analysis lab — Bayesian
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "duckdb>=1.2.0",
-    "numpy>=2.1.0",
-    "pandas>=2.2.0",
-    "pyarrow>=18.0.0",
-    "pydantic>=2.10.0",
-    "scipy>=1.14.0",
+    "duckdb>=2.0.0",
+    "numpy>=2.5.0",
+    "pandas>=3.0.0",
+    "pyarrow>=26.0.0",
+    "pydantic>=2.14.0",
+    "scipy>=1.18.0",
 ]
 
 [project.scripts]
@@ -18,10 +18,11 @@ decision-lab = "decision_lab.cli:main"
 
 [dependency-groups]
 dev = [
-    "import-linter>=2.3",
-    "jsonschema>=4.23.0",
-    "pytest>=8.3.0",
-    "ruff>=0.9.0",
+    "import-linter>=2.18",
+    "jsonschema>=4.26.0",
+    "mypy>=1.14.0",
+    "pytest>=9.0.0",
+    "ruff>=0.17.0",
 ]
 
 [build-system]
@@ -48,12 +49,21 @@ max-returns = 6
 max-statements = 50
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["S101", "PLR2004", "S301", "ARG001", "ARG002"]
+"tests/**/*.py" = ["S101", "PLR2004", "ARG001", "ARG002"]
 
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
 line-ending = "lf"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["duckdb", "duckdb.*", "pandas", "pandas.*", "scipy", "scipy.*"]
+ignore_missing_imports = true
 
 [tool.importlinter]
 root_package = "decision_lab"

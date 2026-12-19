@@ -1,10 +1,11 @@
-"""Modular section builders for the NFL 4th-down web JSON bundle."""
+"""Modular pure section builders for the NFL 4th-down web JSON bundle."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
 
-from decision_lab.studies.nfl_fourth_down.ingest.nflverse import load_stadiums
 from decision_lab.studies.nfl_fourth_down.models.ewpa import evaluate_fourth_down_decision
 from decision_lab.studies.nfl_fourth_down.models.kicking import HierarchicalKickModel
 from decision_lab.studies.nfl_fourth_down.models.types import (
@@ -14,8 +15,8 @@ from decision_lab.studies.nfl_fourth_down.models.types import (
 )
 from decision_lab.studies.nfl_fourth_down.models.win_prob import GameDecisionModels
 
-WARM_OUTDOOR_TEMP_F = 50
-COLD_OUTDOOR_TEMP_F = 35
+WARM_OUTDOOR_TEMP_F = 50.0
+COLD_OUTDOOR_TEMP_F = 35.0
 TARGET_SEASON = 2026
 MIN_FEATURED_ATTEMPTS = 15
 MIN_EXPLORER_GSR = 180
@@ -23,16 +24,18 @@ MIN_GRAY_ZONE_YL = 35
 MAX_GRAY_ZONE_YL = 46
 
 
-def _empirical_grid(kicks: pd.DataFrame, min_season: int) -> list[dict]:
+def _empirical_grid(kicks: pd.DataFrame, min_season: int) -> list[dict[str, Any]]:
     sub = kicks[kicks["season"] >= min_season]
-    rows = []
+    rows: list[dict[str, Any]] = []
     for d_lo, d_hi, d_label in [(50, 54, "50–54 yds"), (55, 57, "55–57 yds"), (58, 60, "58–60 yds")]:
         dsub = sub[sub["kick_distance"].between(d_lo, d_hi)]
+        outdoor = dsub["is_outdoor"] == 1
+        temp = dsub["eff_temp_f"]
         for env_label, mask in [
             ("Dome / Closed", dsub["is_outdoor"] == 0),
-            ("Outdoor >= 50°F", (dsub["is_outdoor"] == 1) & (dsub["eff_temp_f"] >= WARM_OUTDOOR_TEMP_F)),
-            ("Outdoor 36–49°F", (dsub["is_outdoor"] == 1) & (dsub["eff_temp_f"].between(36, 49.99))),
-            ("Outdoor <= 35°F", (dsub["is_outdoor"] == 1) & (dsub["eff_temp_f"] <= COLD_OUTDOOR_TEMP_F)),
+            ("Outdoor >= 50°F", outdoor & (temp >= WARM_OUTDOOR_TEMP_F)),
+            ("Outdoor 36–49°F", outdoor & (temp > COLD_OUTDOOR_TEMP_F) & (temp < WARM_OUTDOOR_TEMP_F)),
+            ("Outdoor <= 35°F", outdoor & (temp <= COLD_OUTDOOR_TEMP_F)),
         ]:
             grp = dsub[mask]
             n = int(len(grp))
@@ -49,7 +52,7 @@ def _empirical_grid(kicks: pd.DataFrame, min_season: int) -> list[dict]:
     return rows
 
 
-def _select_featured_kickers(kick_model: HierarchicalKickModel) -> list[dict]:
+def _select_featured_kickers(kick_model: HierarchicalKickModel) -> list[dict[str, Any]]:
     km = kick_model.kicker_meta.copy()
     p_fixed = len(kick_model.beta)
     zero_cross = [0.0] * p_fixed
@@ -67,7 +70,7 @@ def _select_featured_kickers(kick_model: HierarchicalKickModel) -> list[dict]:
         ]
     ).drop_duplicates(subset=["kicker_key"])
 
-    out = [
+    out: list[dict[str, Any]] = [
         {
             "id": "league_avg",
             "name": "League Average (2026)",
@@ -125,13 +128,22 @@ def _build_timeout_lookup(fourth_downs: pd.DataFrame) -> set[tuple[str, int, str
     }
 
 
+def _resolve_kicker_key(row: pd.Series) -> str | None:
+    """Resolve kicker key matching HierarchicalKickModel (`kicker_player_id` -> `kicker_player_name`)."""
+    if pd.notna(row["kicker_player_id"]):
+        return str(row["kicker_player_id"])
+    if pd.notna(row["kicker_player_name"]):
+        return str(row["kicker_player_name"])
+    return None
+
+
 def _evaluate_explorer_kick(
     row: pd.Series,
-    stadiums: dict[str, dict],
+    stadiums: dict[str, dict[str, Any]] | None,
     to_set: set[tuple[str, int, str, str]],
     kick_model: HierarchicalKickModel,
     game_models: GameDecisionModels,
-) -> dict:
+) -> dict[str, Any]:
     """Evaluate a single 2026 gray-zone kick and return its web explorer record."""
     yl = int(row["yardline_100"])
     sp = float(row["spread_line"]) if pd.notna(row["spread_line"]) else 0.0
@@ -142,7 +154,14 @@ def _evaluate_explorer_kick(
     to_before = min(3, to_rem + 1) if burned_to else to_rem
     def_to = int(row["defteam_timeouts_remaining"]) if pd.notna(row["defteam_timeouts_remaining"]) else 3
     ydstogo = int(row["ydstogo"]) if pd.notna(row["ydstogo"]) else 8
-    st_info = stadiums.get(str(row["home_team"]), {})
+
+    row_az = row.get("azimuth_deg")
+    if pd.notna(row_az):
+        azimuth_deg = float(row_az)
+    elif stadiums is not None and str(row["home_team"]) in stadiums:
+        azimuth_deg = float(stadiums[str(row["home_team"])].get("azimuth_deg", 0.0))
+    else:
+        azimuth_deg = 0.0
 
     state = GameState(
         score_diff=float(row["score_differential"]),
@@ -161,7 +180,7 @@ def _evaluate_explorer_kick(
         temp_f=float(row["eff_temp_f"]),
         wind_mph=float(row["eff_wind_mph"]),
         wind_dir_deg=None if pd.isna(row["eff_wind_dir_deg"]) else float(row["eff_wind_dir_deg"]),
-        stadium_azimuth_deg=float(st_info.get("azimuth_deg", 0.0)),
+        stadium_azimuth_deg=azimuth_deg,
         elevation_ft=float(row["elevation_ft"]),
         dewpoint_f=None if pd.isna(row["metar_dwpf"]) else float(row["metar_dwpf"]),
         altimeter_inhg=29.92 if pd.isna(row["metar_alti"]) else float(row["metar_alti"]),
@@ -169,7 +188,7 @@ def _evaluate_explorer_kick(
         season=TARGET_SEASON,
     )
     options = DecisionOptions(
-        kicker_id=str(row["kicker_player_id"]) if pd.notna(row["kicker_player_id"]) else None,
+        kicker_id=_resolve_kicker_key(row),
         burned_timeout_to_kick=burned_to,
         kick_distance_override=float(row["kick_distance"]),
     )
@@ -210,15 +229,15 @@ def _evaluate_explorer_kick(
     }
 
 
-def _select_explorer_plays(records: list[dict]) -> list[dict]:
+def _select_explorer_plays(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Keep all GB plays plus the 20 worst and 12 best EWPA plays, deduplicated and sorted."""
     records.sort(key=lambda x: x["ewpa_vs_punt_pct"])
     gb_plays = [r for r in records if r["posteam"] == "GB"]
     candidates = gb_plays + records[:20] + records[-12:]
     seen: set[tuple[str, int, str, int]] = set()
-    selected: list[dict] = []
+    selected: list[dict[str, Any]] = []
     for rec in candidates:
-        key = (rec["game_id"], rec["qtr"], rec["time"], rec["kick_distance"])
+        key = (str(rec["game_id"]), int(rec["qtr"]), str(rec["time"]), int(rec["kick_distance"]))
         if key not in seen:
             seen.add(key)
             selected.append(rec)
@@ -231,9 +250,10 @@ def _build_season_2026_explorer(
     fourth_downs: pd.DataFrame,
     kick_model: HierarchicalKickModel,
     game_models: GameDecisionModels,
-) -> list[dict]:
-    """Evaluate gray-zone 2026 4th-down FG attempts (52–63 yds, non-end-of-half) + notable punts."""
-    stadiums = load_stadiums()
+    *,
+    stadiums: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Evaluate gray-zone 2026 4th-down FG attempts (52–63 yds, non-end-of-half)."""
     to_set = _build_timeout_lookup(fourth_downs)
 
     k26 = kicks[

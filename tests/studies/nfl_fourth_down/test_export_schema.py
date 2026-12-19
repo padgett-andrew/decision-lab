@@ -7,7 +7,6 @@ Never skips in CI: validates a deterministic synthetic export against both
 from __future__ import annotations
 
 import json
-import pickle
 from pathlib import Path
 
 import pytest
@@ -16,16 +15,14 @@ from jsonschema import Draft202012Validator
 from decision_lab.schemas import NFL_SCHEMA_FILENAME, NFL_SCHEMA_VERSION, SCHEMAS_DIR, NflWebBundle
 from decision_lab.studies.nfl_fourth_down.export import web_bundle
 from decision_lab.studies.nfl_fourth_down.export.web_bundle import export_web_bundle
+from decision_lab.studies.nfl_fourth_down.ingest.datasets import save_model_bundle
 from tests.studies.nfl_fourth_down.fixtures import (
     make_synthetic_kicks_and_fourth_downs,
     make_synthetic_models,
 )
+from tests.studies.nfl_fourth_down.pbp_fixtures import reject_non_finite
 
 SCHEMA_PATH = SCHEMAS_DIR / NFL_SCHEMA_FILENAME
-
-
-def _reject_non_finite(token: str) -> None:
-    raise ValueError(f"Non-finite JSON constant encountered: {token}")
 
 
 def test_nfl_web_bundle_conforms_to_versioned_json_schema_offline(
@@ -42,11 +39,9 @@ def test_nfl_web_bundle_conforms_to_versioned_json_schema_offline(
 
     artifacts_dir = tmp_path / "artifacts"
     processed_dir = tmp_path / "processed"
-    artifacts_dir.mkdir(parents=True)
     processed_dir.mkdir(parents=True)
 
-    with (artifacts_dir / "models.pkl").open("wb") as f:
-        pickle.dump({"kick_model": kick_model, "game_models": game_models}, f)
+    save_model_bundle({"kick_model": kick_model, "game_models": game_models}, artifacts_dir=artifacts_dir)
     kicks.to_parquet(processed_dir / "kicks_enriched.parquet", index=False)
     fourth_downs.to_parquet(processed_dir / "fourth_downs.parquet", index=False)
 
@@ -54,10 +49,10 @@ def test_nfl_web_bundle_conforms_to_versioned_json_schema_offline(
     monkeypatch.setattr(web_bundle, "PROCESSED_DIR", processed_dir)
 
     out_path = tmp_path / "decision-lab-nfl.json"
-    export_web_bundle(out_path)
-    assert out_path.stat().st_size < 250_000
+    export_web_bundle(out_path, generated_utc="2026-12-19T00:00:00Z")
+    assert out_path.stat().st_size < 100_000
 
-    data = json.loads(out_path.read_text(encoding="utf-8"), parse_constant=_reject_non_finite)
+    data = json.loads(out_path.read_text(encoding="utf-8"), parse_constant=reject_non_finite)
     assert data["meta"]["schema_version"] == NFL_SCHEMA_VERSION
 
     # Validate via both Pydantic v2 and JSON Schema Draft 2020-12

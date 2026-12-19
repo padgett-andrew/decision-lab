@@ -66,13 +66,18 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         name="PSA Prostate Cancer Screening (Men 55–69)",
         short_name="PSA (55–69)",
         domain="Clinical Screening",
-        tagline="Single-stage PSA-to-biopsy carries net harm; mpMRI triage rescues positive value.",
+        tagline=(
+            "Single-stage PSA-to-biopsy carries net harm; mpMRI triage rescues positive value if "
+            "independent, but even rho = 0.10 pushes it back to break-even."
+        ),
         summary=(
-            "In asymptomatic men aged 55–69, single-round PSA >= 4.0 ng/mL flags ~135 per 1,000 "
-            "men, yet ~87% of flags do not represent clinically significant prostate cancer (and "
+            "In asymptomatic men aged 55–69, single-round PSA >= 4.0 ng/mL flags 135 per 1,000 "
+            "men, yet 86.7% of flags do not represent clinically significant prostate cancer (and "
             "20–50% of diagnosed cases are indolent overdiagnoses). Adding multiparametric MRI "
             "triage (PROMIS trial: 93% sensitivity, 41% specificity) before biopsy cuts unnecessary "
-            "biopsies by ~41% when benign PSA elevations and MRI lesions are weakly correlated."
+            "biopsies by 41.0% under independence (net positive value) and 34.6% at rho = 0.10—"
+            "where expected loss (0.2127) sits right on the knife-edge of not screening (0.2125, "
+            "crossover at 2.50% prior risk)."
         ),
         cost_unit="harm units",
         cost_unit_detail="1.0 = unnecessary biopsy & overtreatment disutility",
@@ -94,7 +99,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
         tagline="Low base rate (4.0 per 1,000) means 97% of initial recalls are false alarms.",
         summary=(
             "BCSC registry benchmarks for women aged 40–49 show ~4.0 screen-detectable + interval "
-            "cancers per 1,000 exams, ~73% sensitivity, and ~97.8 false-positive recalls per 1,000 "
+            "cancers per 1,000 exams, ~73% sensitivity, and ~97.6 false-positive recalls per 1,000 "
             "(90.2% specificity) due to higher breast density. That puts initial recall PPV at ~2.9%, "
             "making diagnostic mammography + targeted ultrasound triage essential before biopsy."
         ),
@@ -226,7 +231,8 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "monitor (90% sensitivity, 88% specificity) flags 13.6% of all traffic—generating 6.5 "
             "false human escalations per real error (PPV 13.3%). Adding a stronger second-stage "
             "critic slashes escalation cost when monitors are independent, but shared training-data "
-            "blind spots (rho = 0.35) nearly triple joint false escalations."
+            "blind spots (rho = 0.35) more than double joint false escalations (2.3x, from 11.8 to "
+            "27.1 per 1,000, dropping PPV from 58.5% to 38.2%)."
         ),
         cost_unit="USD",
         cost_unit_detail="USD per trajectory ($12 human specialist review vs. $150 uncaught error)",

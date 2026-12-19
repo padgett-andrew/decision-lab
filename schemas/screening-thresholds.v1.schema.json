@@ -203,6 +203,7 @@
         "fp_per_tp": {
           "anyOf": [
             {
+              "minimum": 0.0,
               "type": "number"
             },
             {
@@ -447,6 +448,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Ppv Single",
           "type": "array"
         },
@@ -454,6 +456,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Ppv Two Stage Indep",
           "type": "array"
         },
@@ -461,6 +464,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Ppv Two Stage Rho",
           "type": "array"
         },
@@ -468,6 +472,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Loss Never",
           "type": "array"
         },
@@ -475,6 +480,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Loss Always",
           "type": "array"
         },
@@ -482,6 +488,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Loss Single",
           "type": "array"
         },
@@ -489,6 +496,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Loss Two Stage Rho",
           "type": "array"
         },
@@ -502,6 +510,7 @@
             ],
             "type": "string"
           },
+          "minItems": 2,
           "title": "Optimal Regime",
           "type": "array"
         }
@@ -557,6 +566,7 @@
           "type": "string"
         },
         "brier_score": {
+          "maximum": 1.0,
           "minimum": 0.0,
           "title": "Brier Score",
           "type": "number"
@@ -696,6 +706,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Eff Se",
           "type": "array"
         },
@@ -703,6 +714,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Eff Sp",
           "type": "array"
         },
@@ -710,6 +722,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Ppv",
           "type": "array"
         },
@@ -717,6 +730,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Fp 1000",
           "type": "array"
         },
@@ -724,6 +738,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Loss Two Stage",
           "type": "array"
         },
@@ -731,6 +746,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Net Gain Vs Single",
           "type": "array"
         },
@@ -744,6 +760,7 @@
             ],
             "type": "string"
           },
+          "minItems": 2,
           "title": "Optimal",
           "type": "array"
         }
@@ -779,6 +796,10 @@
         "schema_version": {
           "const": "1.0.0",
           "title": "Schema Version",
+          "type": "string"
+        },
+        "generated_utc": {
+          "title": "Generated Utc",
           "type": "string"
         },
         "cohort_size": {
@@ -817,6 +838,7 @@
         "title",
         "subtitle",
         "schema_version",
+        "generated_utc",
         "cohort_size",
         "rho_grid",
         "methodology",
@@ -1103,6 +1125,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Prob Threshold",
           "type": "array"
         },
@@ -1110,6 +1133,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Sensitivity",
           "type": "array"
         },
@@ -1117,6 +1141,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Specificity",
           "type": "array"
         },
@@ -1124,6 +1149,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Ppv",
           "type": "array"
         },
@@ -1131,6 +1157,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Accuracy",
           "type": "array"
         },
@@ -1138,6 +1165,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "F1",
           "type": "array"
         },
@@ -1145,6 +1173,7 @@
           "items": {
             "type": "number"
           },
+          "minItems": 2,
           "title": "Expected Loss Per 1000",
           "type": "array"
         }
@@ -1226,6 +1255,7 @@
         "fp_per_tp": {
           "anyOf": [
             {
+              "minimum": 0.0,
               "type": "number"
             },
             {
@@ -1338,6 +1368,7 @@
         "fp_per_tp": {
           "anyOf": [
             {
+              "minimum": 0.0,
               "type": "number"
             },
             {
