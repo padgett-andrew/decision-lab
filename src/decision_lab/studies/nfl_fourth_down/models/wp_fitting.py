@@ -14,6 +14,7 @@ from decision_lab.studies.nfl_fourth_down.models.wp_features import build_wp_fea
 
 FOURTH_DOWN = 4
 TOUCHBACK_YARDLINE_100 = 80.0
+WP_LOGLOSS_EPS = 1e-6
 
 
 def _df_to_wp_matrix(df: pd.DataFrame) -> np.ndarray:
@@ -54,9 +55,11 @@ def _fit_constrained_wp(X: np.ndarray, y: np.ndarray) -> np.ndarray:
         jac=True,
         method="L-BFGS-B",
         bounds=bounds,
-        options={"ftol": 1e-12, "gtol": 1e-8},
+        options={"ftol": 1e-12, "gtol": 1e-8, "maxiter": 400},
     )
-    return res.x
+    if not res.success:
+        raise RuntimeError(f"Constrained WP optimization failed to converge: {res.message}")
+    return np.asarray(res.x, dtype=float)
 
 
 def _fit_wp_submodel(
@@ -72,15 +75,17 @@ def _fit_wp_submodel(
     beta_tr = _fit_constrained_wp(X_tr, y_tr)
     p_te = expit(X_te @ beta_tr)
     te_vwp = te["vegas_wp"].to_numpy(dtype=float)
-    valid_vwp = ~np.isnan(te_vwp)
+    valid_vwp = np.isfinite(te_vwp) & (te_vwp >= 0.0) & (te_vwp <= 1.0)
+    if not np.any(valid_vwp):
+        raise ValueError("Walk-forward test split contains no valid vegas_wp baseline rows")
 
     wp_val = {
         "test_plays": int(len(te)),
         "brier_model": round(float(brier_score(y_te, p_te)), 5),
         "brier_nflverse_vegas_wp": round(float(brier_score(y_te[valid_vwp], te_vwp[valid_vwp])), 5),
-        "logloss_model": round(float(log_loss(y_te, p_te)), 5),
+        "logloss_model": round(float(log_loss(y_te, p_te, eps=WP_LOGLOSS_EPS)), 5),
         "logloss_nflverse_vegas_wp": round(
-            float(log_loss(y_te[valid_vwp], np.clip(te_vwp[valid_vwp], 1e-6, 1 - 1e-6))), 5
+            float(log_loss(y_te[valid_vwp], te_vwp[valid_vwp], eps=WP_LOGLOSS_EPS)), 5
         ),
     }
 
@@ -94,20 +99,27 @@ def _fit_timeout_submodels(
     late_df: pd.DataFrame,
 ) -> tuple[np.ndarray, float]:
     """Fit close-finish reachability logistic model and late-Q4 empirical timeout value."""
-    sdiff_cf = cf_df["sdiff"].to_numpy(dtype=float)
+    cf_clean = cf_df.dropna(subset=["sdiff", "gsr", "sp", "close_finish"])
+    late_clean = late_df.dropna(subset=["sdiff", "yl", "gsr", "sp", "pto", "dto", "vegas_wp"])
+    if cf_clean.empty:
+        raise ValueError("close_finish_plays contains no valid non-NaN rows")
+    if late_clean.empty:
+        raise ValueError("late_q4_plays contains no valid non-NaN rows")
+
+    sdiff_cf = cf_clean["sdiff"].to_numpy(dtype=float)
     abs_cf = np.abs(sdiff_cf)
-    gsr_cf = cf_df["gsr"].to_numpy(dtype=float)
-    leader_sp = np.sign(sdiff_cf) * cf_df["sp"].to_numpy(dtype=float)
+    gsr_cf = cf_clean["gsr"].to_numpy(dtype=float)
+    leader_sp = np.sign(sdiff_cf) * cf_clean["sp"].to_numpy(dtype=float)
     X_cf = np.column_stack(
         [
-            np.ones(len(cf_df)),
+            np.ones(len(cf_clean)),
             abs_cf,
             gsr_cf / 1800.0,
             abs_cf / np.sqrt(np.maximum(60.0, gsr_cf - 200.0)),
             leader_sp / 10.0,
         ]
     )
-    y_cf = cf_df["close_finish"].to_numpy(dtype=float)
+    y_cf = cf_clean["close_finish"].to_numpy(dtype=float)
 
     def cf_obj(b: np.ndarray) -> tuple[float, np.ndarray]:
         eta = X_cf @ b
@@ -117,20 +129,29 @@ def _fit_timeout_submodels(
         g[1:] += 2e-5 * b[1:]
         return nll, g
 
-    close_finish_beta = minimize(cf_obj, np.zeros(5), jac=True, method="L-BFGS-B").x
+    res_cf = minimize(
+        cf_obj,
+        np.zeros(5),
+        jac=True,
+        method="L-BFGS-B",
+        options={"ftol": 1e-12, "gtol": 1e-8, "maxiter": 400},
+    )
+    if not res_cf.success:
+        raise RuntimeError(f"Close-finish logistic optimization failed to converge: {res_cf.message}")
+    close_finish_beta = np.asarray(res_cf.x, dtype=float)
 
     X_late = np.column_stack(
         [
-            np.ones(len(late_df)),
-            late_df["sdiff"].to_numpy(dtype=float),
-            late_df["yl"].to_numpy(dtype=float),
-            late_df["gsr"].to_numpy(dtype=float),
-            late_df["sp"].to_numpy(dtype=float),
-            late_df["pto"].to_numpy(dtype=float),
-            late_df["dto"].to_numpy(dtype=float),
+            np.ones(len(late_clean)),
+            late_clean["sdiff"].to_numpy(dtype=float),
+            late_clean["yl"].to_numpy(dtype=float),
+            late_clean["gsr"].to_numpy(dtype=float),
+            late_clean["sp"].to_numpy(dtype=float),
+            late_clean["pto"].to_numpy(dtype=float),
+            late_clean["dto"].to_numpy(dtype=float),
         ]
     )
-    y_late = late_df["vegas_wp"].to_numpy(dtype=float)
+    y_late = late_clean["vegas_wp"].to_numpy(dtype=float)
     late_ols, *_ = np.linalg.lstsq(X_late, y_late, rcond=None)
     late_to_value_wp = float(max(0.008, 0.5 * (late_ols[5] - late_ols[6])))
     return close_finish_beta, late_to_value_wp
@@ -138,8 +159,8 @@ def _fit_timeout_submodels(
 
 def _build_punt_distributions(
     fourth_downs: pd.DataFrame,
-) -> tuple[dict[int, np.ndarray], dict[int, float]]:
-    """Build empirical modern-era (2021+) net-punt landing distributions by yardline_100."""
+) -> tuple[dict[int, np.ndarray], dict[int, np.ndarray]]:
+    """Build empirical modern-era (2021+) net-punt landing distributions and true touchback flags."""
     punts = fourth_downs[
         (fourth_downs["season"] >= MODERN_ERA_START)
         & (fourth_downs["play_type"] == "punt")
@@ -147,8 +168,9 @@ def _build_punt_distributions(
         & (fourth_downs["punt_blocked"].fillna(0) == 0)
         & (fourth_downs["yardline_100"].between(28, 82))
     ].copy()
+    is_touchback = (punts["touchback"].fillna(0) == 1).to_numpy(dtype=bool)
     opp_yl = np.where(
-        punts["touchback"].fillna(0) == 1,
+        is_touchback,
         TOUCHBACK_YARDLINE_100,
         np.clip(
             100.0
@@ -162,14 +184,14 @@ def _build_punt_distributions(
         ),
     )
     punts["opp_yl100"] = opp_yl
+    punts["is_touchback"] = is_touchback
 
     punt_dists: dict[int, np.ndarray] = {}
-    punt_tb: dict[int, float] = {}
+    punt_tbs: dict[int, np.ndarray] = {}
     for yl, grp in punts.groupby("yardline_100"):
-        arr = grp["opp_yl100"].to_numpy(dtype=float)
-        punt_dists[int(yl)] = arr
-        punt_tb[int(yl)] = float(np.mean(arr == TOUCHBACK_YARDLINE_100))
-    return punt_dists, punt_tb
+        punt_dists[int(yl)] = grp["opp_yl100"].to_numpy(dtype=float)
+        punt_tbs[int(yl)] = grp["is_touchback"].to_numpy(dtype=bool)
+    return punt_dists, punt_tbs
 
 
 def _fit_conversion_submodel(
@@ -215,7 +237,16 @@ def _fit_conversion_submodel(
             g[1:] += 1e-3 * b[1:]
             return nll, g
 
-        return minimize(go_obj, np.zeros(X_mat.shape[1]), jac=True, method="L-BFGS-B").x
+        res = minimize(
+            go_obj,
+            np.zeros(X_mat.shape[1]),
+            jac=True,
+            method="L-BFGS-B",
+            options={"ftol": 1e-12, "gtol": 1e-8, "maxiter": 400},
+        )
+        if not res.success:
+            raise RuntimeError(f"4th-down conversion optimization failed to converge: {res.message}")
+        return np.asarray(res.x, dtype=float)
 
     go_tr = (goes["season"] <= train_cutoff_season).to_numpy()
     go_te = ~go_tr
@@ -236,6 +267,7 @@ def _fit_conversion_submodel(
 
 
 __all__ = [
+    "TOUCHBACK_YARDLINE_100",
     "_build_punt_distributions",
     "_fit_conversion_submodel",
     "_fit_timeout_submodels",

@@ -18,7 +18,7 @@ from decision_lab.studies.nfl_fourth_down.models.pipeline import fit_all_models
 
 
 def run_fit_pipeline() -> Path:
-    """Load cached parquet tables, fit pure statistical models, and persist models.pkl."""
+    """Load cached parquet tables, fit pure statistical models, and persist versioned JSON+NPZ artifacts."""
     kicks, fourth_downs = load_enriched_tables()
     wp_plays, close_finish_plays, late_q4_plays = load_wp_training_datasets()
 

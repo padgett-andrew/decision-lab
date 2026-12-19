@@ -1,12 +1,14 @@
-"""Disk and DuckDB dataset loaders / artifact persistence for the NFL 4th-Down study."""
+"""Disk and DuckDB dataset loaders and versioned JSON+NPZ model artifact persistence."""
 
 from __future__ import annotations
 
-import pickle
+import json
+import os
 from pathlib import Path
 from typing import Any
 
 import duckdb
+import numpy as np
 import pandas as pd
 
 from decision_lab.studies.nfl_fourth_down.config import (
@@ -15,8 +17,14 @@ from decision_lab.studies.nfl_fourth_down.config import (
     NFLVERSE_DIR,
     PROCESSED_DIR,
     START_SEASON,
-    ensure_dirs,
 )
+from decision_lab.studies.nfl_fourth_down.ingest.io_utils import atomic_write_text
+from decision_lab.studies.nfl_fourth_down.models.kicking import HierarchicalKickModel
+from decision_lab.studies.nfl_fourth_down.models.win_prob import GameDecisionModels
+
+MODEL_ARTIFACT_VERSION = "1.0.0"
+MODEL_MANIFEST_FILENAME = "models.json"
+MODEL_ARRAYS_FILENAME = "models.npz"
 
 _WP_PLAYS_SQL = """
 SELECT
@@ -118,31 +126,147 @@ def load_enriched_tables(processed_dir: Path | None = None) -> tuple[pd.DataFram
         raise FileNotFoundError(
             f"{kicks_path} missing. Run `decision-lab nfl ingest && decision-lab nfl enrich-metar` first."
         )
+    if not fd_path.exists():
+        raise FileNotFoundError(f"{fd_path} missing. Run `decision-lab nfl ingest` first.")
     return pd.read_parquet(kicks_path), pd.read_parquet(fd_path)
 
 
+def _atomic_write_npz(arrays: dict[str, np.ndarray], dest: Path) -> Path:
+    """Persist NumPy arrays atomically to compressed NPZ without pickle."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
+    try:
+        with tmp_path.open("wb") as f:
+            np.savez_compressed(f, **arrays)  # type: ignore[arg-type]
+        tmp_path.replace(dest)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+    return dest
+
+
 def save_model_bundle(bundle: dict[str, Any], artifacts_dir: Path | None = None) -> Path:
-    """Persist fitted model dataclasses to local `models.pkl`."""
-    ensure_dirs()
+    """Persist fitted model dataclasses safely as versioned JSON manifest + compressed NPZ arrays."""
     base_dir = ARTIFACTS_DIR if artifacts_dir is None else artifacts_dir
     base_dir.mkdir(parents=True, exist_ok=True)
-    out_path = base_dir / "models.pkl"
-    with out_path.open("wb") as f:
-        pickle.dump(bundle, f)
-    return out_path
+
+    kick_model: HierarchicalKickModel = bundle["kick_model"]
+    game_models: GameDecisionModels = bundle["game_models"]
+
+    punt_yardlines = sorted(game_models.punt_distributions.keys())
+    arrays: dict[str, np.ndarray] = {
+        "kick_beta": np.asarray(kick_model.beta, dtype=np.float64),
+        "kick_theta": np.asarray(kick_model.theta, dtype=np.float64),
+        "kick_cov_full": np.asarray(kick_model.cov_full, dtype=np.float64),
+        "wp_beta": np.asarray(game_models.wp_beta, dtype=np.float64),
+        "close_finish_beta": np.asarray(game_models.close_finish_beta, dtype=np.float64),
+        "conv_beta": np.asarray(game_models.conv_beta, dtype=np.float64),
+    }
+    for yl in punt_yardlines:
+        dist_arr = np.asarray(game_models.punt_distributions[yl], dtype=np.float64)
+        arrays[f"punt_dist_{yl}"] = dist_arr
+        tb_arr = game_models.punt_touchbacks.get(yl)
+        if tb_arr is not None:
+            arrays[f"punt_tb_{yl}"] = np.asarray(tb_arr, dtype=np.bool_)
+
+    kicker_meta_df = kick_model.kicker_meta
+    manifest: dict[str, Any] = {
+        "artifact_version": MODEL_ARTIFACT_VERSION,
+        "kick_model": {
+            "tau": float(kick_model.tau),
+            "kicker_to_idx": {str(k): int(v) for k, v in kick_model.kicker_to_idx.items()},
+            "kicker_meta_columns": list(kicker_meta_df.columns),
+            "kicker_meta_records": json.loads(kicker_meta_df.to_json(orient="records")),
+            "feature_names": list(kick_model.feature_names),
+            "train_metrics": kick_model.train_metrics,
+            "validation_metrics": kick_model.validation_metrics,
+            "calibration_bins": kick_model.calibration_bins,
+            "selection_diagnostics": kick_model.selection_diagnostics,
+        },
+        "game_models": {
+            "wp_feature_names": list(game_models.wp_feature_names),
+            "wp_validation": game_models.wp_validation,
+            "late_to_value_wp": float(game_models.late_to_value_wp),
+            "punt_yardlines": punt_yardlines,
+            "punt_touchback_yardlines": sorted(yl for yl in punt_yardlines if yl in game_models.punt_touchbacks),
+            "conv_validation": game_models.conv_validation,
+        },
+    }
+
+    _atomic_write_npz(arrays, base_dir / MODEL_ARRAYS_FILENAME)
+    manifest_text = json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    return atomic_write_text(manifest_text, base_dir / MODEL_MANIFEST_FILENAME)
 
 
 def load_model_bundle(artifacts_dir: Path | None = None) -> dict[str, Any]:
-    """Load locally fitted `models.pkl` generated by `decision-lab nfl fit`."""
+    """Load locally fitted JSON+NPZ model artifacts generated by `decision-lab nfl fit`."""
     base_dir = ARTIFACTS_DIR if artifacts_dir is None else artifacts_dir
-    models_path = base_dir / "models.pkl"
-    if not models_path.exists():
-        raise FileNotFoundError(f"{models_path} missing. Run `decision-lab nfl fit` first.")
-    with models_path.open("rb") as f:
-        return pickle.load(f)  # noqa: S301 - trusted local model artifact generated by decision-lab nfl fit
+    manifest_path = base_dir / MODEL_MANIFEST_FILENAME
+    arrays_path = base_dir / MODEL_ARRAYS_FILENAME
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"{manifest_path} missing. Run `decision-lab nfl fit` first.")
+    if not arrays_path.exists():
+        raise FileNotFoundError(f"{arrays_path} missing. Run `decision-lab nfl fit` first.")
+
+    manifest: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
+    version = manifest.get("artifact_version")
+    if version != MODEL_ARTIFACT_VERSION:
+        raise ValueError(
+            f"Unsupported model artifact version {version!r} (expected {MODEL_ARTIFACT_VERSION!r}). "
+            "Re-run `decision-lab nfl fit`."
+        )
+
+    km_meta = manifest["kick_model"]
+    gm_meta = manifest["game_models"]
+    with np.load(arrays_path, allow_pickle=False) as npz:
+        kick_beta = np.asarray(npz["kick_beta"], dtype=np.float64)
+        kick_theta = np.asarray(npz["kick_theta"], dtype=np.float64)
+        kick_cov_full = np.asarray(npz["kick_cov_full"], dtype=np.float64)
+        wp_beta = np.asarray(npz["wp_beta"], dtype=np.float64)
+        close_finish_beta = np.asarray(npz["close_finish_beta"], dtype=np.float64)
+        conv_beta = np.asarray(npz["conv_beta"], dtype=np.float64)
+
+        punt_dists: dict[int, np.ndarray] = {}
+        punt_tbs: dict[int, np.ndarray] = {}
+        tb_yl_set = set(gm_meta.get("punt_touchback_yardlines", []))
+        for yl in gm_meta["punt_yardlines"]:
+            yl_int = int(yl)
+            punt_dists[yl_int] = np.asarray(npz[f"punt_dist_{yl_int}"], dtype=np.float64)
+            if yl_int in tb_yl_set and f"punt_tb_{yl_int}" in npz:
+                punt_tbs[yl_int] = np.asarray(npz[f"punt_tb_{yl_int}"], dtype=np.bool_)
+
+    kicker_meta_df = pd.DataFrame(km_meta["kicker_meta_records"], columns=km_meta["kicker_meta_columns"])
+    kick_model = HierarchicalKickModel(
+        beta=kick_beta,
+        theta=kick_theta,
+        tau=float(km_meta["tau"]),
+        cov_full=kick_cov_full,
+        kicker_to_idx={str(k): int(v) for k, v in km_meta["kicker_to_idx"].items()},
+        kicker_meta=kicker_meta_df,
+        feature_names=list(km_meta["feature_names"]),
+        train_metrics=km_meta["train_metrics"],
+        validation_metrics=km_meta["validation_metrics"],
+        calibration_bins=km_meta["calibration_bins"],
+        selection_diagnostics=km_meta["selection_diagnostics"],
+    )
+    game_models = GameDecisionModels(
+        wp_beta=wp_beta,
+        wp_feature_names=list(gm_meta["wp_feature_names"]),
+        wp_validation=gm_meta["wp_validation"],
+        close_finish_beta=close_finish_beta,
+        late_to_value_wp=float(gm_meta["late_to_value_wp"]),
+        punt_distributions=punt_dists,
+        punt_touchbacks=punt_tbs,
+        conv_beta=conv_beta,
+        conv_validation=gm_meta["conv_validation"],
+    )
+    return {"kick_model": kick_model, "game_models": game_models}
 
 
 __all__ = [
+    "MODEL_ARRAYS_FILENAME",
+    "MODEL_ARTIFACT_VERSION",
+    "MODEL_MANIFEST_FILENAME",
     "load_enriched_tables",
     "load_model_bundle",
     "load_wp_training_datasets",

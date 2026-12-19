@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TypedDict
 
 import numpy as np
+from numpy.typing import NDArray
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,22 @@ class KickConditions:
     altimeter_inhg: float = 29.92
     has_precip: int = 0
     season: int = 2026
+
+
+class KickPosteriorDict(TypedDict):
+    """Typed posterior summary and draws dictionary returned by HierarchicalKickModel.predict_posterior."""
+
+    mean: float
+    median: float
+    p05: float
+    p95: float
+    eta_mean: float
+    eta_sd: float
+    kicker_log_odds: float
+    air_density_kg_m3: float
+    crosswind_mph: float
+    axial_wind_mph: float
+    draws: NDArray[np.float64]
 
 
 @dataclass(frozen=True)
@@ -69,5 +87,6 @@ __all__ = [
     "DecisionOptions",
     "GameState",
     "KickConditions",
+    "KickPosteriorDict",
     "WpFeatureArrays",
 ]
