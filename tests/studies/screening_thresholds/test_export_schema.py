@@ -15,7 +15,7 @@ from decision_lab.schemas import (
     ScreeningWebBundle,
 )
 from decision_lab.studies.screening_thresholds import export_screening_bundle
-from tests.studies.nfl_fourth_down.pbp_fixtures import reject_non_finite
+from tests.helpers import reject_non_finite
 
 SCHEMA_PATH = SCHEMAS_DIR / SCREENING_SCHEMA_FILENAME
 

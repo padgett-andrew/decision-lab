@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +21,7 @@ from decision_lab.studies.nfl_fourth_down.export.sections import (
     TARGET_SEASON,
     _build_season_2026_explorer,
     _empirical_grid,
+    _resolve_explorer_kicker_keys,
     _select_featured_kickers,
 )
 from decision_lab.studies.nfl_fourth_down.ingest.datasets import (
@@ -48,7 +50,6 @@ FOURTH_DOWN = 4
 PRECEDENT_MIN_YDSTOGO = 8
 PRECEDENT_MIN_GSR = 300
 PRECEDENT_COLD_TEMP_F = 40.0
-TOUCHBACK_YARDLINE_100 = 80.0
 
 
 def _build_flagship_inputs(gb_target: pd.Series) -> tuple[GameState, KickConditions, str]:
@@ -244,22 +245,10 @@ def _build_flagship_section(
 
 
 def _build_punt_lookup(game_models: GameDecisionModels) -> dict[str, dict[str, Any]]:
-    """Build compact 19-point quantile punt landing lookup for yardlines 30..60 with true touchback rates."""
+    """Build compact 19-point quantile punt landing lookup matching expected_punt_wp sampling."""
     punt_lookup: dict[str, dict[str, Any]] = {}
     for yl in range(30, 61):
-        pooled_yl: list[np.ndarray] = []
-        pooled_tb: list[np.ndarray] = []
-        for y in range(yl - 2, yl + 3):
-            if y not in game_models.punt_distributions:
-                continue
-            arr_y = game_models.punt_distributions[y]
-            tb_y = game_models.punt_touchbacks.get(y)
-            if tb_y is None or len(tb_y) != len(arr_y):
-                tb_y = arr_y == TOUCHBACK_YARDLINE_100
-            pooled_yl.append(arr_y)
-            pooled_tb.append(np.asarray(tb_y, dtype=bool))
-        arr = np.concatenate(pooled_yl) if pooled_yl else np.array([85.0], dtype=float)
-        tb_flags = np.concatenate(pooled_tb) if pooled_tb else np.array([False], dtype=bool)
+        arr, tb_flags = game_models.punt_samples_and_touchbacks(float(yl))
         qs = np.quantile(arr, np.linspace(0.05, 0.95, 19))
         punt_lookup[str(yl)] = {
             "opp_yl100_quantiles": [round(float(v), 1) for v in qs],
@@ -317,6 +306,8 @@ def _build_interactive_section(
     kick_model: HierarchicalKickModel,
     game_models: GameDecisionModels,
     cov_fixed: np.ndarray,
+    *,
+    extra_kicker_keys: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     return {
         "kick_beta": [round(float(v), 6) for v in kick_model.beta],
@@ -327,7 +318,7 @@ def _build_interactive_section(
         "late_to_value_wp": round(float(game_models.late_to_value_wp), 5),
         "conv_beta": [round(float(v), 6) for v in game_models.conv_beta],
         "punt_lookup": _build_punt_lookup(game_models),
-        "kickers": _select_featured_kickers(kick_model),
+        "kickers": _select_featured_kickers(kick_model, extra_kicker_keys=extra_kicker_keys),
     }
 
 
@@ -343,14 +334,16 @@ def build_web_bundle_payload(
     """Assemble and contract-validate the complete NFL 4th-down JSON payload purely in memory."""
     p_fixed = len(kick_model.beta)
     cov_fixed = kick_model.cov_full[:p_fixed, :p_fixed]
+    explorer_plays = _build_season_2026_explorer(kicks, fourth_downs, kick_model, game_models, stadiums=stadiums)
+    explorer_kicker_keys = _resolve_explorer_kicker_keys(kicks, explorer_plays)
     payload: dict[str, Any] = {
         "meta": _build_meta_section(kicks, kick_model, generated_utc=generated_utc),
         "flagship": _build_flagship_section(kicks, fourth_downs, kick_model, game_models),
         "validation": _build_validation_section(kicks, kick_model, game_models, cov_fixed),
-        "interactive": _build_interactive_section(kick_model, game_models, cov_fixed),
-        "season_2026_explorer": _build_season_2026_explorer(
-            kicks, fourth_downs, kick_model, game_models, stadiums=stadiums
+        "interactive": _build_interactive_section(
+            kick_model, game_models, cov_fixed, extra_kicker_keys=explorer_kicker_keys
         ),
+        "season_2026_explorer": explorer_plays,
     }
     NflWebBundle.model_validate(payload)
     return payload

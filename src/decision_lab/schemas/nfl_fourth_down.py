@@ -354,6 +354,11 @@ class SeasonExplorerPlay(StrictSchemaModel):
     is_outdoor: bool
     temp_f: float
     wind_mph: float = Field(ge=0.0)
+    wind_angle_deg: float | None = Field(default=None, ge=0.0, le=90.0)
+    elevation_ft: float
+    has_precip: bool
+    timeouts_before: int = Field(ge=0, le=3)
+    defteam_timeouts: int = Field(ge=0, le=3)
     burned_to: bool
     p_make_pct: float = Field(ge=0.0, le=100.0)
     dome_equiv_yd: float

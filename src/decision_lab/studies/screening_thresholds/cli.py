@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from decision_lab.config import DEFAULT_WEB_DATA_DIR
+from decision_lab.config import DEFAULT_EXPORT_DIR
 from decision_lab.studies.screening_thresholds.export import export_screening_bundle
 from decision_lab.studies.screening_thresholds.presets import PRESETS
 
@@ -19,12 +19,12 @@ def register_subcommands(subparsers: argparse._SubParsersAction[argparse.Argumen
     sc_sub = sc_parser.add_subparsers(dest="screening_cmd", required=True)
 
     sc_sub.add_parser("presets", help="List all empirical benchmark presets.")
-    p_exp = sc_sub.add_parser("export", help="Export compact JSON artifact for apadgett-com.")
+    p_exp = sc_sub.add_parser("export", help="Export compact JSON artifact (defaults to ./exports/).")
     p_exp.add_argument(
         "--out",
         type=Path,
-        default=DEFAULT_WEB_DATA_DIR / "decision-lab-screening.json",
-        help="Destination JSON path.",
+        default=DEFAULT_EXPORT_DIR / "decision-lab-screening.json",
+        help="Destination JSON path (default: ./exports/decision-lab-screening.json).",
     )
     sc_parser.set_defaults(handler=dispatch)
 

@@ -10,7 +10,8 @@ DATA_DIR = ROOT_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"
 PROCESSED_DIR = DATA_DIR / "processed"
 REFERENCE_DIR = DATA_DIR / "reference"
-DEFAULT_WEB_DATA_DIR = ROOT_DIR.parent / "apadgett-com" / "src" / "data"
+DEFAULT_EXPORT_DIR = ROOT_DIR / "exports"
+DEFAULT_WEB_DATA_DIR = DEFAULT_EXPORT_DIR
 
 
 @dataclass(frozen=True)

@@ -25,13 +25,13 @@ from decision_lab.studies.nfl_fourth_down.export.web_bundle import (
 from decision_lab.studies.nfl_fourth_down.ingest.datasets import save_model_bundle
 from decision_lab.studies.nfl_fourth_down.models.physics import STANDARD_DOME_AIR_DENSITY
 from decision_lab.studies.nfl_fourth_down.models.types import KickConditions
+from tests.helpers import reject_non_finite
 from tests.studies.nfl_fourth_down.fixtures import (
     KickRowSpec,
     make_kick_row,
     make_synthetic_kicks_and_fourth_downs,
     make_synthetic_models,
 )
-from tests.studies.nfl_fourth_down.pbp_fixtures import reject_non_finite
 
 
 def test_empirical_grid_contiguous_buckets_and_season_filter() -> None:
@@ -86,6 +86,12 @@ def test_select_featured_kickers_guarantees_dedup_and_descending_sort() -> None:
     oe_vals = [k["fg_oe_50yd_pct"] for k in kickers[2:]]
     assert oe_vals == sorted(oe_vals, reverse=True)
 
+    # Extra explorer kicker keys are unioned cleanly without duplicates
+    with_extra = _select_featured_kickers(kick_model, extra_kicker_keys=["00-0030009", "00-0039901"])
+    extra_ids = [k["id"] for k in with_extra]
+    assert len(extra_ids) == len(set(extra_ids))
+    assert "00-0030009" in extra_ids
+
     smack = next(k for k in kickers if k["name"] == "T.Smack")
     cond = KickConditions(kick_distance=59.0, is_outdoor=1, temp_f=31.0, wind_mph=6.0, season=2026)
     x_row, _, _, _ = kick_model._design_row(cond)
@@ -117,6 +123,11 @@ def test_build_season_2026_explorer_pure_without_disk_io() -> None:
 
     flagship_row = next(r for r in explorer if r["game_id"] == "2026_14_BUF_GB")
     assert flagship_row["burned_to"] is True
+    assert flagship_row["timeouts_before"] == 3
+    assert flagship_row["defteam_timeouts"] == 3
+    assert flagship_row["elevation_ft"] == 640.0
+    assert flagship_row["wind_angle_deg"] == 45.0
+    assert flagship_row["has_precip"] is False
     assert flagship_row["timeout_cost_pct"] > 0.0
 
     # Neutral-site Wembley kick (azimuth_deg=90, wind_dir_deg=90 -> pure axial wind) must NOT be
@@ -157,6 +168,7 @@ def test_build_season_2026_explorer_pure_without_disk_io() -> None:
     ev_without_stadiums = _evaluate_explorer_kick(wembley_row, None, set(), kick_model, game_models)
     assert ev_with_stadiums["p_make_pct"] == ev_without_stadiums["p_make_pct"]
     assert ev_with_stadiums["dome_equiv_yd"] == ev_without_stadiums["dome_equiv_yd"]
+    assert ev_with_stadiums["wind_angle_deg"] == 0.0
 
     # Missing row azimuth_deg still falls back to stadiums[home_team]["azimuth_deg"]
     missing_az = wembley_row.copy()
@@ -165,6 +177,7 @@ def test_build_season_2026_explorer_pure_without_disk_io() -> None:
         missing_az, {"JAX": {"azimuth_deg": 24.0}}, set(), kick_model, game_models
     )
     assert ev_fallback["dome_equiv_yd"] != ev_with_stadiums["dome_equiv_yd"]
+    assert ev_fallback["wind_angle_deg"] == 66.0
 
 
 def test_build_web_bundle_payload_smack_season_filter_dome_parity_and_missing_flagship() -> None:
@@ -179,6 +192,11 @@ def test_build_web_bundle_payload_smack_season_filter_dome_parity_and_missing_fl
         stadiums={},
         generated_utc="2026-12-19T00:00:00Z",
     )
+    # Every kicker referenced by season_2026_explorer must be present in interactive.kickers
+    exported_kicker_names = {k["name"] for k in payload["interactive"]["kickers"]}
+    explorer_kicker_names = {p["kicker"] for p in payload["season_2026_explorer"]}
+    assert explorer_kicker_names <= exported_kicker_names
+
     # 2025 Smack 53-yd kick in fixtures must be excluded from smack_50plus_2026
     smack_dates = [k["date"] for k in payload["flagship"]["smack_50plus_2026"]]
     assert all(d.startswith("2026-") for d in smack_dates)

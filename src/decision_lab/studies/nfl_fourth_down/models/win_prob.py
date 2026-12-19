@@ -96,7 +96,7 @@ class GameDecisionModels:
         mult = {3: 0.78, 2: 1.00, 1: 1.28}.get(int(timeouts_before), 1.0)
         return float(p_close * self.late_to_value_wp * mult)
 
-    def _punt_samples_and_touchbacks(self, yardline_100: float) -> tuple[np.ndarray, np.ndarray]:
+    def punt_samples_and_touchbacks(self, yardline_100: float) -> tuple[np.ndarray, np.ndarray]:
         """Collect empirical punt landing yardlines and aligned true touchback flags."""
         yl_clamped = int(np.clip(round(yardline_100), 30, 80))
         exact = self.punt_distributions.get(yl_clamped)
@@ -123,7 +123,7 @@ class GameDecisionModels:
 
     def expected_punt_wp(self, state: GameState) -> dict[str, float]:
         """Vectorized integration of opponent WP over empirical net-punt landing outcomes."""
-        samples, tb_flags = self._punt_samples_and_touchbacks(state.yardline_100)
+        samples, tb_flags = self.punt_samples_and_touchbacks(state.yardline_100)
         n = len(samples)
         gsr_after, hsr_after = advance_game_clock(state, 6.0)
 
