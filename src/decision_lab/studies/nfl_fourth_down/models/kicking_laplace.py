@@ -19,10 +19,23 @@ COLD_OUTDOOR_TEMP_F = 35.0
 LONG_COLD_KICK_YARDS = 58.0
 TAU_MIN_BOUND = 0.05
 TAU_MAX_BOUND = 0.80
+LAPLACE_MAX_ITER = 2000
+DEFAULT_BETA_PRIOR_SD = 5.0
 
 _GH_RAW_NODES, _GH_RAW_WEIGHTS = np.polynomial.hermite.hermgauss(11)
 _GH_Z_NODES = np.sqrt(2.0) * _GH_RAW_NODES
 _GH_WEIGHTS = _GH_RAW_WEIGHTS / np.sqrt(np.pi)
+
+
+@dataclass(frozen=True)
+class _LaplaceProblem:
+    """Immutable design inputs for Empirical-Bayes Laplace MAP estimation."""
+
+    X: np.ndarray
+    y: np.ndarray
+    kicker_idx: np.ndarray
+    n_kickers: int
+    beta_prior_sd: float = DEFAULT_BETA_PRIOR_SD
 
 
 @dataclass(frozen=True)
@@ -54,7 +67,7 @@ def _expected_expit_normal_vec(eta_mean: np.ndarray, eta_var: np.ndarray) -> np.
 def _fit_fixed_logistic(
     X: np.ndarray,
     y: np.ndarray,
-    beta_prior_sd: float = 5.0,
+    beta_prior_sd: float = DEFAULT_BETA_PRIOR_SD,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Fit weakly regularized fixed-effects logistic regression (MAP + exact Hessian)."""
     p = X.shape[1]
@@ -73,7 +86,7 @@ def _fit_fixed_logistic(
         np.zeros(p, dtype=float),
         jac=True,
         method="L-BFGS-B",
-        options={"gtol": 1e-8, "ftol": 1e-12, "maxiter": 400},
+        options={"gtol": 1e-8, "ftol": 1e-12, "maxiter": LAPLACE_MAX_ITER},
     )
     if not res.success:
         raise RuntimeError(f"Fixed-effects logistic optimization failed: {res.message}")
@@ -85,19 +98,21 @@ def _fit_fixed_logistic(
     return beta_hat, np.asarray(0.5 * (H + H.T), dtype=float)
 
 
-def _fit_laplace_given_tau(
-    X: np.ndarray,
-    y: np.ndarray,
-    kicker_idx: np.ndarray,
-    n_kickers: int,
+def _solve_laplace_map(
+    problem: _LaplaceProblem,
     tau: float,
-    beta_prior_sd: float = 5.0,
+    *,
+    init_phi: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """Find MAP estimate (beta, theta), Hessian, and Laplace log marginal likelihood for a fixed tau."""
+    X = problem.X
+    y = problem.y
+    kicker_idx = problem.kicker_idx
+    n_kickers = problem.n_kickers
     p = X.shape[1]
     n_params = p + n_kickers
     inv_tau2 = 1.0 / (tau**2)
-    inv_beta2 = 1.0 / (beta_prior_sd**2)
+    inv_beta2 = 1.0 / (problem.beta_prior_sd**2)
 
     # Prior precision vector (unpenalized intercept)
     prior_prec = np.zeros(n_params, dtype=float)
@@ -118,13 +133,13 @@ def _fit_laplace_given_tau(
         grad_theta = np.bincount(kicker_idx, weights=resid, minlength=n_kickers) + inv_tau2 * theta
         return nll + penalty, np.concatenate([grad_beta, grad_theta])
 
-    init = np.zeros(n_params, dtype=float)
+    init = np.zeros(n_params, dtype=float) if init_phi is None else np.asarray(init_phi, dtype=float)
     res = minimize(
         neg_log_post_and_grad,
         init,
         jac=True,
         method="L-BFGS-B",
-        options={"gtol": 1e-8, "ftol": 1e-12, "maxiter": 400},
+        options={"gtol": 1e-8, "ftol": 1e-12, "maxiter": LAPLACE_MAX_ITER},
     )
     if not res.success:
         raise RuntimeError(f"Laplace MAP optimization failed for tau={tau:.4f}: {res.message}")
@@ -156,6 +171,18 @@ def _fit_laplace_given_tau(
     log_post_at_map = -float(res.fun)
     log_marg_lik = log_post_at_map - 0.5 * logdet_H - n_kickers * np.log(tau)
     return beta_hat, theta_hat, H, float(log_marg_lik)
+
+
+def _fit_laplace_given_tau(
+    X: np.ndarray,
+    y: np.ndarray,
+    kicker_idx: np.ndarray,
+    n_kickers: int,
+    tau: float,
+    beta_prior_sd: float = DEFAULT_BETA_PRIOR_SD,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Find MAP estimate (beta, theta), Hessian, and Laplace log marginal likelihood for a fixed tau."""
+    return _solve_laplace_map(_LaplaceProblem(X, y, kicker_idx, n_kickers, beta_prior_sd), tau)
 
 
 def _compute_calibration_bins(y_true: np.ndarray, y_prob: np.ndarray, n_bins: int = 8) -> list[dict[str, float]]:
@@ -240,23 +267,32 @@ def _select_optimal_tau(
     tau_grid: np.ndarray,
 ) -> _LaplaceFit:
     """Grid-search + bounded scalar refinement for Empirical-Bayes kicker SD `tau`."""
-    grid_fits = [(*_fit_laplace_given_tau(X, y, k_idx, n_kickers, float(t)), float(t)) for t in tau_grid]
+    problem = _LaplaceProblem(X, y, k_idx, n_kickers)
+    grid_fits: list[tuple[np.ndarray, np.ndarray, np.ndarray, float, float]] = []
+    warm_phi: np.ndarray | None = None
+    for t in tau_grid:
+        tau_val = float(t)
+        beta_t, theta_t, H_t, log_ml_t = _solve_laplace_map(problem, tau_val, init_phi=warm_phi)
+        warm_phi = np.concatenate([beta_t, theta_t])
+        grid_fits.append((beta_t, theta_t, H_t, log_ml_t, tau_val))
+
     best_idx = max(range(len(grid_fits)), key=lambda i: grid_fits[i][3])
     best_fit = grid_fits[best_idx]
+    best_phi = np.concatenate([best_fit[0], best_fit[1]])
 
     step = float(tau_grid[1] - tau_grid[0]) if len(tau_grid) > 1 else 0.05
     lo = max(TAU_MIN_BOUND, best_fit[4] - step)
     hi = min(TAU_MAX_BOUND, best_fit[4] + step)
 
     opt = minimize_scalar(
-        lambda t: -_fit_laplace_given_tau(X, y, k_idx, n_kickers, float(t))[3],
+        lambda t: -_solve_laplace_map(problem, float(t), init_phi=best_phi)[3],
         bounds=(lo, hi),
         method="bounded",
         options={"xatol": 1e-3, "maxiter": 15},
     )
     if opt.success:
         refined_tau = float(opt.x)
-        refined_fit = (*_fit_laplace_given_tau(X, y, k_idx, n_kickers, refined_tau), refined_tau)
+        refined_fit = (*_solve_laplace_map(problem, refined_tau, init_phi=best_phi), refined_tau)
         if refined_fit[3] > best_fit[3]:
             best_fit = refined_fit
 

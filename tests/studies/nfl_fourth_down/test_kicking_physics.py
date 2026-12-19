@@ -20,6 +20,7 @@ from decision_lab.studies.nfl_fourth_down.models.kicking import (
 from decision_lab.studies.nfl_fourth_down.models.kicking_laplace import (
     _compute_selection_diagnostics,
     _fit_laplace_given_tau,
+    _select_optimal_tau,
 )
 from decision_lab.studies.nfl_fourth_down.models.physics import (
     DOME_REFERENCE_ELEVATION_FT,
@@ -120,6 +121,62 @@ def test_laplace_hessian_and_cholesky_covariance_are_exact_symmetric_spd(
     cov_fixed = model.cov_full[: len(FEATURE_NAMES), : len(FEATURE_NAMES)]
     assert cov_fixed.shape == (10, 10)
     assert np.all(np.linalg.eigvalsh(cov_fixed) > 0.0)
+
+
+def test_laplace_high_kicker_count_convergence_and_warm_start_parity() -> None:
+    """Verify L-BFGS-B converges cleanly across the full tau grid with ~110 kickers (matching live NFL scale)."""
+    rng = np.random.default_rng(2026)
+    n_kickers = 110
+    n_obs = 4500
+    k_idx = rng.integers(0, n_kickers, size=n_obs)
+
+    # Realistic unscaled design matrix matching build_kick_feature_matrix column scales
+    dist = rng.uniform(30.0, 62.0, size=n_obs)
+    season_c = rng.integers(-5, 6, size=n_obs).astype(float)
+    is_outdoor = rng.binomial(1, 0.7, size=n_obs).astype(float)
+    air_delta = is_outdoor * rng.normal(0.15, 0.55, size=n_obs)
+    cold_stiff = is_outdoor * np.maximum(0.0, 45.0 - rng.normal(52.0, 18.0, size=n_obs)) / 10.0
+    crosswind = is_outdoor * rng.exponential(4.5, size=n_obs)
+    axial = is_outdoor * rng.exponential(4.5, size=n_obs)
+    precip = is_outdoor * rng.binomial(1, 0.12, size=n_obs).astype(float)
+    X = np.column_stack(
+        [
+            np.ones(n_obs),
+            dist - 50.0,
+            np.maximum(0.0, dist - 52.0),
+            season_c,
+            is_outdoor,
+            air_delta,
+            cold_stiff,
+            crosswind,
+            axial,
+            precip,
+        ]
+    )
+    true_beta = np.array([1.15, -0.10, -0.04, 0.05, -0.15, -0.12, -0.10, -0.03, -0.01, -0.18])
+    true_theta = rng.normal(0.0, 0.22, size=n_kickers)
+    probs = 1.0 / (1.0 + np.exp(-(X @ true_beta + true_theta[k_idx])))
+    y = rng.binomial(1, probs).astype(float)
+
+    # Verify both high-tau cold start and full warm-started tau-grid selection converge cleanly
+    beta_hi, theta_hi, H_hi, log_ml_hi = _fit_laplace_given_tau(X, y, k_idx, n_kickers, tau=0.55)
+    assert math.isfinite(log_ml_hi)
+    assert np.all(np.linalg.eigvalsh(H_hi) > 0.0)
+
+    tau_grid = np.linspace(0.08, 0.55, 16)
+    fit = _select_optimal_tau(X, y, k_idx, n_kickers, tau_grid)
+    assert 0.05 < fit.tau < 0.80
+    assert math.isfinite(fit.log_ml)
+    assert fit.beta.shape == (10,)
+    assert fit.theta.shape == (n_kickers,)
+    assert np.all(np.linalg.eigvalsh(fit.cov) > 0.0)
+
+    # Warm-started optimal MAP must match cold-started MAP at fit.tau
+    beta_cold, theta_cold, _, log_ml_cold = _fit_laplace_given_tau(X, y, k_idx, n_kickers, tau=fit.tau)
+    assert fit.log_ml == pytest.approx(log_ml_cold, abs=1e-4)
+    np.testing.assert_allclose(fit.beta, beta_cold, atol=1e-3)
+    np.testing.assert_allclose(fit.theta, theta_cold, atol=2e-3)
+    assert np.isfinite(beta_hi).all() and np.isfinite(theta_hi).all()
 
 
 def test_kick_model_intervals_monotonicity_indoor_invariance_and_unknown_kicker_prior(
