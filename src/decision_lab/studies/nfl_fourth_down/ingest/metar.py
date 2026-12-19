@@ -137,7 +137,11 @@ def _parse_kickoff_hm(start_time: object) -> tuple[int, int]:
 
 
 def _estimate_play_utc(row: pd.Series) -> pd.Timestamp:
-    """Estimate exact UTC timestamp of a play using `time_of_day`, or `start_time` + `stadium_tz`."""
+    """Estimate exact UTC timestamp of a play using `time_of_day`, or nflverse `start_time` (ET).
+
+    Per nflfastR / nflverse PBP specification, `start_time` is always kickoff time in US Eastern
+    Time (`America/New_York`), regardless of local `stadium_tz`.
+    """
     tod = row.get("time_of_day")
     if isinstance(tod, str) and len(tod) >= MIN_ISO_TIMESTAMP_LEN and "T" in tod:
         ts = pd.to_datetime(tod, utc=True, errors="coerce")
@@ -145,20 +149,15 @@ def _estimate_play_utc(row: pd.Series) -> pd.Timestamp:
             return ts
 
     game_date = str(row["game_date"])
-    raw_tz = row.get("stadium_tz")
-    tz = str(raw_tz).strip() if isinstance(raw_tz, str) and str(raw_tz).strip() else "America/New_York"
     hour, minute = _parse_kickoff_hm(row.get("start_time"))
 
-    naive_local = pd.Timestamp(f"{game_date} {hour:02d}:{minute:02d}:00")
-    try:
-        base_local = naive_local.tz_localize(tz, ambiguous=True, nonexistent="shift_forward")
-    except Exception:
-        base_local = naive_local.tz_localize("America/New_York", ambiguous=True, nonexistent="shift_forward")
+    naive_et = pd.Timestamp(f"{game_date} {hour:02d}:{minute:02d}:00")
+    base_et = naive_et.tz_localize("America/New_York", ambiguous=True, nonexistent="shift_forward")
 
     gsr = row.get("game_seconds_remaining")
     elapsed_game_min = (3600.0 - float(gsr)) / 60.0 if pd.notna(gsr) else 30.0
     real_offset_min = elapsed_game_min * 2.8 + (15.0 if elapsed_game_min > FIRST_HALF_GAME_MIN else 0.0)
-    return (base_local + pd.Timedelta(minutes=real_offset_min)).tz_convert("UTC")
+    return (base_et + pd.Timedelta(minutes=real_offset_min)).tz_convert("UTC")
 
 
 def _load_outdoor_metar_frames(

@@ -156,10 +156,10 @@ def _evaluate_explorer_kick(
     ydstogo = int(row["ydstogo"]) if pd.notna(row["ydstogo"]) else 8
 
     row_az = row.get("azimuth_deg")
-    if stadiums is not None and str(row["home_team"]) in stadiums:
-        azimuth_deg = float(stadiums[str(row["home_team"])].get("azimuth_deg", 0.0))
-    elif pd.notna(row_az):
+    if pd.notna(row_az):
         azimuth_deg = float(row_az)
+    elif stadiums is not None and str(row["home_team"]) in stadiums:
+        azimuth_deg = float(stadiums[str(row["home_team"])].get("azimuth_deg", 0.0))
     else:
         azimuth_deg = 0.0
 

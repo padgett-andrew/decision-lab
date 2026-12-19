@@ -232,7 +232,7 @@ PRESETS: tuple[ScreeningPreset, ...] = (
             "false human escalations per real error (PPV 13.3%). Adding a stronger second-stage "
             "critic slashes escalation cost when monitors are independent, but shared training-data "
             "blind spots (rho = 0.35) more than double joint false escalations (2.3x, from 11.8 to "
-            "27.1 per 1,000, dropping PPV from 58.5% to 38.3%)."
+            "27.1 per 1,000, dropping PPV from 58.5% to 38.2%)."
         ),
         cost_unit="USD",
         cost_unit_detail="USD per trajectory ($12 human specialist review vs. $150 uncaught error)",

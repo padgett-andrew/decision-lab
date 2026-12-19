@@ -266,7 +266,8 @@ def test_presets_prose_parity_at_default_rho_and_mammography_contrast() -> None:
         ai.prevalence, ai_two_rho.effective_sensitivity, ai_two_rho.effective_specificity, fpr=ai_two_rho.joint_fpr
     )
     assert ai_mrho.fp / ai_m0.fp == pytest.approx(2.31, abs=0.02)
-    assert ai_mrho.ppv == pytest.approx(0.3825, abs=1e-3)
+    assert ai_mrho.ppv == pytest.approx(0.38248, abs=1e-4)
+    assert "38.2%" in ai.summary
 
 
 def test_whole_body_mri_preset_incidentaloma_harm_and_risk_flip() -> None:

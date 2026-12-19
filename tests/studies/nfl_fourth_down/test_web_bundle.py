@@ -15,6 +15,7 @@ from decision_lab.studies.nfl_fourth_down.export import web_bundle
 from decision_lab.studies.nfl_fourth_down.export.sections import (
     _build_season_2026_explorer,
     _empirical_grid,
+    _evaluate_explorer_kick,
     _select_featured_kickers,
 )
 from decision_lab.studies.nfl_fourth_down.export.web_bundle import (
@@ -25,6 +26,8 @@ from decision_lab.studies.nfl_fourth_down.ingest.datasets import save_model_bund
 from decision_lab.studies.nfl_fourth_down.models.physics import STANDARD_DOME_AIR_DENSITY
 from decision_lab.studies.nfl_fourth_down.models.types import KickConditions
 from tests.studies.nfl_fourth_down.fixtures import (
+    KickRowSpec,
+    make_kick_row,
     make_synthetic_kicks_and_fourth_downs,
     make_synthetic_models,
 )
@@ -115,6 +118,53 @@ def test_build_season_2026_explorer_pure_without_disk_io() -> None:
     flagship_row = next(r for r in explorer if r["game_id"] == "2026_14_BUF_GB")
     assert flagship_row["burned_to"] is True
     assert flagship_row["timeout_cost_pct"] > 0.0
+
+    # Neutral-site Wembley kick (azimuth_deg=90, wind_dir_deg=90 -> pure axial wind) must NOT be
+    # overwritten by home_team's domestic stadium azimuth (JAX=24 -> mixed crosswind/axial).
+    wembley_row = pd.Series(
+        make_kick_row(
+            KickRowSpec(
+                game_id="2026_07_NE_JAX",
+                week=7,
+                play_id=999,
+                season=2026,
+                posteam="JAX",
+                defteam="NE",
+                home_team="JAX",
+                qtr=3,
+                time_str="05:00",
+                score_diff=0.0,
+                spread_line=0.0,
+                total_line=45.0,
+                yardline_100=40,
+                ydstogo=8,
+                kick_distance=58,
+                kicker_id="00-0030001",
+                kicker_name="B.Aubrey",
+                result="made",
+                is_outdoor=1,
+                temp_f=55.0,
+                wind_mph=20.0,
+                wind_dir_deg=90.0,
+                azimuth_deg=90.0,
+                stadium_name="Wembley Stadium",
+            )
+        )
+    )
+    ev_with_stadiums = _evaluate_explorer_kick(
+        wembley_row, {"JAX": {"azimuth_deg": 24.0}}, set(), kick_model, game_models
+    )
+    ev_without_stadiums = _evaluate_explorer_kick(wembley_row, None, set(), kick_model, game_models)
+    assert ev_with_stadiums["p_make_pct"] == ev_without_stadiums["p_make_pct"]
+    assert ev_with_stadiums["dome_equiv_yd"] == ev_without_stadiums["dome_equiv_yd"]
+
+    # Missing row azimuth_deg still falls back to stadiums[home_team]["azimuth_deg"]
+    missing_az = wembley_row.copy()
+    missing_az["azimuth_deg"] = np.nan
+    ev_fallback = _evaluate_explorer_kick(
+        missing_az, {"JAX": {"azimuth_deg": 24.0}}, set(), kick_model, game_models
+    )
+    assert ev_fallback["dome_equiv_yd"] != ev_with_stadiums["dome_equiv_yd"]
 
 
 def test_build_web_bundle_payload_smack_season_filter_dome_parity_and_missing_flagship() -> None:

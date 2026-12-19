@@ -251,33 +251,34 @@ def test_metar_csv_parsing_play_utc_tz_europe_kickoff_and_retractable_merge(
     )
     assert ts_iso == pd.Timestamp("2026-12-13T21:15:00Z")
 
-    # 9:30 AM ET Europe kickoff stays 09:30 AM (NOT +12h to 21:30)
+    # 9:30 AM ET London game (stadium_tz=Europe/London) localizes in ET -> 13:30 UTC (NOT BST 08:30 or PM 21:30)
     ts_eur = metar._estimate_play_utc(
         pd.Series(
             {
                 "time_of_day": None,
                 "game_date": "2026-10-18",
                 "start_time": "09:30:00",
-                "stadium_tz": "America/New_York",
+                "stadium_tz": "Europe/London",
                 "game_seconds_remaining": 3600.0,
             }
         )
     )
     assert ts_eur == pd.Timestamp("2026-10-18T13:30:00Z")
 
-    # Respects stadium_tz (LA PDT = UTC-7) and afternoon 12-hour "1:05:00" -> 13:05
-    ts_la = metar._estimate_play_utc(
-        pd.Series(
-            {
-                "time_of_day": None,
-                "game_date": "2018-10-14",
-                "start_time": "1:05:00",
-                "stadium_tz": "America/Los_Angeles",
-                "game_seconds_remaining": 3600.0,
-            }
+    # 4:05 PM ET West Coast game (stadium_tz=America/Los_Angeles) localizes in ET -> 20:05 UTC
+    for st_str in ("16:05:00", "4:05:00"):
+        ts_la = metar._estimate_play_utc(
+            pd.Series(
+                {
+                    "time_of_day": None,
+                    "game_date": "2018-10-14",
+                    "start_time": st_str,
+                    "stadium_tz": "America/Los_Angeles",
+                    "game_seconds_remaining": 3600.0,
+                }
+            )
         )
-    )
-    assert ts_la == pd.Timestamp("2018-10-14T20:05:00Z")
+        assert ts_la == pd.Timestamp("2018-10-14T20:05:00Z")
 
     proc_dir, metar_dir = tmp_path / "proc", tmp_path / "metar"
     proc_dir.mkdir()
