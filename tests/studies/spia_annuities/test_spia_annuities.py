@@ -10,18 +10,30 @@ import pytest
 
 from decision_lab.studies.spia_annuities import (
     DEFAULT_MORTALITY_ANCHORS,
+    DEFAULT_PAYOFF_ASSUMPTIONS,
+    HISTORICAL_SP500_TOTAL_RETURNS,
+    HISTORICAL_TBOND_10Y_RETURNS,
+    LIMRA_2025_SEGMENTS,
     PRESETS,
+    PRODUCT_CATALOG,
     SpiaParams,
     annual_qx_at_age,
     build_health_sweep,
+    build_payoff_curve,
+    build_product_landscape,
     build_puzzle_waterfall,
     crra_utility,
     evaluate_four_strategies,
+    evaluate_historical_backtest,
     evaluate_social_security_bridge,
     evaluate_spia_validation,
+    fia_floor_net_return,
     get_preset,
+    index_fund_net_return,
     optimize_annuitization,
+    price_return_from_total_return,
     price_spia,
+    rila_buffer_net_return,
     survival_curve,
 )
 
@@ -290,3 +302,103 @@ def test_spia_params_input_validation_guards() -> None:
         SpiaParams(insurer_load=0.35)
     with pytest.raises(ValueError, match="risk_aversion"):
         SpiaParams(risk_aversion=0.5)
+
+
+def test_product_landscape_payoff_identities_and_grid() -> None:
+    """1-year payoff curves satisfy exact FIA floor, RILA 10% buffer, cap, and dividend-drag identities."""
+    assumptions = DEFAULT_PAYOFF_ASSUMPTIONS
+    div = assumptions.dividend_yield_modern
+    curve = build_payoff_curve(assumptions)
+
+    assert len(curve.sp500_total_return) == 41
+    assert curve.sp500_total_return[0] == pytest.approx(-0.40)
+    assert curve.sp500_total_return[-1] == pytest.approx(0.40)
+    assert all(b > a for a, b in pairwise(curve.sp500_total_return))
+
+    # Exact FIA 0% floor across all negative price returns and cap at fia_cap on big rallies
+    for tr, fia_r, rila_r, bond_r in zip(
+        curve.sp500_total_return, curve.fia_0_floor, curve.rila_10_buffer, curve.fixed_treasury, strict=True
+    ):
+        pr = price_return_from_total_return(tr, div)
+        assert fia_r >= 0.0
+        assert fia_r <= assumptions.fia_cap + 1e-12
+        assert rila_r <= assumptions.rila_cap + 1e-12
+        assert bond_r == pytest.approx(assumptions.nominal_bond_yield)
+        if pr <= 0.0:
+            assert fia_r == pytest.approx(0.0)
+
+    # Exact RILA 10% buffer behavior: absorbs [-10%, 0%] price losses and passes exact tail loss beyond -10%
+    for price_loss in (0.0, -0.05, -0.10):
+        tr_for_loss = (1.0 + price_loss) * (1.0 + div) - 1.0
+        assert rila_buffer_net_return(tr_for_loss, dividend_yield=div, buffer=0.10, cap=0.16) == pytest.approx(
+            0.0, abs=1e-12
+        )
+        assert fia_floor_net_return(tr_for_loss, dividend_yield=div, floor=0.0, cap=0.085) == pytest.approx(
+            0.0, abs=1e-12
+        )
+
+    tr_minus_30_price = (1.0 - 0.30) * (1.0 + div) - 1.0
+    assert rila_buffer_net_return(tr_minus_30_price, dividend_yield=div, buffer=0.10, cap=0.16) == pytest.approx(
+        -0.20, abs=1e-12
+    )
+    assert fia_floor_net_return(tr_minus_30_price, dividend_yield=div, floor=0.0, cap=0.085) == pytest.approx(
+        0.0, abs=1e-12
+    )
+
+    # Index fund captures dividends on flat price years and beats both capped wrappers in strong bull years
+    assert index_fund_net_return(div) > rila_buffer_net_return(div, dividend_yield=div) == pytest.approx(0.0)
+    assert index_fund_net_return(0.30) > rila_buffer_net_return(0.30) > fia_floor_net_return(0.30)
+    assert rila_buffer_net_return(0.30) == pytest.approx(assumptions.rila_cap)
+    assert fia_floor_net_return(0.30) == pytest.approx(assumptions.fia_cap)
+
+
+def test_product_landscape_historical_backtest_damodaran_1928_2025() -> None:
+    """Embedded 1928-2025 Damodaran returns match published cumulative values and realistic strategy ordering."""
+    assert len(HISTORICAL_SP500_TOTAL_RETURNS) == 98
+    assert len(HISTORICAL_TBOND_10Y_RETURNS) == 98
+
+    # Verify cumulative $100 growth reproduces published Damodaran (NYU Stern, Jan. 2026) annual returns
+    sp_cum = 100.0 * math.prod(1.0 + r for r in HISTORICAL_SP500_TOTAL_RETURNS)
+    tb_cum_2024 = 100.0 * math.prod(1.0 + r for r in HISTORICAL_TBOND_10Y_RETURNS[:-1])
+    tb_cum_2025 = tb_cum_2024 * (1.0 + HISTORICAL_TBOND_10Y_RETURNS[-1])
+    assert sp_cum == pytest.approx(1_157_598.95, rel=0.002)
+    assert tb_cum_2024 == pytest.approx(7_159.45, rel=0.001)
+    assert tb_cum_2025 == pytest.approx(7_159.45 * 1.0780, rel=0.001)
+
+    rows, rila_cagr_lr, fia_cagr_lr = evaluate_historical_backtest()
+    by_id = {row.strategy_id: row for row in rows}
+
+    assert by_id["index_fund"].cagr > by_id["rila_10_buffer"].cagr > by_id["fia_0_floor"].cagr
+    assert by_id["fia_0_floor"].cagr > by_id["fixed_treasury"].cagr
+    assert by_id["index_fund"].cagr == pytest.approx(0.0997, abs=0.002)
+    assert by_id["fixed_treasury"].cagr == pytest.approx(0.0453, abs=0.002)
+
+    # FIA 0% floor never posts a negative year; RILA still suffers deep crash tail losses (1931)
+    assert by_id["fia_0_floor"].worst_1yr_return == pytest.approx(0.0, abs=1e-12)
+    assert by_id["fia_0_floor"].pct_negative_years == pytest.approx(0.0, abs=1e-12)
+    assert by_id["rila_10_buffer"].worst_1yr_return < -0.30
+    assert by_id["index_fund"].worst_1yr_return < by_id["rila_10_buffer"].worst_1yr_return
+    assert by_id["index_fund"].median_10yr_ending_value > by_id["rila_10_buffer"].median_10yr_ending_value
+    assert by_id["rila_10_buffer"].median_10yr_ending_value > by_id["fia_0_floor"].median_10yr_ending_value
+    assert by_id["rila_10_buffer"].worst_10yr_ending_value < by_id["index_fund"].worst_10yr_ending_value
+
+    # Long-run historical 3.4% dividend drag reduces both RILA and FIA CAGRs below modern 1.5% drag
+    assert rila_cagr_lr < by_id["rila_10_buffer"].cagr
+    assert fia_cagr_lr < by_id["fia_0_floor"].cagr
+
+
+def test_product_landscape_market_mix_and_catalog_integrity() -> None:
+    """LIMRA 2025 sales segments sum cleanly to $464.1B / 100% and cover all 6 insurance/annuity products."""
+    landscape = build_product_landscape()
+    mix = landscape["market_sales_mix"]
+
+    assert mix["year"] == 2025
+    assert mix["total_sales_billions"] == pytest.approx(464.1)
+    assert sum(seg.sales_billions for seg in LIMRA_2025_SEGMENTS) == pytest.approx(464.1, abs=0.1)
+    assert sum(seg.share_pct for seg in LIMRA_2025_SEGMENTS) == pytest.approx(100.0, abs=0.1)
+    assert mix["spia_share_pct"] == pytest.approx(3.1)
+
+    expected_product_ids = ["spia", "term_life", "whole_life", "fia", "rila", "variable_annuity"]
+    assert [p.id for p in PRODUCT_CATALOG] == expected_product_ids
+    assert [p["id"] for p in landscape["products"]] == expected_product_ids
+    assert all(len(p["citation_ids"]) >= 2 for p in landscape["products"])

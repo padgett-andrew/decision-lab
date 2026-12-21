@@ -110,12 +110,12 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "SPIA study internal layers (cli -> export -> validation|presets -> strategies -> lifecycle|social_security -> models -> mortality|citations)"
+name = "SPIA study internal layers (cli -> export -> validation|presets|product_landscape -> strategies -> lifecycle|social_security -> models -> mortality|citations)"
 type = "layers"
 layers = [
     "decision_lab.studies.spia_annuities.cli",
     "decision_lab.studies.spia_annuities.export",
-    "decision_lab.studies.spia_annuities.validation | decision_lab.studies.spia_annuities.presets",
+    "decision_lab.studies.spia_annuities.validation | decision_lab.studies.spia_annuities.presets | decision_lab.studies.spia_annuities.product_landscape",
     "decision_lab.studies.spia_annuities.strategies",
     "decision_lab.studies.spia_annuities.lifecycle | decision_lab.studies.spia_annuities.social_security",
     "decision_lab.studies.spia_annuities.models",
@@ -136,6 +136,7 @@ source_modules = [
     "decision_lab.studies.spia_annuities.lifecycle",
     "decision_lab.studies.spia_annuities.strategies",
     "decision_lab.studies.spia_annuities.validation",
+    "decision_lab.studies.spia_annuities.product_landscape",
 ]
 forbidden_modules = [
     "decision_lab.studies.nfl_fourth_down.ingest",

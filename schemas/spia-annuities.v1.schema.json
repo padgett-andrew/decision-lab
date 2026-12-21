@@ -202,6 +202,266 @@
       "title": "HealthSweepSeries",
       "type": "object"
     },
+    "HistoricalBacktestRow": {
+      "additionalProperties": false,
+      "properties": {
+        "strategy_id": {
+          "enum": [
+            "index_fund",
+            "rila_10_buffer",
+            "fia_0_floor",
+            "fixed_treasury"
+          ],
+          "title": "Strategy Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "cagr": {
+          "maximum": 0.5,
+          "minimum": -0.5,
+          "title": "Cagr",
+          "type": "number"
+        },
+        "avg_annual_return": {
+          "maximum": 0.5,
+          "minimum": -0.5,
+          "title": "Avg Annual Return",
+          "type": "number"
+        },
+        "worst_1yr_return": {
+          "maximum": 0.5,
+          "minimum": -0.95,
+          "title": "Worst 1Yr Return",
+          "type": "number"
+        },
+        "best_1yr_return": {
+          "maximum": 1.5,
+          "minimum": -0.5,
+          "title": "Best 1Yr Return",
+          "type": "number"
+        },
+        "pct_negative_years": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Pct Negative Years",
+          "type": "number"
+        },
+        "median_10yr_ending_value": {
+          "exclusiveMinimum": 0.0,
+          "title": "Median 10Yr Ending Value",
+          "type": "number"
+        },
+        "worst_10yr_ending_value": {
+          "exclusiveMinimum": 0.0,
+          "title": "Worst 10Yr Ending Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "strategy_id",
+        "label",
+        "cagr",
+        "avg_annual_return",
+        "worst_1yr_return",
+        "best_1yr_return",
+        "pct_negative_years",
+        "median_10yr_ending_value",
+        "worst_10yr_ending_value"
+      ],
+      "title": "HistoricalBacktestRow",
+      "type": "object"
+    },
+    "HistoricalBacktestSection": {
+      "additionalProperties": false,
+      "properties": {
+        "start_year": {
+          "maximum": 2025,
+          "minimum": 1900,
+          "title": "Start Year",
+          "type": "integer"
+        },
+        "end_year": {
+          "maximum": 2030,
+          "minimum": 2020,
+          "title": "End Year",
+          "type": "integer"
+        },
+        "n_years": {
+          "minimum": 50,
+          "title": "N Years",
+          "type": "integer"
+        },
+        "n_rolling_10yr_windows": {
+          "minimum": 40,
+          "title": "N Rolling 10Yr Windows",
+          "type": "integer"
+        },
+        "initial_investment": {
+          "exclusiveMinimum": 0.0,
+          "title": "Initial Investment",
+          "type": "number"
+        },
+        "dividend_yield_assumed": {
+          "maximum": 0.1,
+          "minimum": 0.0,
+          "title": "Dividend Yield Assumed",
+          "type": "number"
+        },
+        "rila_cagr_at_long_run_dividend_yield": {
+          "maximum": 0.5,
+          "minimum": -0.5,
+          "title": "Rila Cagr At Long Run Dividend Yield",
+          "type": "number"
+        },
+        "fia_cagr_at_long_run_dividend_yield": {
+          "maximum": 0.5,
+          "minimum": -0.5,
+          "title": "Fia Cagr At Long Run Dividend Yield",
+          "type": "number"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "methodology_note": {
+          "title": "Methodology Note",
+          "type": "string"
+        },
+        "strategies": {
+          "items": {
+            "$ref": "#/$defs/HistoricalBacktestRow"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Strategies",
+          "type": "array"
+        }
+      },
+      "required": [
+        "start_year",
+        "end_year",
+        "n_years",
+        "n_rolling_10yr_windows",
+        "initial_investment",
+        "dividend_yield_assumed",
+        "rila_cagr_at_long_run_dividend_yield",
+        "fia_cagr_at_long_run_dividend_yield",
+        "source_label",
+        "methodology_note",
+        "strategies"
+      ],
+      "title": "HistoricalBacktestSection",
+      "type": "object"
+    },
+    "MarketSalesMixSection": {
+      "additionalProperties": false,
+      "properties": {
+        "year": {
+          "maximum": 2030,
+          "minimum": 2020,
+          "title": "Year",
+          "type": "integer"
+        },
+        "source_label": {
+          "title": "Source Label",
+          "type": "string"
+        },
+        "citation_id": {
+          "title": "Citation Id",
+          "type": "string"
+        },
+        "total_sales_billions": {
+          "exclusiveMinimum": 0.0,
+          "title": "Total Sales Billions",
+          "type": "number"
+        },
+        "spia_share_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Spia Share Pct",
+          "type": "number"
+        },
+        "income_annuity_share_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Income Annuity Share Pct",
+          "type": "number"
+        },
+        "indexed_share_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Indexed Share Pct",
+          "type": "number"
+        },
+        "indexed_and_variable_share_pct": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Indexed And Variable Share Pct",
+          "type": "number"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/MarketSalesSegment"
+          },
+          "minItems": 4,
+          "title": "Segments",
+          "type": "array"
+        }
+      },
+      "required": [
+        "year",
+        "source_label",
+        "citation_id",
+        "total_sales_billions",
+        "spia_share_pct",
+        "income_annuity_share_pct",
+        "indexed_share_pct",
+        "indexed_and_variable_share_pct",
+        "segments"
+      ],
+      "title": "MarketSalesMixSection",
+      "type": "object"
+    },
+    "MarketSalesSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "sales_billions": {
+          "exclusiveMinimum": 0.0,
+          "title": "Sales Billions",
+          "type": "number"
+        },
+        "share_pct": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 100.0,
+          "title": "Share Pct",
+          "type": "number"
+        },
+        "is_pure_longevity_pool": {
+          "title": "Is Pure Longevity Pool",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "sales_billions",
+        "share_pct",
+        "is_pure_longevity_pool"
+      ],
+      "title": "MarketSalesSegment",
+      "type": "object"
+    },
     "MonteCarloStrategyRow": {
       "additionalProperties": false,
       "properties": {
@@ -379,6 +639,262 @@
         "guaranteed_floor_share_at_85"
       ],
       "title": "OptimalAnnuitizationSummary",
+      "type": "object"
+    },
+    "PayoffCurveColumns": {
+      "additionalProperties": false,
+      "properties": {
+        "sp500_total_return": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 41,
+          "minItems": 41,
+          "title": "Sp500 Total Return",
+          "type": "array"
+        },
+        "index_fund": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 41,
+          "minItems": 41,
+          "title": "Index Fund",
+          "type": "array"
+        },
+        "rila_10_buffer": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 41,
+          "minItems": 41,
+          "title": "Rila 10 Buffer",
+          "type": "array"
+        },
+        "fia_0_floor": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 41,
+          "minItems": 41,
+          "title": "Fia 0 Floor",
+          "type": "array"
+        },
+        "fixed_treasury": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 41,
+          "minItems": 41,
+          "title": "Fixed Treasury",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sp500_total_return",
+        "index_fund",
+        "rila_10_buffer",
+        "fia_0_floor",
+        "fixed_treasury"
+      ],
+      "title": "PayoffCurveColumns",
+      "type": "object"
+    },
+    "PayoffModelAssumptions": {
+      "additionalProperties": false,
+      "properties": {
+        "dividend_yield_modern": {
+          "maximum": 0.1,
+          "minimum": 0.0,
+          "title": "Dividend Yield Modern",
+          "type": "number"
+        },
+        "dividend_yield_historical_avg": {
+          "maximum": 0.1,
+          "minimum": 0.0,
+          "title": "Dividend Yield Historical Avg",
+          "type": "number"
+        },
+        "index_expense_ratio": {
+          "maximum": 0.02,
+          "minimum": 0.0,
+          "title": "Index Expense Ratio",
+          "type": "number"
+        },
+        "rila_buffer": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 0.5,
+          "title": "Rila Buffer",
+          "type": "number"
+        },
+        "rila_cap": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 0.5,
+          "title": "Rila Cap",
+          "type": "number"
+        },
+        "fia_floor": {
+          "maximum": 0.05,
+          "minimum": -0.1,
+          "title": "Fia Floor",
+          "type": "number"
+        },
+        "fia_cap": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 0.3,
+          "title": "Fia Cap",
+          "type": "number"
+        },
+        "nominal_bond_yield": {
+          "maximum": 0.15,
+          "minimum": 0.0,
+          "title": "Nominal Bond Yield",
+          "type": "number"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dividend_yield_modern",
+        "dividend_yield_historical_avg",
+        "index_expense_ratio",
+        "rila_buffer",
+        "rila_cap",
+        "fia_floor",
+        "fia_cap",
+        "nominal_bond_yield",
+        "note"
+      ],
+      "title": "PayoffModelAssumptions",
+      "type": "object"
+    },
+    "ProductComparisonEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "enum": [
+            "spia",
+            "term_life",
+            "whole_life",
+            "fia",
+            "rila",
+            "variable_annuity"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "short_name": {
+          "title": "Short Name",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "pure_longevity_pool",
+            "pure_mortality_pool",
+            "bundled_life_wrapper",
+            "indexed_annuity_wrapper",
+            "market_annuity_wrapper"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "risk_pooled": {
+          "title": "Risk Pooled",
+          "type": "string"
+        },
+        "pooling_mechanism": {
+          "title": "Pooling Mechanism",
+          "type": "string"
+        },
+        "liquidity_lock": {
+          "title": "Liquidity Lock",
+          "type": "string"
+        },
+        "typical_cost_or_drag": {
+          "title": "Typical Cost Or Drag",
+          "type": "string"
+        },
+        "best_fit": {
+          "title": "Best Fit",
+          "type": "string"
+        },
+        "main_tradeoff": {
+          "title": "Main Tradeoff",
+          "type": "string"
+        },
+        "citation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Citation Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "short_name",
+        "category",
+        "risk_pooled",
+        "pooling_mechanism",
+        "liquidity_lock",
+        "typical_cost_or_drag",
+        "best_fit",
+        "main_tradeoff",
+        "citation_ids"
+      ],
+      "title": "ProductComparisonEntry",
+      "type": "object"
+    },
+    "ProductLandscapeSection": {
+      "additionalProperties": false,
+      "properties": {
+        "payoff_assumptions": {
+          "$ref": "#/$defs/PayoffModelAssumptions"
+        },
+        "payoff_curve": {
+          "$ref": "#/$defs/PayoffCurveColumns"
+        },
+        "historical_backtest": {
+          "$ref": "#/$defs/HistoricalBacktestSection"
+        },
+        "market_sales_mix": {
+          "$ref": "#/$defs/MarketSalesMixSection"
+        },
+        "products": {
+          "items": {
+            "$ref": "#/$defs/ProductComparisonEntry"
+          },
+          "maxItems": 6,
+          "minItems": 6,
+          "title": "Products",
+          "type": "array"
+        },
+        "citation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Citation Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "payoff_assumptions",
+        "payoff_curve",
+        "historical_backtest",
+        "market_sales_mix",
+        "products",
+        "citation_ids"
+      ],
+      "title": "ProductLandscapeSection",
       "type": "object"
     },
     "PuzzleWaterfallStep": {
@@ -1356,6 +1872,9 @@
     },
     "validation": {
       "$ref": "#/$defs/SpiaValidationSection"
+    },
+    "product_landscape": {
+      "$ref": "#/$defs/ProductLandscapeSection"
     }
   },
   "required": [
@@ -1364,7 +1883,8 @@
     "puzzle_waterfall",
     "social_security_bridge",
     "health_sweep",
-    "validation"
+    "validation",
+    "product_landscape"
   ],
   "title": "SpiaWebBundle",
   "type": "object"

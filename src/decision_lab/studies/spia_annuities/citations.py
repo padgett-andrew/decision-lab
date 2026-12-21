@@ -128,6 +128,127 @@ GRUBER_MIT_14_41 = Citation(
     url="https://ocw.mit.edu/courses/14-41-public-finance-and-public-policy-fall-2024/",
 )
 
+LIMRA_2025_ANNUITY_SALES = Citation(
+    id="limra_2025_annuity_sales",
+    short="LIMRA (2026), Final 2025 U.S. Annuity Sales",
+    full=(
+        "LIMRA (Mar. 23, 2026). Final U.S. Retail Annuity Sales Set New Sales High, "
+        "Totaling $464.1 Billion in 2025 ($14.4B SPIA, 3.1% market share)."
+    ),
+    url=(
+        "https://www.limra.com/en/newsroom/news-releases/2026/"
+        "limra-final-u.s.-retail-annuity-sales-set-new-sales-high-totaling-$464.1-billion-in-2025/"
+    ),
+)
+
+SEC_ANNUITIES_GUIDE = Citation(
+    id="sec_annuities_guide",
+    short="SEC Investor.gov, Annuities Guide",
+    full=(
+        "U.S. Securities and Exchange Commission, Office of Investor Education and Advocacy. "
+        "Annuities: Fixed, Indexed, RILA, and Variable Annuity Structures and Fees."
+    ),
+    url="https://www.investor.gov/introduction-investing/investing-basics/investment-products/annuities",
+)
+
+SEC_INDEXED_ANNUITIES_BULLETIN = Citation(
+    id="sec_indexed_annuities_bulletin",
+    short="SEC Investor.gov, Indexed Annuities Bulletin",
+    full=(
+        "U.S. Securities and Exchange Commission. Updated Investor Bulletin: Indexed Annuities "
+        "(Dividend Exclusion, Caps, Spreads, Buffers, Floors, and Surrender Charges)."
+    ),
+    url=(
+        "https://www.investor.gov/introduction-investing/general-resources/news-alerts/"
+        "alerts-bulletins/investor-bulletins/updated-investor-bulletin-indexed-annuities"
+    ),
+)
+
+SEC_VARIABLE_ANNUITIES_GUIDE = Citation(
+    id="sec_variable_annuities_guide",
+    short="SEC Investor.gov, Variable Annuities",
+    full=(
+        "U.S. Securities and Exchange Commission. Variable Annuities: Mortality & Expense Charges, "
+        "Subaccount Fees, Riders, Surrender Schedules, and Tax Treatment."
+    ),
+    url=(
+        "https://www.investor.gov/introduction-investing/investing-basics/"
+        "investment-products/annuities/variable-annuities"
+    ),
+)
+
+SEC_RILA_RULE_2024 = Citation(
+    id="sec_rila_rule_2024",
+    short="SEC Release 2024-81, Form N-4 RILA Rule",
+    full=(
+        "U.S. Securities and Exchange Commission (July 1, 2024). Press Release 2024-81: "
+        "SEC Adopts Tailored Registration Form N-4 Disclosures for Registered Index-Linked Annuities."
+    ),
+    url="https://www.sec.gov/newsroom/press-releases/2024-81",
+)
+
+FINRA_INDEXED_ANNUITIES = Citation(
+    id="finra_indexed_annuities",
+    short="FINRA, Complicated Risks of Indexed Annuities",
+    full=(
+        "FINRA Investor Insights. The Complicated Risks and Rewards of Indexed Annuities "
+        "(Fixed Indexed Annuities vs. RILAs, Caps, Buffers, and Surrender Charges)."
+    ),
+    url="https://www.finra.org/investors/insights/complicated-risks-and-rewards-indexed-annuities",
+)
+
+FINRA_2025_OVERSIGHT_ANNUITIES = Citation(
+    id="finra_2025_oversight_annuities",
+    short="FINRA (2025), Regulatory Oversight: Annuities",
+    full=(
+        "FINRA (2025). Annual Regulatory Oversight Report: Annuities Securities Products "
+        "(Reg BI, Rule 2330, Price-Return Dividend Omission, and Interim Value Adjustment Risks)."
+    ),
+    url=(
+        "https://www.finra.org/rules-guidance/guidance/reports/"
+        "2025-finra-annual-regulatory-oversight-report/annuities"
+    ),
+)
+
+NAIC_LIFE_INSURANCE = Citation(
+    id="naic_life_insurance",
+    short="NAIC (2025), Life Insurance Consumer Topic",
+    full=(
+        "National Association of Insurance Commissioners (Nov. 2025). Insurance Topics: "
+        "Life Insurance (Term Life vs. Whole Life and Universal Life Policies)."
+    ),
+    url="https://content.naic.org/insurance-topics/life-insurance",
+)
+
+GOTTLIEB_SMETTERS_2021 = Citation(
+    id="gottlieb_smetters_2021",
+    short="Gottlieb & Smetters (2021), AER",
+    full=(
+        "Gottlieb, D., & Smetters, K. (2021). Lapse-Based Insurance. American Economic Review, 111(8), 2377–2416."
+    ),
+    url="https://www.aeaweb.org/articles?id=10.1257/aer.20160868",
+)
+
+EGAN_GE_TANG_2022 = Citation(
+    id="egan_ge_tang_2022",
+    short="Egan, Ge & Tang (2022), RFS",
+    full=(
+        "Egan, M., Ge, S., & Tang, J. (2022). Conflicting Interests and the Effect of Fiduciary "
+        "Duty: Evidence from Variable Annuities. Review of Financial Studies, 35(12), 5334–5386."
+    ),
+    url="https://www.hbs.edu/faculty/Pages/item.aspx?num=63300",
+)
+
+DAMODARAN_HISTRET_2026 = Citation(
+    id="damodaran_histret_2026",
+    short="Damodaran (NYU Stern, 2026), Returns 1928–2025",
+    full=(
+        "Damodaran, A. (Jan. 5, 2026). Historical Returns on Stocks, Bonds and Bills: 1928–2025. "
+        "NYU Stern School of Business."
+    ),
+    url="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
+)
+
 METHODOLOGY_CITATIONS: tuple[Citation, ...] = (
     YAARI_1965,
     MITCHELL_ET_AL_1999,
@@ -141,7 +262,22 @@ METHODOLOGY_CITATIONS: tuple[Citation, ...] = (
     GRUBER_MIT_14_41,
 )
 
+PRODUCT_LANDSCAPE_CITATIONS: tuple[Citation, ...] = (
+    LIMRA_2025_ANNUITY_SALES,
+    SEC_ANNUITIES_GUIDE,
+    SEC_INDEXED_ANNUITIES_BULLETIN,
+    SEC_VARIABLE_ANNUITIES_GUIDE,
+    SEC_RILA_RULE_2024,
+    FINRA_INDEXED_ANNUITIES,
+    FINRA_2025_OVERSIGHT_ANNUITIES,
+    NAIC_LIFE_INSURANCE,
+    GOTTLIEB_SMETTERS_2021,
+    EGAN_GE_TANG_2022,
+    DAMODARAN_HISTRET_2026,
+)
+
 ALL_CITATIONS: tuple[Citation, ...] = (
     *METHODOLOGY_CITATIONS,
     FINKELSTEIN_POTERBA_2002,
+    *PRODUCT_LANDSCAPE_CITATIONS,
 )
