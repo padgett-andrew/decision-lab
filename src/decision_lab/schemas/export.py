@@ -22,6 +22,12 @@ from decision_lab.schemas.screening_thresholds import (
     SCREENING_SCHEMA_VERSION,
     ScreeningWebBundle,
 )
+from decision_lab.schemas.spia_annuities import (
+    SPIA_SCHEMA_FILENAME,
+    SPIA_SCHEMA_ID,
+    SPIA_SCHEMA_VERSION,
+    SpiaWebBundle,
+)
 
 SCHEMAS_DIR = ROOT_DIR / "schemas"
 JSON_SCHEMA_DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -52,6 +58,13 @@ SCHEMA_CONTRACTS: tuple[SchemaContract, ...] = (
         schema_id=SCREENING_SCHEMA_ID,
         version=SCREENING_SCHEMA_VERSION,
         model=ScreeningWebBundle,
+    ),
+    SchemaContract(
+        study_slug="spia_annuities",
+        filename=SPIA_SCHEMA_FILENAME,
+        schema_id=SPIA_SCHEMA_ID,
+        version=SPIA_SCHEMA_VERSION,
+        model=SpiaWebBundle,
     ),
 )
 

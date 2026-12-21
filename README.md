@@ -23,6 +23,7 @@ Good decision-making and public policy analysis share the same core discipline:
 | :--- | :--- | :--- | :--- |
 | **01 · Weather, Timeouts & NFL 4th Downs** (`studies/nfl_fourth_down`) | `decision-lab nfl` | Sequential Decisions & Physics | 11 seasons of `nflverse` PBP (2016–2026) enriched with hourly airport `ASOS/METAR` air density & stadium wind vectors, Empirical-Bayes Laplace hierarchical kicking model, and option-value 2nd-half timeout pricing. |
 | **02 · Why More Tests Is Bad, Actually** (`studies/screening_thresholds`) | `decision-lab screening` | Bayesian Screening & Asymmetric Costs | Exact base-rate illusions, asymmetric error-cost regimes, Plackett Gaussian-copula correlated two-stage testing, and proper calibration vs. accuracy/F1 thresholds across clinical, FinTech, and AI evals. |
+| **03 · Why Almost Nobody Buys Annuities** (`studies/spia_annuities`) | `decision-lab spia` | Longevity Insurance & Public Finance | SSA 2023 & SOA 2012 IAM mortality curves, Money's Worth Ratio adverse-selection decomposition, Social Security 67→70 public SPIA bridge, CRRA lifecycle optimal partial annuitization, and Monte Carlo shortfall calibration. |
 
 ---
 
@@ -45,6 +46,9 @@ make nfl-export       # Export static JSON bundle to ./exports/decision-lab-nfl.
 # Study 02: Bayesian Screening & Decision Thresholds
 make screening-export # Export static JSON bundle to ./exports/decision-lab-screening.json
 
+# Study 03: SPIAs & The Annuity Puzzle
+make spia-export      # Export static JSON bundle to ./exports/decision-lab-spia.json
+
 # Sync schemas & bundles to a sibling apadgett-com checkout (override APADGETT_DIR=...)
 make sync-apadgett
 ```
@@ -59,20 +63,22 @@ make sync-apadgett
 ├── docs/adr/                             # Architecture Decision Records
 ├── scripts/check_file_sizes.py           # Enforces 400-line target / 500-line ceiling on src/
 ├── src/decision_lab/
-│   ├── cli.py                            # Unified CLI (`list`, `export-schemas`, `nfl`, `screening`)
+│   ├── cli.py                            # Unified CLI (`list`, `export-schemas`, `nfl`, `screening`, `spia`)
 │   ├── config.py                         # Shared repo paths & per-study data layout helpers
 │   ├── core/evaluation.py                # Reusable posterior summaries, breakeven p*, Brier & log loss
 │   ├── schemas/                          # Strict Pydantic v2 web bundle contracts & schema exporter
 │   └── studies/
 │       ├── nfl_fourth_down/              # Study 01 (`cli`, `config`, `ingest`, pure `models`, `export`)
-│       └── screening_thresholds/         # Study 02 (`cli`, `models`, `calibration`, `presets`, `citations`, `export`)
+│       ├── screening_thresholds/         # Study 02 (`cli`, `models`, `calibration`, `presets`, `citations`, `export`)
+│       └── spia_annuities/               # Study 03 (`cli`, `mortality`, `models`, `social_security`, `lifecycle`, `strategies`, `validation`, `presets`, `citations`, `export`)
 └── tests/
     ├── test_architecture.py              # Pure-model I/O AST guard, study layout, schema drift checks
     ├── test_cli.py                       # Root CLI & study registry tests
     ├── test_core_evaluation.py           # Core decision-theoretic & calibration unit tests
     └── studies/
         ├── nfl_fourth_down/              # Study 01 physics, models, bundle & JSON Schema tests
-        └── screening_thresholds/         # Study 02 screening, calibration & JSON Schema tests
+        ├── screening_thresholds/         # Study 02 screening, calibration & JSON Schema tests
+        └── spia_annuities/               # Study 03 mortality, SPIA pricing, lifecycle, MC validation & schema tests
 ```
 
 See [`ARCHITECTURE.md`](./ARCHITECTURE.md) and [`.agents/skills/add-study/SKILL.md`](./.agents/skills/add-study/SKILL.md) for adding new studies.

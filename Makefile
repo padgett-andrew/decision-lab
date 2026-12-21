@@ -1,7 +1,7 @@
 OUT_DIR ?= exports
 APADGETT_DIR ?= ../apadgett-com
 
-.PHONY: setup list export-schemas sync-apadgett-schemas sync-apadgett-nfl sync-apadgett-screening sync-apadgett nfl-ingest nfl-metar nfl-fit nfl-export nfl-all screening-export test lint format-check typecheck import-lint check-sizes verify verify-fast check
+.PHONY: setup list export-schemas sync-apadgett-schemas sync-apadgett-nfl sync-apadgett-screening sync-apadgett-spia sync-apadgett nfl-ingest nfl-metar nfl-fit nfl-export nfl-all screening-export spia-export test lint format-check typecheck import-lint check-sizes verify verify-fast check
 
 setup:
 	uv sync
@@ -32,13 +32,19 @@ nfl-all: nfl-ingest nfl-metar nfl-fit nfl-export
 screening-export:
 	uv run decision-lab screening export --out $(OUT_DIR)/decision-lab-screening.json
 
+spia-export:
+	uv run decision-lab spia export --out $(OUT_DIR)/decision-lab-spia.json
+
 sync-apadgett-nfl:
 	uv run decision-lab nfl export --out $(APADGETT_DIR)/src/data/decision-lab-nfl.json
 
 sync-apadgett-screening:
 	uv run decision-lab screening export --out $(APADGETT_DIR)/src/data/decision-lab-screening.json
 
-sync-apadgett: sync-apadgett-schemas sync-apadgett-nfl sync-apadgett-screening
+sync-apadgett-spia:
+	uv run decision-lab spia export --out $(APADGETT_DIR)/src/data/decision-lab-spia.json
+
+sync-apadgett: sync-apadgett-schemas sync-apadgett-nfl sync-apadgett-screening sync-apadgett-spia
 
 lint:
 	uv run ruff check src tests scripts

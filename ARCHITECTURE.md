@@ -15,8 +15,8 @@ decision_lab.cli                  (Unified CLI: list, export-schemas, study subc
 ```
 
 ## Key Structural Boundaries
-- **Study independence:** `decision_lab.studies.nfl_fourth_down` and `decision_lab.studies.screening_thresholds` cannot import one another. Shared logic belongs in `src/decision_lab/core/`.
-- **Pure computation vs. I/O:** `src/decision_lab/core/` and all study `models` / `calibration` modules operate strictly on in-memory NumPy/pandas inputs. Network fetches (`urllib`), DuckDB `read_parquet($1)` queries, and versioned JSON+NPZ model artifact persistence (`models.json` + `models.npz`) live exclusively in `ingest/` (`src/decision_lab/studies/nfl_fourth_down/ingest/datasets.py`) or `export/`.
+- **Study independence:** `decision_lab.studies.nfl_fourth_down`, `decision_lab.studies.screening_thresholds`, and `decision_lab.studies.spia_annuities` cannot import one another. Shared logic belongs in `src/decision_lab/core/`.
+- **Pure computation vs. I/O:** `src/decision_lab/core/` and all study `models`, `mortality`, `social_security`, `lifecycle`, `strategies`, `calibration`, and `validation` modules operate strictly on in-memory NumPy/pandas inputs. Network fetches (`urllib`), DuckDB `read_parquet($1)` queries, and versioned JSON+NPZ model artifact persistence (`models.json` + `models.npz`) live exclusively in `ingest/` (`src/decision_lab/studies/nfl_fourth_down/ingest/datasets.py`) or `export/`.
 - **Parameterized I/O:** DuckDB queries pass parquet path lists as bound parameters (`read_parquet($1, union_by_name=true)`); HTTP fetches enforce `https://` scheme validation before opening sockets.
 
 ## Cross-Repo Schema Contracts (`decision-lab` -> `apadgett-com`)
@@ -26,6 +26,7 @@ Pydantic v2 strict models (`extra="forbid"`) in `src/decision_lab/schemas/` are 
 | :--- | :--- | :--- | :--- |
 | `nfl_fourth_down` | `1.0.0` | `schemas/nfl-fourth-down.v1.schema.json` | `decision-lab-nfl.json` |
 | `screening_thresholds` | `1.0.0` | `schemas/screening-thresholds.v1.schema.json` | `decision-lab-screening.json` |
+| `spia_annuities` | `1.0.0` | `schemas/spia-annuities.v1.schema.json` | `decision-lab-spia.json` |
 
 Regenerate schemas deterministically with `make export-schemas`. Drift between Pydantic models and `schemas/` fails `tests/test_architecture.py`.
 

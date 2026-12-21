@@ -12,6 +12,7 @@ from decision_lab.studies.nfl_fourth_down.cli import register_subcommands as reg
 from decision_lab.studies.screening_thresholds.cli import (
     register_subcommands as register_screening,
 )
+from decision_lab.studies.spia_annuities.cli import register_subcommands as register_spia
 
 
 def _cmd_list(_args: argparse.Namespace) -> None:
@@ -50,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     register_nfl(sub)
     register_screening(sub)
+    register_spia(sub)
     return parser
 
 
