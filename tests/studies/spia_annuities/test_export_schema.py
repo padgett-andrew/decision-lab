@@ -18,7 +18,35 @@ from decision_lab.studies.spia_annuities import export_spia_bundle
 from tests.helpers import reject_non_finite
 
 SCHEMA_PATH = SCHEMAS_DIR / SPIA_SCHEMA_FILENAME
-MAX_BUNDLE_BYTES = 61_440  # 60 KB ceiling
+MAX_BUNDLE_BYTES = 73_728  # 72 KB ceiling
+
+
+def _assert_invalid_bundle_cases(raw_json: str) -> None:
+    """Verify tightened Pydantic contract rejects extra keys, unknown citations, and mismatched columns."""
+    bad_extra = json.loads(raw_json)
+    bad_extra["unexpected_field"] = True
+    with pytest.raises(ValueError, match="Extra inputs are not permitted"):
+        SpiaWebBundle.model_validate(bad_extra)
+
+    bad_cit = json.loads(raw_json)
+    bad_cit["presets"][0]["citation_ids"].append("nonexistent_citation")
+    with pytest.raises(ValueError, match="Unknown citation IDs"):
+        SpiaWebBundle.model_validate(bad_cit)
+
+    bad_prod_cit = json.loads(raw_json)
+    bad_prod_cit["product_landscape"]["products"][0]["citation_ids"].append("missing_ref")
+    with pytest.raises(ValueError, match="Unknown citation IDs"):
+        SpiaWebBundle.model_validate(bad_prod_cit)
+
+    bad_payoff = json.loads(raw_json)
+    bad_payoff["product_landscape"]["payoff_curve"]["fia_0_floor"].pop()
+    with pytest.raises(ValueError, match="at least 41 items"):
+        SpiaWebBundle.model_validate(bad_payoff)
+
+    bad_sweep = json.loads(raw_json)
+    bad_sweep["health_sweep"]["by_preset"]["healthy_retiree_65"]["mwr_buyer"].pop()
+    with pytest.raises(ValueError, match="column lengths mismatch"):
+        SpiaWebBundle.model_validate(bad_sweep)
 
 
 def test_spia_web_bundle_conforms_to_versioned_json_schema_offline(tmp_path: Path) -> None:
@@ -30,8 +58,8 @@ def test_spia_web_bundle_conforms_to_versioned_json_schema_offline(tmp_path: Pat
 
     out1 = tmp_path / "decision-lab-spia-1.json"
     out2 = tmp_path / "decision-lab-spia-2.json"
-    export_spia_bundle(out1, generated_utc="2026-12-20T00:00:00Z")
-    export_spia_bundle(out2, generated_utc="2026-12-20T00:00:00Z")
+    export_spia_bundle(out1, generated_utc="2026-12-21T00:00:00Z")
+    export_spia_bundle(out2, generated_utc="2026-12-21T00:00:00Z")
 
     raw1 = out1.read_text(encoding="utf-8")
     raw2 = out2.read_text(encoding="utf-8")
@@ -41,46 +69,24 @@ def test_spia_web_bundle_conforms_to_versioned_json_schema_offline(tmp_path: Pat
     data = json.loads(raw1, parse_constant=reject_non_finite)
     assert data["meta"]["schema_version"] == SPIA_SCHEMA_VERSION
     assert data["meta"]["study_slug"] == "spia_annuities"
-    assert data["meta"]["generated_utc"] == "2026-12-20T00:00:00Z"
+    assert data["meta"]["generated_utc"] == "2026-12-21T00:00:00Z"
 
     parsed = SpiaWebBundle.model_validate(data)
     validator.validate(data)
-    assert len(parsed.presets) == 6
+    assert len(parsed.meta.mortality_table_anchors.anchor_ages) == 16
+    assert len(parsed.presets) == 7
     assert len(parsed.puzzle_waterfall) == 6
     assert len(parsed.social_security_bridge.claiming_options) == 3
+    assert parsed.early_retirement_bridge.preset_id == "early_retiree_50"
+    assert parsed.early_retirement_bridge.period_certain_mortality_credit_bps == 0.0
     assert len(parsed.product_landscape.payoff_curve.sp500_total_return) == 41
     assert len(parsed.product_landscape.historical_backtest.strategies) == 4
     assert len(parsed.product_landscape.market_sales_mix.segments) == 7
     assert len(parsed.product_landscape.products) == 6
 
-    # Default generated_utc emits ISO-8601 UTC ending with 'Z'
     out_live = tmp_path / "decision-lab-spia-live.json"
     export_spia_bundle(out_live)
     live_data = json.loads(out_live.read_text(encoding="utf-8"), parse_constant=reject_non_finite)
     assert live_data["meta"]["generated_utc"].endswith("Z")
 
-    # Tightened contract rejects extra top-level keys, unknown citations, and mismatched column lengths
-    bad_extra = json.loads(raw1)
-    bad_extra["unexpected_field"] = True
-    with pytest.raises(ValueError, match="Extra inputs are not permitted"):
-        SpiaWebBundle.model_validate(bad_extra)
-
-    bad_cit = json.loads(raw1)
-    bad_cit["presets"][0]["citation_ids"].append("nonexistent_citation")
-    with pytest.raises(ValueError, match="Unknown citation IDs"):
-        SpiaWebBundle.model_validate(bad_cit)
-
-    bad_prod_cit = json.loads(raw1)
-    bad_prod_cit["product_landscape"]["products"][0]["citation_ids"].append("missing_ref")
-    with pytest.raises(ValueError, match="Unknown citation IDs"):
-        SpiaWebBundle.model_validate(bad_prod_cit)
-
-    bad_payoff = json.loads(raw1)
-    bad_payoff["product_landscape"]["payoff_curve"]["fia_0_floor"].pop()
-    with pytest.raises(ValueError, match="at least 41 items"):
-        SpiaWebBundle.model_validate(bad_payoff)
-
-    bad_sweep = json.loads(raw1)
-    bad_sweep["health_sweep"]["by_preset"]["healthy_retiree_65"]["mwr_buyer"].pop()
-    with pytest.raises(ValueError, match="column lengths mismatch"):
-        SpiaWebBundle.model_validate(bad_sweep)
+    _assert_invalid_bundle_cases(raw1)

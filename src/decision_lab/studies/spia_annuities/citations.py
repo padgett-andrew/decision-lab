@@ -249,6 +249,78 @@ DAMODARAN_HISTRET_2026 = Citation(
     url="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html",
 )
 
+HHS_ASPE_LTSS_2022 = Citation(
+    id="hhs_aspe_ltss_2022",
+    short="U.S. HHS / Urban Inst. (2022), Long-Term Care Risks",
+    full=(
+        "Johnson, R. W., & Dey, J. (Aug. 2022). Long-Term Services and Supports for Older Americans: "
+        "Risks and Financing, 2022 Research Brief. U.S. Department of Health and Human Services, ASPE "
+        "(56.4% severe LTSS risk after 65; 45.3% paid LTSS; 34.9% out-of-pocket; $245.4k conditional paid mean)."
+    ),
+    url="https://aspe.hhs.gov/reports/ltss-older-americans-risks-financing-2022",
+)
+
+CARESCOUT_COST_OF_CARE_2025 = Citation(
+    id="carescout_cost_of_care_2025",
+    short="CareScout / Genworth (2026), 2025 Cost of Care",
+    full=(
+        "CareScout / Genworth (Mar. 2, 2026). 2025 Cost of Care Survey (National Annual Medians: "
+        "$80,080 in-home caregiver, $74,400 assisted living, $114,975–$129,575 nursing home)."
+    ),
+    url="https://www.carescout.com/cost-of-care",
+)
+
+BLANCHETT_FINKE_2024 = Citation(
+    id="blanchett_finke_2024",
+    short="Blanchett & Finke (2024), License to Spend",
+    full=(
+        "Blanchett, D., & Finke, M. (May 2024). Guaranteed Income: A License to Spend. "
+        "Retirement Income Institute Original Research #028-2024 (RAND HRS/CAMS: retirees spend ~2x "
+        "as much per dollar of guaranteed lifetime income vs. equivalent non-annuitized savings)."
+    ),
+    url=(
+        "https://www.annuities.pacificlife.com/content/dam/paclife/rsd/annuities/public/pdfs/"
+        "whitepaper/guaranteed-income-license-to-spend-whitepaper.pdf"
+    ),
+)
+
+AGARWAL_ET_AL_2009 = Citation(
+    id="agarwal_et_al_2009",
+    short="Agarwal et al. (2009), Brookings",
+    full=(
+        "Agarwal, S., Driscoll, J. C., Gabaix, X., & Laibson, D. (2009). The Age of Reason: "
+        "Financial Decisions over the Life Cycle and Implications for Regulation. "
+        "Brookings Papers on Economic Activity, Fall 2009(2), 51–117 (peak decision age ~53.3; "
+        "~53% cognitive impairment prevalence in adults aged 80–89)."
+    ),
+    url=(
+        "https://www.brookings.edu/articles/"
+        "the-age-of-reason-financial-decisions-over-the-life-cycle-and-implications-for-regulation/"
+    ),
+)
+
+SSA_MAX_BENEFIT_2026 = Citation(
+    id="ssa_max_benefit_2026",
+    short="SSA (2026), Max Retirement Benefit FAQ",
+    full=(
+        "Social Security Administration (Jan. 2, 2026). What is the maximum Social Security "
+        "retirement benefit payable? FAQ KA-01897 (2026 max: $2,969/mo at 62, $4,152/mo at FRA, "
+        "$5,181/mo = $62,172/yr at age 70)."
+    ),
+    url="https://www.ssa.gov/faqs/en/questions/KA-01897.html",
+)
+
+IRS_PUB_939 = Citation(
+    id="irs_pub_939",
+    short="IRS Pub. 939 (2025), General Rule for Annuities",
+    full=(
+        "Internal Revenue Service (Rev. Dec. 2025). Publication 939: General Rule for Pensions and "
+        "Annuities (IRC §72(b) exclusion ratio for period-certain and temporary life annuities; "
+        "IRC §72(q)(2)(I) immediate-annuity exception to the 10% pre-59.5 early-distribution penalty)."
+    ),
+    url="https://www.irs.gov/publications/p939",
+)
+
 METHODOLOGY_CITATIONS: tuple[Citation, ...] = (
     YAARI_1965,
     MITCHELL_ET_AL_1999,
@@ -259,7 +331,13 @@ METHODOLOGY_CITATIONS: tuple[Citation, ...] = (
     SSA_LIFE_TABLE_2023,
     SOA_2012_IAM,
     SSA_DRC_RULES,
+    SSA_MAX_BENEFIT_2026,
     GRUBER_MIT_14_41,
+    HHS_ASPE_LTSS_2022,
+    CARESCOUT_COST_OF_CARE_2025,
+    BLANCHETT_FINKE_2024,
+    AGARWAL_ET_AL_2009,
+    IRS_PUB_939,
 )
 
 PRODUCT_LANDSCAPE_CITATIONS: tuple[Citation, ...] = (

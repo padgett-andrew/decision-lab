@@ -69,13 +69,14 @@ def test_cli_spia_export_and_presets(tmp_path: Path, capsys: pytest.CaptureFixtu
     main(["spia", "presets"])
     presets_out = capsys.readouterr().out
     assert "healthy_retiree_65" in presets_out
+    assert "early_retiree_50" in presets_out
     assert "social_security_bridge" in presets_out
     assert "bequest_and_liquidity" in presets_out
 
     out_file = tmp_path / "spia.json"
     main(["spia", "export", "--out", str(out_file)])
     assert out_file.exists()
-    assert out_file.stat().st_size < 61_440
+    assert out_file.stat().st_size < 73_728
 
 
 def test_cli_export_schemas_writes_versioned_contracts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

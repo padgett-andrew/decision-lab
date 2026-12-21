@@ -11,6 +11,7 @@ from decision_lab.schemas import (
     SpiaWebBundle,
     write_validated_bundle,
 )
+from decision_lab.studies.spia_annuities.bridge import evaluate_early_retirement_bridge
 from decision_lab.studies.spia_annuities.citations import (
     ALL_CITATIONS,
     METHODOLOGY_CITATIONS,
@@ -21,11 +22,11 @@ from decision_lab.studies.spia_annuities.mortality import DEFAULT_MORTALITY_ANCH
 from decision_lab.studies.spia_annuities.presets import PRESETS, SpiaPreset, get_preset
 from decision_lab.studies.spia_annuities.product_landscape import build_product_landscape
 from decision_lab.studies.spia_annuities.social_security import evaluate_social_security_bridge
-from decision_lab.studies.spia_annuities.strategies import (
+from decision_lab.studies.spia_annuities.strategies import evaluate_strategies
+from decision_lab.studies.spia_annuities.sweeps import (
     HEALTH_SWEEP_GRID,
     build_health_sweep,
     build_puzzle_waterfall,
-    evaluate_four_strategies,
 )
 from decision_lab.studies.spia_annuities.validation import evaluate_spia_validation
 
@@ -56,7 +57,19 @@ def _collect_all_citations() -> list[dict[str, str]]:
 def _build_preset_entry(preset: SpiaPreset) -> dict[str, Any]:
     p = preset.parameters
     pr = price_spia(p)
-    opt, strategies, traj = evaluate_four_strategies(p, pricing=pr)
+    opt, strategies, traj = evaluate_strategies(p, pricing=pr)
+    traj_dict: dict[str, Any] = {
+        "ages": list(traj.ages),
+        "survival_buyer": [round(v, 4) for v in traj.survival_buyer],
+        "survival_general_pop": [round(v, 4) for v in traj.survival_general_pop],
+        "income_tips_ladder": [round(v) for v in traj.income_tips_ladder],
+        "income_optimal_spia": [round(v) for v in traj.income_optimal_spia],
+        "income_full_spia": [round(v) for v in traj.income_full_spia],
+        "income_ss_floor": [round(v) for v in traj.income_ss_floor],
+    }
+    if traj.income_pre_ss_bridge is not None:
+        traj_dict["income_pre_ss_bridge"] = [round(v) for v in traj.income_pre_ss_bridge]
+
     return {
         "id": preset.id,
         "name": preset.name,
@@ -66,8 +79,10 @@ def _build_preset_entry(preset: SpiaPreset) -> dict[str, Any]:
         "parameters": {
             "purchase_age": p.purchase_age,
             "sex": p.sex,
-            "wealth": p.wealth,
-            "ss_annual_real": p.ss_annual_real,
+            "wealth": round(p.wealth),
+            "target_annual_spending": round(p.target_annual_spending),
+            "ss_annual_real": round(p.ss_annual_real),
+            "ss_start_age": p.ss_start_age,
             "real_rate": p.real_rate,
             "inflation_rate": p.inflation_rate,
             "insurer_load": p.insurer_load,
@@ -76,7 +91,8 @@ def _build_preset_entry(preset: SpiaPreset) -> dict[str, Any]:
             "health_multiplier": p.health_multiplier,
             "risk_aversion": p.risk_aversion,
             "bequest_strength": p.bequest_strength,
-            "liquidity_shock_share": p.liquidity_shock_share,
+            "ltc_shock_prob": p.ltc_shock_prob,
+            "ltc_shock_cost": round(p.ltc_shock_cost),
             "planning_age": p.planning_age,
         },
         "citation_ids": [c.id for c in preset.citations],
@@ -87,7 +103,7 @@ def _build_preset_entry(preset: SpiaPreset) -> dict[str, Any]:
             "annual_initial_income_per_100k": round(pr.annual_initial_income_per_100k, 1),
             "tips_ladder_payout_rate": round(pr.tips_ladder_payout_rate, 5),
             "mortality_credit_rate_boost": round(pr.mortality_credit_rate_boost, 5),
-            "mortality_credit_annual_dollars": round(pr.mortality_credit_annual_dollars, 0),
+            "mortality_credit_annual_dollars": round(pr.mortality_credit_annual_dollars),
             "mwr_actuarially_fair": round(pr.mwr_actuarially_fair, 4),
             "mwr_annuitant": round(pr.mwr_annuitant, 4),
             "mwr_general_pop": round(pr.mwr_general_pop, 4),
@@ -111,7 +127,7 @@ def _build_preset_entry(preset: SpiaPreset) -> dict[str, Any]:
             "optimal_drawdown_share": round(opt.optimal_drawdown_share, 4),
             "aew_optimal": round(opt.aew_optimal, 4),
             "aew_full_spia": round(opt.aew_full_spia, 4),
-            "welfare_gain_dollars": round(opt.welfare_gain_dollars, 0),
+            "welfare_gain_dollars": round(opt.welfare_gain_dollars),
             "guaranteed_floor_share_at_85": round(opt.guaranteed_floor_share_at_85, 4),
         },
         "strategies": [
@@ -119,25 +135,17 @@ def _build_preset_entry(preset: SpiaPreset) -> dict[str, Any]:
                 "strategy_id": s.strategy_id,
                 "label": s.label,
                 "annuity_share": round(s.annuity_share, 4),
-                "initial_annual_real_income": round(s.initial_annual_real_income, 0),
-                "income_at_85_real": round(s.income_at_85_real, 0),
-                "income_at_95_real": round(s.income_at_95_real, 0),
-                "expected_real_bequest": round(s.expected_real_bequest, 0),
-                "liquidity_at_age_80": round(s.liquidity_at_age_80, 0),
+                "initial_annual_real_income": round(s.initial_annual_real_income),
+                "income_at_85_real": round(s.income_at_85_real),
+                "income_at_95_real": round(s.income_at_95_real),
+                "expected_real_bequest": round(s.expected_real_bequest),
+                "liquidity_at_age_80": round(s.liquidity_at_age_80),
                 "aew": round(s.aew, 4),
                 "shortfall_age": s.shortfall_age,
             }
             for s in strategies
         ],
-        "trajectory": {
-            "ages": list(traj.ages),
-            "survival_buyer": [round(v, 4) for v in traj.survival_buyer],
-            "survival_general_pop": [round(v, 4) for v in traj.survival_general_pop],
-            "income_tips_ladder": [round(v, 0) for v in traj.income_tips_ladder],
-            "income_optimal_spia": [round(v, 0) for v in traj.income_optimal_spia],
-            "income_full_spia": [round(v, 0) for v in traj.income_full_spia],
-            "income_ss_floor": [round(v, 0) for v in traj.income_ss_floor],
-        },
+        "trajectory": traj_dict,
     }
 
 
@@ -146,25 +154,25 @@ def _build_social_security_section() -> dict[str, Any]:
         pia_annual_real=30_000.0, real_rate=0.02, inflation_rate=0.0225, insurer_load=0.05
     )
     return {
-        "pia_annual_real": ss.pia_annual_real,
+        "pia_annual_real": round(ss.pia_annual_real),
         "real_rate": ss.real_rate,
         "insurer_load": ss.insurer_load,
         "claiming_options": [
             {
                 "claim_age": opt.claim_age,
                 "benefit_factor": opt.benefit_factor,
-                "annual_real_benefit": round(opt.annual_real_benefit, 0),
-                "pv_at_62_general_pop": round(opt.pv_at_62_general_pop, 0),
-                "pv_at_62_healthy": round(opt.pv_at_62_healthy, 0),
-                "pv_at_62_female": round(opt.pv_at_62_female, 0),
-                "cumulative_real_at_85": round(opt.cumulative_real_at_85, 0),
-                "cumulative_real_at_90": round(opt.cumulative_real_at_90, 0),
+                "annual_real_benefit": round(opt.annual_real_benefit),
+                "pv_at_62_general_pop": round(opt.pv_at_62_general_pop),
+                "pv_at_62_healthy": round(opt.pv_at_62_healthy),
+                "pv_at_62_female": round(opt.pv_at_62_female),
+                "cumulative_real_at_85": round(opt.cumulative_real_at_85),
+                "cumulative_real_at_90": round(opt.cumulative_real_at_90),
             }
             for opt in ss.claiming_options
         ],
         "bridge_67_to_70": {
-            "bridge_tips_cost_at_67": round(ss.bridge_tips_cost_at_67, 0),
-            "extra_annual_real_benefit": round(ss.extra_annual_real_benefit, 0),
+            "bridge_tips_cost_at_67": round(ss.bridge_tips_cost_at_67),
+            "extra_annual_real_benefit": round(ss.extra_annual_real_benefit),
             "implied_real_payout_rate_on_bridge_67": round(ss.implied_real_payout_rate_on_bridge_67, 5),
             "implied_immediate_real_payout_rate_at_70": round(ss.implied_immediate_real_payout_rate_at_70, 5),
             "private_real_spia_payout_rate_at_70": round(ss.private_real_spia_payout_rate_at_70, 5),
@@ -177,6 +185,32 @@ def _build_social_security_section() -> dict[str, Any]:
             "breakeven_age_real": round(ss.breakeven_age_real, 2),
             "breakeven_age_pv": round(ss.breakeven_age_pv, 2),
         },
+    }
+
+
+def _build_early_retirement_bridge_section() -> dict[str, Any]:
+    early_preset = get_preset("early_retiree_50")
+    br = evaluate_early_retirement_bridge(early_preset.parameters)
+    if br is None:
+        raise ValueError("early_retiree_50 must have purchase_age < ss_start_age")
+    return {
+        "preset_id": early_preset.id,
+        "purchase_age": br.purchase_age,
+        "ss_start_age": br.ss_start_age,
+        "bridge_years": br.bridge_years,
+        "bridge_annual_real": round(br.bridge_annual_real),
+        "tips_bridge_cost": round(br.tips_bridge_cost),
+        "tips_bridge_payout_rate": round(br.tips_bridge_payout_rate, 6),
+        "period_certain_spia_cost": round(br.period_certain_spia_cost),
+        "period_certain_payout_rate": round(br.period_certain_payout_rate, 6),
+        "period_certain_cost_diff": round(br.period_certain_cost_diff),
+        "period_certain_mortality_credit_bps": round(br.period_certain_mortality_credit_bps, 2),
+        "temp_life_gross_payout_rate": round(br.temp_life_gross_payout_rate, 6),
+        "temp_life_net_payout_rate": round(br.temp_life_net_payout_rate, 6),
+        "temp_life_mortality_credit_bps": round(br.temp_life_mortality_credit_bps, 1),
+        "temp_life_cum_mortality_prob": round(br.temp_life_cum_mortality_prob, 4),
+        "remaining_investable_wealth": round(br.remaining_investable_wealth),
+        "bridge_share_of_wealth": round(br.bridge_share_of_wealth, 4),
     }
 
 
@@ -195,7 +229,7 @@ def _build_health_sweep_section() -> dict[str, Any]:
 
 
 def build_spia_bundle(*, generated_utc: str | None = None) -> dict[str, Any]:
-    """Assemble and contract-validate the complete deterministic Study 03 JSON bundle (< 60 KB)."""
+    """Assemble and contract-validate the complete deterministic Study 03 JSON bundle (< 72 KB)."""
     timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if generated_utc is None else generated_utc
     anc = DEFAULT_MORTALITY_ANCHORS
     baseline_preset = get_preset("healthy_retiree_65")
@@ -206,21 +240,22 @@ def build_spia_bundle(*, generated_utc: str | None = None) -> dict[str, Any]:
             "title": "Why Almost Nobody Buys Annuities",
             "subtitle": (
                 "Mortality credits, adverse selection, Social Security as a public SPIA, "
-                "and why rational retirees stop far short of full annuitization."
+                "early-retirement bridges, and why rational retirees stop short of full annuitization."
             ),
             "domain": "Longevity Insurance & Public Finance",
             "schema_version": SPIA_SCHEMA_VERSION,
             "generated_utc": timestamp,
             "methodology": {
                 "mortality_model": (
-                    "Piecewise log-linear (local Gompertz) interpolation across 13 verified 5-year "
-                    "anchors (ages 55–115) from SSA 2023 Period Life Tables and SOA 2012 IAM Basic "
-                    "voluntary annuitant tables, scaled via proportional hazards q' = 1 - (1 - q)^h."
+                    "Piecewise log-linear (local Gompertz) interpolation across 16 verified 5-year "
+                    "anchors (ages 40–115) from SSA 2023 Period Life Tables and SOA 2012 IAM Basic "
+                    "voluntary annuitant tables, scaled via proportional hazards q' = 1 - (1 - q)^h "
+                    "across [0.25, 3.50]."
                 ),
                 "pricing_model": (
                     "Monthly-equivalent mid-year actuarial PV discounting at real TIPS rate r_real "
                     "with Fisher-consistent COLA adjustment ((1+cola)/(1+pi))^t, period-certain "
-                    "guarantees, and explicit insurer load over annuitant-pool pricing."
+                    "guarantees, pre-SS TIPS vs. period-certain bridge pricing, and insurer load."
                 ),
                 "mwr_decomposition": (
                     "Exact additive Money's Worth Ratio bridge: 1.000 + load_wedge + "
@@ -228,17 +263,17 @@ def build_spia_bundle(*, generated_utc: str | None = None) -> dict[str, Any]:
                 ),
                 "social_security_model": (
                     "Exact statutory SSA 1960+ rules (FRA 67, -30% at 62, +8%/yr real DRC to 124% "
-                    "at 70) valuing the 67->70 TIPS bridge against private age-70 real SPIAs."
+                    "at 70) with time-varying SS start age (62–70) and pre-SS early-retirement bridges."
                 ),
                 "utility_model": (
-                    "Scale-normalized CRRA lifecycle expected utility with Yaari Euler liquid "
-                    "drawdown, Lockwood warm-glow bequests, late-life uninsured LTC shock risk, "
-                    "and symmetric 3-state inflation risk on nominal contracts."
+                    "Target-anchored two-curvature CRRA utility with exact risk-neutral linear limit "
+                    "(gamma = 0), Yaari Euler drawdown, Lockwood warm-glow bequests, explicit HHS ASPE "
+                    "LTC probability and dollar care bills, and 3-state nominal inflation uncertainty."
                 ),
                 "validation_model": (
-                    "2,000-draw paired longevity + correlated 60/40 equity/bond + AR(1) CPI Monte "
-                    "Carlo summarized via 90% credible intervals, plus out-of-sample Brier score "
-                    "and log-loss calibration for age-90 survival and portfolio shortfall."
+                    "2,000-draw paired longevity + correlated equity/bond + AR(1) CPI Monte Carlo "
+                    "across 5 strategies summarized via 90% credible intervals, plus out-of-sample "
+                    "Brier score and log-loss calibration for age-90 survival and portfolio shortfall."
                 ),
             },
             "mortality_table_anchors": {
@@ -268,6 +303,7 @@ def build_spia_bundle(*, generated_utc: str | None = None) -> dict[str, Any]:
             for step in build_puzzle_waterfall()
         ],
         "social_security_bridge": _build_social_security_section(),
+        "early_retirement_bridge": _build_early_retirement_bridge_section(),
         "health_sweep": _build_health_sweep_section(),
         "validation": evaluate_spia_validation(baseline_preset.parameters),
         "product_landscape": build_product_landscape(),

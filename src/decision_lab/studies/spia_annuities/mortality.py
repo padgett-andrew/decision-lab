@@ -9,21 +9,24 @@ from typing import Literal
 Sex = Literal["male", "female", "unisex"]
 MortalityBasis = Literal["general_pop", "annuitant"]
 
-MIN_TABLE_AGE = 55
+MIN_TABLE_AGE = 40
 MAX_PURCHASE_AGE = 80
 TERMINAL_AGE = 115
-MIN_HEALTH_MULT = 0.50
-MAX_HEALTH_MULT = 2.00
+MIN_HEALTH_MULT = 0.25
+MAX_HEALTH_MULT = 3.50
 HALF = 0.5
 AGE_85 = 85
 AGE_90 = 90
 AGE_95 = 95
 
 MORTALITY_SOURCE_LABEL = "SSA 2023 Period Life Table (2026 TR) & SOA 2012 IAM Basic (IDs 2581/2582)"
-ANCHOR_AGES: tuple[int, ...] = (55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115)
+ANCHOR_AGES: tuple[int, ...] = (40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115)
 
 # Verified SSA 2023 Period Life Table (2026 Trustees Report) single-year death probabilities q_x
 SSA_MALE_QX_ANCHORS: tuple[float, ...] = (
+    0.003115,
+    0.003931,
+    0.005126,
     0.007491,
     0.011337,
     0.016455,
@@ -39,6 +42,9 @@ SSA_MALE_QX_ANCHORS: tuple[float, ...] = (
     0.762319,
 )
 SSA_FEMALE_QX_ANCHORS: tuple[float, ...] = (
+    0.001643,
+    0.002187,
+    0.003030,
     0.004532,
     0.006923,
     0.010188,
@@ -56,6 +62,9 @@ SSA_FEMALE_QX_ANCHORS: tuple[float, ...] = (
 
 # Verified SOA 2012 IAM Basic (unloaded voluntary annuitant experience, Table IDs 2581/2582) q_x
 IAM_2012_BASIC_MALE_QX_ANCHORS: tuple[float, ...] = (
+    0.000955,
+    0.001355,
+    0.002285,
     0.003616,
     0.005662,
     0.009007,
@@ -71,6 +80,9 @@ IAM_2012_BASIC_MALE_QX_ANCHORS: tuple[float, ...] = (
     0.400000,
 )
 IAM_2012_BASIC_FEMALE_QX_ANCHORS: tuple[float, ...] = (
+    0.000613,
+    0.000866,
+    0.001290,
     0.002166,
     0.003844,
     0.006829,
