@@ -18,7 +18,7 @@ from decision_lab.studies.spia_annuities import export_spia_bundle
 from tests.helpers import reject_non_finite
 
 SCHEMA_PATH = SCHEMAS_DIR / SPIA_SCHEMA_FILENAME
-MAX_BUNDLE_BYTES = 56_320  # 55 KB ceiling
+MAX_BUNDLE_BYTES = 61_440  # 60 KB ceiling
 
 
 def test_spia_web_bundle_conforms_to_versioned_json_schema_offline(tmp_path: Path) -> None:
@@ -48,6 +48,10 @@ def test_spia_web_bundle_conforms_to_versioned_json_schema_offline(tmp_path: Pat
     assert len(parsed.presets) == 6
     assert len(parsed.puzzle_waterfall) == 6
     assert len(parsed.social_security_bridge.claiming_options) == 3
+    assert len(parsed.product_landscape.payoff_curve.sp500_total_return) == 41
+    assert len(parsed.product_landscape.historical_backtest.strategies) == 4
+    assert len(parsed.product_landscape.market_sales_mix.segments) == 7
+    assert len(parsed.product_landscape.products) == 6
 
     # Default generated_utc emits ISO-8601 UTC ending with 'Z'
     out_live = tmp_path / "decision-lab-spia-live.json"
@@ -65,6 +69,16 @@ def test_spia_web_bundle_conforms_to_versioned_json_schema_offline(tmp_path: Pat
     bad_cit["presets"][0]["citation_ids"].append("nonexistent_citation")
     with pytest.raises(ValueError, match="Unknown citation IDs"):
         SpiaWebBundle.model_validate(bad_cit)
+
+    bad_prod_cit = json.loads(raw1)
+    bad_prod_cit["product_landscape"]["products"][0]["citation_ids"].append("missing_ref")
+    with pytest.raises(ValueError, match="Unknown citation IDs"):
+        SpiaWebBundle.model_validate(bad_prod_cit)
+
+    bad_payoff = json.loads(raw1)
+    bad_payoff["product_landscape"]["payoff_curve"]["fia_0_floor"].pop()
+    with pytest.raises(ValueError, match="at least 41 items"):
+        SpiaWebBundle.model_validate(bad_payoff)
 
     bad_sweep = json.loads(raw1)
     bad_sweep["health_sweep"]["by_preset"]["healthy_retiree_65"]["mwr_buyer"].pop()

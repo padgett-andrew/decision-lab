@@ -19,6 +19,7 @@ from decision_lab.studies.spia_annuities.citations import (
 from decision_lab.studies.spia_annuities.models import price_spia
 from decision_lab.studies.spia_annuities.mortality import DEFAULT_MORTALITY_ANCHORS
 from decision_lab.studies.spia_annuities.presets import PRESETS, SpiaPreset, get_preset
+from decision_lab.studies.spia_annuities.product_landscape import build_product_landscape
 from decision_lab.studies.spia_annuities.social_security import evaluate_social_security_bridge
 from decision_lab.studies.spia_annuities.strategies import (
     HEALTH_SWEEP_GRID,
@@ -194,7 +195,7 @@ def _build_health_sweep_section() -> dict[str, Any]:
 
 
 def build_spia_bundle(*, generated_utc: str | None = None) -> dict[str, Any]:
-    """Assemble and contract-validate the complete deterministic Study 03 JSON bundle (< 55 KB)."""
+    """Assemble and contract-validate the complete deterministic Study 03 JSON bundle (< 60 KB)."""
     timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if generated_utc is None else generated_utc
     anc = DEFAULT_MORTALITY_ANCHORS
     baseline_preset = get_preset("healthy_retiree_65")
@@ -269,6 +270,7 @@ def build_spia_bundle(*, generated_utc: str | None = None) -> dict[str, Any]:
         "social_security_bridge": _build_social_security_section(),
         "health_sweep": _build_health_sweep_section(),
         "validation": evaluate_spia_validation(baseline_preset.parameters),
+        "product_landscape": build_product_landscape(),
     }
     SpiaWebBundle.model_validate(payload)
     return payload

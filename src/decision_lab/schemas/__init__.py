@@ -27,6 +27,7 @@ from decision_lab.schemas.spia_annuities import (
     SPIA_SCHEMA_VERSION,
     SpiaWebBundle,
 )
+from decision_lab.schemas.spia_product_landscape import ProductLandscapeSection
 
 __all__ = [
     "JSON_SCHEMA_DRAFT",
@@ -34,6 +35,7 @@ __all__ = [
     "NFL_SCHEMA_ID",
     "NFL_SCHEMA_VERSION",
     "NflWebBundle",
+    "ProductLandscapeSection",
     "SCHEMA_CONTRACTS",
     "SCHEMAS_DIR",
     "SCREENING_SCHEMA_FILENAME",

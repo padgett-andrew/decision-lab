@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from decision_lab.schemas.base import StrictSchemaModel
+from decision_lab.schemas.spia_product_landscape import ProductLandscapeSection
 
 SPIA_SCHEMA_VERSION: Literal["1.0.0"] = "1.0.0"
 SPIA_SCHEMA_ID = "https://apadgett.com/schemas/decision-lab/spia-annuities.v1.schema.json"
@@ -331,17 +332,27 @@ class SpiaWebBundle(StrictSchemaModel):
     social_security_bridge: SocialSecurityBridgeSection
     health_sweep: HealthSweepSection
     validation: SpiaValidationSection
+    product_landscape: ProductLandscapeSection
+
+    def _check_citations(self, label: str, ids: list[str], known: set[str]) -> None:
+        missing = [cid for cid in ids if cid not in known]
+        if missing:
+            raise ValueError(f"Unknown citation IDs in {label}: {missing}")
 
     @model_validator(mode="after")
     def _validate_referential_integrity(self) -> SpiaWebBundle:
         citation_ids = {c.id for c in self.meta.citations}
-        missing_method = [cid for cid in self.meta.methodology_citation_ids if cid not in citation_ids]
-        if missing_method:
-            raise ValueError(f"Unknown methodology citation IDs: {missing_method}")
+        self._check_citations("methodology", self.meta.methodology_citation_ids, citation_ids)
+        self._check_citations("product_landscape", self.product_landscape.citation_ids, citation_ids)
+        self._check_citations(
+            "product_landscape.market_sales_mix",
+            [self.product_landscape.market_sales_mix.citation_id],
+            citation_ids,
+        )
+        for product in self.product_landscape.products:
+            self._check_citations(f"product {product.id!r}", product.citation_ids, citation_ids)
         for preset in self.presets:
-            missing = [cid for cid in preset.citation_ids if cid not in citation_ids]
-            if missing:
-                raise ValueError(f"Unknown citation IDs in preset {preset.id!r}: {missing}")
+            self._check_citations(f"preset {preset.id!r}", preset.citation_ids, citation_ids)
             if preset.id not in self.health_sweep.by_preset:
                 raise ValueError(f"Preset {preset.id!r} missing from health_sweep.by_preset")
         return self

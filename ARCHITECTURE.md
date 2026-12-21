@@ -16,7 +16,7 @@ decision_lab.cli                  (Unified CLI: list, export-schemas, study subc
 
 ## Key Structural Boundaries
 - **Study independence:** `decision_lab.studies.nfl_fourth_down`, `decision_lab.studies.screening_thresholds`, and `decision_lab.studies.spia_annuities` cannot import one another. Shared logic belongs in `src/decision_lab/core/`.
-- **Pure computation vs. I/O:** `src/decision_lab/core/` and all study `models`, `mortality`, `social_security`, `lifecycle`, `strategies`, `calibration`, and `validation` modules operate strictly on in-memory NumPy/pandas inputs. Network fetches (`urllib`), DuckDB `read_parquet($1)` queries, and versioned JSON+NPZ model artifact persistence (`models.json` + `models.npz`) live exclusively in `ingest/` (`src/decision_lab/studies/nfl_fourth_down/ingest/datasets.py`) or `export/`.
+- **Pure computation vs. I/O:** `src/decision_lab/core/` and all study `models`, `mortality`, `social_security`, `lifecycle`, `strategies`, `calibration`, `validation`, and `product_landscape` modules operate strictly on in-memory NumPy/pandas inputs. Network fetches (`urllib`), DuckDB `read_parquet($1)` queries, and versioned JSON+NPZ model artifact persistence (`models.json` + `models.npz`) live exclusively in `ingest/` (`src/decision_lab/studies/nfl_fourth_down/ingest/datasets.py`) or `export/`.
 - **Parameterized I/O:** DuckDB queries pass parquet path lists as bound parameters (`read_parquet($1, union_by_name=true)`); HTTP fetches enforce `https://` scheme validation before opening sockets.
 
 ## Cross-Repo Schema Contracts (`decision-lab` -> `apadgett-com`)
