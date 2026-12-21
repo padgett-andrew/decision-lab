@@ -21,6 +21,12 @@ from decision_lab.schemas.screening_thresholds import (
     SCREENING_SCHEMA_VERSION,
     ScreeningWebBundle,
 )
+from decision_lab.schemas.spia_annuities import (
+    SPIA_SCHEMA_FILENAME,
+    SPIA_SCHEMA_ID,
+    SPIA_SCHEMA_VERSION,
+    SpiaWebBundle,
+)
 
 __all__ = [
     "JSON_SCHEMA_DRAFT",
@@ -33,8 +39,12 @@ __all__ = [
     "SCREENING_SCHEMA_FILENAME",
     "SCREENING_SCHEMA_ID",
     "SCREENING_SCHEMA_VERSION",
+    "SPIA_SCHEMA_FILENAME",
+    "SPIA_SCHEMA_ID",
+    "SPIA_SCHEMA_VERSION",
     "SchemaContract",
     "ScreeningWebBundle",
+    "SpiaWebBundle",
     "StrictSchemaModel",
     "build_contract_json_schema",
     "export_all_schemas",
