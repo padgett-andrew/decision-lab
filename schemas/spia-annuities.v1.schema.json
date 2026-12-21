@@ -39,6 +39,21 @@
           "title": "Income Tips Ladder",
           "type": "array"
         },
+        "income_pre_ss_bridge": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Income Pre Ss Bridge"
+        },
         "income_optimal_spia": {
           "items": {
             "type": "number"
@@ -120,6 +135,121 @@
         "observed_rate"
       ],
       "title": "CalibrationScoreRow",
+      "type": "object"
+    },
+    "EarlyRetirementBridgeSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "preset_id": {
+          "title": "Preset Id",
+          "type": "string"
+        },
+        "purchase_age": {
+          "maximum": 69,
+          "minimum": 40,
+          "title": "Purchase Age",
+          "type": "integer"
+        },
+        "ss_start_age": {
+          "maximum": 70,
+          "minimum": 62,
+          "title": "Ss Start Age",
+          "type": "integer"
+        },
+        "bridge_years": {
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Bridge Years",
+          "type": "integer"
+        },
+        "bridge_annual_real": {
+          "exclusiveMinimum": 0.0,
+          "title": "Bridge Annual Real",
+          "type": "number"
+        },
+        "tips_bridge_cost": {
+          "exclusiveMinimum": 0.0,
+          "title": "Tips Bridge Cost",
+          "type": "number"
+        },
+        "tips_bridge_payout_rate": {
+          "exclusiveMinimum": 0.0,
+          "title": "Tips Bridge Payout Rate",
+          "type": "number"
+        },
+        "period_certain_spia_cost": {
+          "exclusiveMinimum": 0.0,
+          "title": "Period Certain Spia Cost",
+          "type": "number"
+        },
+        "period_certain_payout_rate": {
+          "exclusiveMinimum": 0.0,
+          "title": "Period Certain Payout Rate",
+          "type": "number"
+        },
+        "period_certain_cost_diff": {
+          "title": "Period Certain Cost Diff",
+          "type": "number"
+        },
+        "period_certain_mortality_credit_bps": {
+          "maximum": 0.0,
+          "minimum": 0.0,
+          "title": "Period Certain Mortality Credit Bps",
+          "type": "number"
+        },
+        "temp_life_gross_payout_rate": {
+          "exclusiveMinimum": 0.0,
+          "title": "Temp Life Gross Payout Rate",
+          "type": "number"
+        },
+        "temp_life_net_payout_rate": {
+          "exclusiveMinimum": 0.0,
+          "title": "Temp Life Net Payout Rate",
+          "type": "number"
+        },
+        "temp_life_mortality_credit_bps": {
+          "minimum": 0.0,
+          "title": "Temp Life Mortality Credit Bps",
+          "type": "number"
+        },
+        "temp_life_cum_mortality_prob": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Temp Life Cum Mortality Prob",
+          "type": "number"
+        },
+        "remaining_investable_wealth": {
+          "minimum": 0.0,
+          "title": "Remaining Investable Wealth",
+          "type": "number"
+        },
+        "bridge_share_of_wealth": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Bridge Share Of Wealth",
+          "type": "number"
+        }
+      },
+      "required": [
+        "preset_id",
+        "purchase_age",
+        "ss_start_age",
+        "bridge_years",
+        "bridge_annual_real",
+        "tips_bridge_cost",
+        "tips_bridge_payout_rate",
+        "period_certain_spia_cost",
+        "period_certain_payout_rate",
+        "period_certain_cost_diff",
+        "period_certain_mortality_credit_bps",
+        "temp_life_gross_payout_rate",
+        "temp_life_net_payout_rate",
+        "temp_life_mortality_credit_bps",
+        "temp_life_cum_mortality_prob",
+        "remaining_investable_wealth",
+        "bridge_share_of_wealth"
+      ],
+      "title": "EarlyRetirementBridgeSummary",
       "type": "object"
     },
     "HealthSweepSection": {
@@ -467,7 +597,9 @@
       "properties": {
         "strategy_id": {
           "enum": [
+            "equities_100",
             "self_insure_60_40",
+            "pre_ss_bridge",
             "tips_ladder",
             "optimal_partial_spia",
             "full_spia"
@@ -1363,8 +1495,8 @@
           "items": {
             "$ref": "#/$defs/StrategyComparisonRow"
           },
-          "maxItems": 4,
-          "minItems": 4,
+          "maxItems": 5,
+          "minItems": 5,
           "title": "Strategies",
           "type": "array"
         },
@@ -1393,7 +1525,7 @@
       "properties": {
         "purchase_age": {
           "maximum": 80,
-          "minimum": 55,
+          "minimum": 40,
           "title": "Purchase Age",
           "type": "integer"
         },
@@ -1407,14 +1539,28 @@
           "type": "string"
         },
         "wealth": {
-          "exclusiveMinimum": 0.0,
+          "maximum": 10000000.0,
+          "minimum": 100000.0,
           "title": "Wealth",
           "type": "number"
         },
+        "target_annual_spending": {
+          "maximum": 300000.0,
+          "minimum": 25000.0,
+          "title": "Target Annual Spending",
+          "type": "number"
+        },
         "ss_annual_real": {
+          "maximum": 100000.0,
           "minimum": 0.0,
           "title": "Ss Annual Real",
           "type": "number"
+        },
+        "ss_start_age": {
+          "maximum": 70,
+          "minimum": 62,
+          "title": "Ss Start Age",
+          "type": "integer"
         },
         "real_rate": {
           "maximum": 0.08,
@@ -1450,14 +1596,14 @@
           "type": "integer"
         },
         "health_multiplier": {
-          "maximum": 2.0,
-          "minimum": 0.5,
+          "maximum": 3.5,
+          "minimum": 0.25,
           "title": "Health Multiplier",
           "type": "number"
         },
         "risk_aversion": {
           "maximum": 8.0,
-          "minimum": 1.0,
+          "minimum": 0.0,
           "title": "Risk Aversion",
           "type": "number"
         },
@@ -1467,10 +1613,16 @@
           "title": "Bequest Strength",
           "type": "number"
         },
-        "liquidity_shock_share": {
-          "maximum": 0.5,
+        "ltc_shock_prob": {
+          "maximum": 0.8,
           "minimum": 0.0,
-          "title": "Liquidity Shock Share",
+          "title": "Ltc Shock Prob",
+          "type": "number"
+        },
+        "ltc_shock_cost": {
+          "maximum": 500000.0,
+          "minimum": 0.0,
+          "title": "Ltc Shock Cost",
           "type": "number"
         },
         "planning_age": {
@@ -1484,7 +1636,9 @@
         "purchase_age",
         "sex",
         "wealth",
+        "target_annual_spending",
         "ss_annual_real",
+        "ss_start_age",
         "real_rate",
         "inflation_rate",
         "insurer_load",
@@ -1493,7 +1647,8 @@
         "health_multiplier",
         "risk_aversion",
         "bequest_strength",
-        "liquidity_shock_share",
+        "ltc_shock_prob",
+        "ltc_shock_cost",
         "planning_age"
       ],
       "title": "SpiaPresetParameters",
@@ -1568,12 +1723,12 @@
           "type": "number"
         },
         "breakeven_real_age": {
-          "exclusiveMinimum": 55.0,
+          "exclusiveMinimum": 40.0,
           "title": "Breakeven Real Age",
           "type": "number"
         },
         "breakeven_pv_age": {
-          "exclusiveMinimum": 55.0,
+          "exclusiveMinimum": 40.0,
           "title": "Breakeven Pv Age",
           "type": "number"
         },
@@ -1655,8 +1810,8 @@
           "items": {
             "$ref": "#/$defs/MonteCarloStrategyRow"
           },
-          "maxItems": 4,
-          "minItems": 4,
+          "maxItems": 5,
+          "minItems": 5,
           "title": "Strategy Outcomes",
           "type": "array"
         },
@@ -1691,7 +1846,9 @@
       "properties": {
         "strategy_id": {
           "enum": [
+            "equities_100",
             "self_insure_60_40",
+            "pre_ss_bridge",
             "tips_ladder",
             "optimal_partial_spia",
             "full_spia"
@@ -1743,7 +1900,7 @@
           "anyOf": [
             {
               "maximum": 115,
-              "minimum": 55,
+              "minimum": 40,
               "type": "integer"
             },
             {
@@ -1867,6 +2024,9 @@
     "social_security_bridge": {
       "$ref": "#/$defs/SocialSecurityBridgeSection"
     },
+    "early_retirement_bridge": {
+      "$ref": "#/$defs/EarlyRetirementBridgeSummary"
+    },
     "health_sweep": {
       "$ref": "#/$defs/HealthSweepSection"
     },
@@ -1882,6 +2042,7 @@
     "presets",
     "puzzle_waterfall",
     "social_security_bridge",
+    "early_retirement_bridge",
     "health_sweep",
     "validation",
     "product_landscape"

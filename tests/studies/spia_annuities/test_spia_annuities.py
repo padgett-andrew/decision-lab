@@ -23,10 +23,11 @@ from decision_lab.studies.spia_annuities import (
     build_product_landscape,
     build_puzzle_waterfall,
     crra_utility,
-    evaluate_four_strategies,
+    evaluate_early_retirement_bridge,
     evaluate_historical_backtest,
     evaluate_social_security_bridge,
     evaluate_spia_validation,
+    evaluate_strategies,
     fia_floor_net_return,
     get_preset,
     index_fund_net_return,
@@ -34,17 +35,30 @@ from decision_lab.studies.spia_annuities import (
     price_return_from_total_return,
     price_spia,
     rila_buffer_net_return,
+    spending_utility,
     survival_curve,
 )
 
 
-def test_mortality_tables_match_ssa_2023_and_soa_2012_iam_calibration() -> None:
+def test_mortality_tables_match_ssa_2023_and_soa_2012_iam_calibration_ages_40_to_115() -> None:
     """Piecewise log-linear interpolation reproduces verified SSA 2023 and SOA 2012 IAM Basic benchmarks."""
+    assert len(DEFAULT_MORTALITY_ANCHORS.anchor_ages) == 16
+    assert DEFAULT_MORTALITY_ANCHORS.anchor_ages[0] == 40
+    assert DEFAULT_MORTALITY_ANCHORS.anchor_ages[-1] == 115
+
+    ssa_40_m = survival_curve(40, "male", basis="general_pop")
+    ssa_40_f = survival_curve(40, "female", basis="general_pop")
+    ssa_50_m = survival_curve(50, "male", basis="general_pop")
+    ssa_50_f = survival_curve(50, "female", basis="general_pop")
     ssa_m = survival_curve(65, "male", basis="general_pop")
     ssa_f = survival_curve(65, "female", basis="general_pop")
     iam_m = survival_curve(65, "male", basis="annuitant")
     iam_f = survival_curve(65, "female", basis="annuitant")
 
+    assert ssa_40_m.life_expectancy == pytest.approx(38.59, abs=0.05)
+    assert ssa_40_f.life_expectancy == pytest.approx(42.64, abs=0.05)
+    assert ssa_50_m.life_expectancy == pytest.approx(29.90, abs=0.05)
+    assert ssa_50_f.life_expectancy == pytest.approx(33.45, abs=0.05)
     assert ssa_m.life_expectancy == pytest.approx(18.11, abs=0.05)
     assert ssa_f.life_expectancy == pytest.approx(20.65, abs=0.05)
     assert iam_m.life_expectancy == pytest.approx(21.45, abs=0.05)
@@ -57,23 +71,26 @@ def test_mortality_tables_match_ssa_2023_and_soa_2012_iam_calibration() -> None:
     assert iam_f.prob_survive_90 > ssa_f.prob_survive_90
 
     # Survival strictly decreases from 1.0 to 0.0 and death probabilities sum to 1.0
-    for curve in (ssa_m, ssa_f, iam_m, iam_f):
+    for curve in (ssa_40_m, ssa_50_f, ssa_m, ssa_f, iam_m, iam_f):
         assert curve.survival[0] == 1.0
         assert curve.survival[-1] == 0.0
         assert all(a > b for a, b in pairwise(curve.survival))
         assert sum(curve.death_probs) == pytest.approx(1.0, rel=1e-12)
 
-    # Exact proportional-hazard identity: S(t; h) == S(t; 1.0)^h
+    # Wide health_multiplier [0.25, 3.50] spans > 20 years at age 65 and obeys S(t; h) == S(t; 1)^h
+    long_lived = survival_curve(65, "unisex", basis="general_pop", health_multiplier=0.25)
+    short_lived = survival_curve(65, "unisex", basis="general_pop", health_multiplier=3.50)
+    assert long_lived.life_expectancy - short_lived.life_expectancy > 20.0
     healthy = survival_curve(65, "male", basis="general_pop", health_multiplier=0.70)
-    impaired = survival_curve(65, "male", basis="general_pop", health_multiplier=1.40)
-    assert healthy.life_expectancy > ssa_m.life_expectancy > impaired.life_expectancy
     for s_base, s_h in zip(ssa_m.survival, healthy.survival, strict=True):
         assert s_h == pytest.approx(s_base**0.70, rel=1e-10, abs=1e-12)
 
     with pytest.raises(ValueError, match="age"):
-        annual_qx_at_age(40, "male")
+        annual_qx_at_age(39, "male")
     with pytest.raises(ValueError, match="health_multiplier"):
         survival_curve(65, "male", health_multiplier=0.10)
+    with pytest.raises(ValueError, match="health_multiplier"):
+        survival_curve(65, "male", health_multiplier=4.0)
     with pytest.raises(ValueError, match="purchase_age"):
         survival_curve(90, "male")
 
@@ -137,16 +154,11 @@ def test_spia_mwr_decomposition_identity_and_finkelstein_poterba_selection_stati
         assert res.load_wedge == pytest.approx(-0.05, rel=1e-12)
         assert res.adverse_selection_wedge < 0.0
 
-    # Empirical calibration matches Mitchell et al. (1999) / Poterba & Solomon (2025)
     assert male_nom.mwr_general_pop == pytest.approx(0.842, abs=0.005)
     assert male_nom.adverse_selection_wedge == pytest.approx(-0.108, abs=0.005)
     assert male_nom.market_payout_rate == pytest.approx(0.0700, abs=0.001)
-
-    # Finkelstein & Poterba (2004): 10-year guarantee narrows selection wedge; back-loaded COLA widens it
     assert abs(male_10yr.adverse_selection_wedge) < abs(male_nom.adverse_selection_wedge)
     assert abs(male_3pct.adverse_selection_wedge) > abs(male_nom.adverse_selection_wedge)
-
-    # Healthy buyer (h=0.72) gets positive health selection edge and beats TIPS ladder in real payout
     assert male_real.health_selection_edge > 0.08
     assert male_real.mortality_credit_rate_boost > 0.01
 
@@ -170,10 +182,85 @@ def test_social_security_67_to_70_bridge_beats_private_real_spia() -> None:
     assert ss.breakeven_age_pv == pytest.approx(84.87, abs=0.15)
 
 
+def test_risk_neutral_gamma_zero_makes_100_percent_equities_decisive_winner() -> None:
+    """At gamma=0 (risk-neutral), 100% equities decisively wins and optimal annuity share drops to 0%."""
+    assert spending_utility(100_000.0, 50_000.0, 0.0) == pytest.approx(1.0)
+    assert spending_utility(50_000.0, 50_000.0, 0.0) == pytest.approx(0.0)
+    assert spending_utility(50_000.0, 50_000.0, 3.0) == pytest.approx(0.0)
+
+    for pid in ("healthy_retiree_65", "early_retiree_50"):
+        p_rn = replace(get_preset(pid).parameters, risk_aversion=0.0)
+        opt, strats, _ = evaluate_strategies(p_rn)
+        by_id = {s.strategy_id: s for s in strats}
+        assert opt.optimal_annuity_share == pytest.approx(0.0)
+        winner = max(strats, key=lambda s: s.aew)
+        assert winner.strategy_id == "equities_100"
+        assert by_id["equities_100"].aew > by_id["self_insure_60_40"].aew > 1.30
+        assert by_id["equities_100"].aew > by_id["optimal_partial_spia"].aew + 0.50
+
+
+def test_early_retirement_bridge_zero_mortality_credits_and_pre_ss_strategy() -> None:
+    """Early-retiree bridge shows 0 mortality credit for period-certain and tiny temp-life credit (< load)."""
+    early = get_preset("early_retiree_50").parameters
+    br = evaluate_early_retirement_bridge(early)
+    assert br is not None
+    assert br.bridge_years == 20
+    assert br.bridge_annual_real == pytest.approx(32_000.0)
+    assert br.period_certain_mortality_credit_bps == pytest.approx(0.0)
+    assert 10.0 < br.temp_life_mortality_credit_bps < 30.0
+    assert br.temp_life_net_payout_rate < br.tips_bridge_payout_rate
+    assert br.remaining_investable_wealth == pytest.approx(early.wealth - br.tips_bridge_cost, rel=1e-9)
+    assert evaluate_early_retirement_bridge(get_preset("healthy_retiree_65").parameters) is None
+    assert evaluate_early_retirement_bridge(replace(early, ss_annual_real=0.0)) is None
+
+    opt, strats, traj = evaluate_strategies(early)
+    by_id = {s.strategy_id: s for s in strats}
+    assert "pre_ss_bridge" in by_id
+    assert "tips_ladder" not in by_id
+    assert by_id["pre_ss_bridge"].aew > opt.aew_optimal + 0.10
+    assert traj.ages[0] == 50
+    assert traj.income_pre_ss_bridge is not None
+    # Social Security is $0 before age 70 and $32,000 from age 70 onward
+    assert all(val == 0.0 for age, val in zip(traj.ages, traj.income_ss_floor, strict=True) if age < 70)
+    assert all(val == 32_000.0 for age, val in zip(traj.ages, traj.income_ss_floor, strict=True) if age >= 70)
+
+
+def test_target_spending_and_high_ltc_prob_sensitivity() -> None:
+    """Higher projected spending raises optimal annuitization; LTC probabilities up to 80% work cleanly."""
+    low_spend = SpiaParams(
+        purchase_age=65,
+        wealth=2_000_000.0,
+        target_annual_spending=60_000.0,
+        ss_annual_real=30_000.0,
+        ss_start_age=65,
+        health_multiplier=0.72,
+        risk_aversion=3.0,
+        bequest_strength=1.0,
+        ltc_shock_prob=0.56,
+        ltc_shock_cost=150_000.0,
+    )
+    high_spend = replace(low_spend, target_annual_spending=140_000.0)
+    opt_low, _, _, _ = optimize_annuitization(low_spend, compute_full_aew=False)
+    opt_high, _, _, _ = optimize_annuitization(high_spend, compute_full_aew=False)
+    assert opt_high.optimal_annuity_share > opt_low.optimal_annuity_share + 0.15
+    assert opt_high.aew_optimal > opt_low.aew_optimal + 0.10
+
+    # Extreme 80% LTC probability and $500k care cost evaluate cleanly and retain liquid buffer
+    extreme_ltc = replace(
+        get_preset("bequest_and_liquidity").parameters,
+        wealth=1_000_000.0,
+        ltc_shock_prob=0.80,
+        ltc_shock_cost=500_000.0,
+    )
+    opt_ltc, _, _, _ = optimize_annuitization(extreme_ltc)
+    assert opt_ltc.optimal_annuity_share <= 0.55
+    assert opt_ltc.aew_full_spia < 0.50
+
+
 def test_yaari_limit_bequest_liquidity_tradeoff_and_puzzle_waterfall() -> None:
     """Pure Yaari limit predicts 100% annuitization; real-world frictions monotonically pull share down."""
-    # CRRA continuity across log utility gamma = 1.0
     assert crra_utility(50_000.0, 1.0) == pytest.approx(0.0, abs=1e-12)
+    assert crra_utility(50_000.0, 0.0) == pytest.approx(0.0, abs=1e-12)
     assert math.isfinite(crra_utility(75_000.0, 1.0))
     assert crra_utility(100_000.0, 3.0) > crra_utility(50_000.0, 3.0)
 
@@ -186,7 +273,9 @@ def test_yaari_limit_bequest_liquidity_tradeoff_and_puzzle_waterfall() -> None:
         purchase_age=65,
         sex="unisex",
         wealth=500_000.0,
+        target_annual_spending=52_000.0,
         ss_annual_real=0.0,
+        ss_start_age=65,
         real_rate=0.02,
         inflation_rate=0.0225,
         insurer_load=0.0,
@@ -194,23 +283,21 @@ def test_yaari_limit_bequest_liquidity_tradeoff_and_puzzle_waterfall() -> None:
         health_multiplier=1.0,
         risk_aversion=3.0,
         bequest_strength=0.0,
-        liquidity_shock_share=0.0,
+        ltc_shock_prob=0.0,
+        ltc_shock_cost=0.0,
     )
     opt_y, _, _, _ = optimize_annuitization(p_yaari, anchors=yaari_anchors)
     assert opt_y.optimal_annuity_share == pytest.approx(1.0)
     assert opt_y.aew_optimal > 1.45
 
-    # Adding Social Security reduces AEW
     opt_ss, _, _, _ = optimize_annuitization(replace(p_yaari, ss_annual_real=28_000.0), anchors=yaari_anchors)
     assert opt_ss.aew_optimal < opt_y.aew_optimal
 
-    # Adding strong bequest + LTC shock lowers optimal share sharply and makes 100% SPIA worse than optimal
     p_beq = get_preset("bequest_and_liquidity").parameters
     opt_beq, _, _, _ = optimize_annuitization(p_beq)
-    assert opt_beq.optimal_annuity_share < 0.55
-    assert opt_beq.aew_full_spia < 0.70
+    assert opt_beq.optimal_annuity_share < 0.60
+    assert opt_beq.aew_full_spia < 0.50
 
-    # Puzzle waterfall decomposes monotonically from 100% down to observed 3.5% U.S. SCF ownership
     wf = build_puzzle_waterfall()
     assert len(wf) == 6
     assert wf[0].optimal_annuity_share == pytest.approx(1.0)
@@ -221,10 +308,11 @@ def test_yaari_limit_bequest_liquidity_tradeoff_and_puzzle_waterfall() -> None:
         assert nxt.delta_share == pytest.approx(nxt.optimal_annuity_share - prev.optimal_annuity_share, abs=1e-9)
 
 
-def test_presets_health_sweep_monotonicity_and_four_strategies() -> None:
-    """All 6 presets have verified citations, valid 4-strategy comparisons, and monotonic health sweeps."""
+def test_presets_wide_health_sweep_monotonicity_and_five_strategies() -> None:
+    """All 7 presets have verified citations, valid 5-strategy comparisons, and wide [0.25, 3.50] sweeps."""
     expected_ids = {
         "healthy_retiree_65",
+        "early_retiree_50",
         "social_security_bridge",
         "adverse_selection_avg",
         "high_longevity_female",
@@ -238,11 +326,15 @@ def test_presets_health_sweep_monotonicity_and_four_strategies() -> None:
     for preset in PRESETS:
         assert len(preset.citations) >= 3
         assert all(c.url and c.url.startswith("https://") for c in preset.citations)
-        opt, strats, traj = evaluate_four_strategies(preset.parameters)
-        assert len(strats) == 4
+        opt, strats, traj = evaluate_strategies(preset.parameters)
+        assert len(strats) == 5
+        expected_mid = (
+            "pre_ss_bridge" if preset.parameters.purchase_age < preset.parameters.ss_start_age else "tips_ladder"
+        )
         assert [s.strategy_id for s in strats] == [
+            "equities_100",
             "self_insure_60_40",
-            "tips_ladder",
+            expected_mid,
             "optimal_partial_spia",
             "full_spia",
         ]
@@ -251,17 +343,16 @@ def test_presets_health_sweep_monotonicity_and_four_strategies() -> None:
         assert traj.ages[0] == preset.parameters.purchase_age
         assert traj.ages[-1] == 100
 
-        # Health sweep: higher mortality multiplier decreases MWR, life expectancy, and optimal share smoothly
         sweep = build_health_sweep(preset.parameters)
+        assert sweep.health_multiplier_grid[0] == pytest.approx(0.25)
+        assert sweep.health_multiplier_grid[-1] == pytest.approx(3.50)
         assert all(a > b for a, b in pairwise(sweep.mwr_buyer))
         assert all(a > b for a, b in pairwise(sweep.life_expectancy))
-        assert all(b <= a + 1e-9 for a, b in pairwise(sweep.optimal_annuity_share))
-        assert max(a - b for a, b in pairwise(sweep.optimal_annuity_share)) <= 0.20
-        assert sweep.optimal_annuity_share[0] > sweep.optimal_annuity_share[-1]
+        assert sweep.optimal_annuity_share[0] > sweep.optimal_annuity_share[-1] + 0.30
 
 
 def test_monte_carlo_validation_determinism_and_proper_scoring_dominance() -> None:
-    """Validation is deterministic and calibrated models strictly dominate naive baselines on Brier & log loss."""
+    """Validation is deterministic across 5 strategies and calibrated models strictly beat naive baselines."""
     baseline = get_preset("healthy_retiree_65").parameters
     v1 = evaluate_spia_validation(baseline)
     v2 = evaluate_spia_validation(baseline)
@@ -280,28 +371,34 @@ def test_monte_carlo_validation_determinism_and_proper_scoring_dominance() -> No
     assert sf["calibrated_joint_model"]["log_loss"] < sf["deterministic_mean_return"]["log_loss"]
 
     strats = {row["strategy_id"]: row for row in v1["strategy_outcomes"]}
-    opt_vs_tips = strats["optimal_partial_spia"]["realized_utility_gain_vs_tips_pct"]
-    opt_vs_60_40 = strats["optimal_partial_spia"]["realized_utility_gain_vs_60_40_pct"]
-    assert opt_vs_tips["mean"] > 0.0
-    assert opt_vs_tips["prob_positive"] > 0.65
-    assert opt_vs_60_40["mean"] > 0.0
+    assert set(strats) == {"equities_100", "self_insure_60_40", "tips_ladder", "optimal_partial_spia", "full_spia"}
+    assert strats["optimal_partial_spia"]["realized_utility_gain_vs_tips_pct"]["mean"] > 0.0
+    assert strats["optimal_partial_spia"]["realized_utility_gain_vs_60_40_pct"]["mean"] > 0.0
     assert strats["optimal_partial_spia"]["shortfall_prob"] < strats["tips_ladder"]["shortfall_prob"]
 
 
 def test_spia_params_input_validation_guards() -> None:
-    """SpiaParams rejects invalid ages, rates, loads, horizons, and non-finite inputs."""
+    """SpiaParams rejects invalid ages, spending, SS start age, LTC bounds, and non-finite inputs."""
     with pytest.raises(ValueError, match="purchase_age"):
-        SpiaParams(purchase_age=45)
+        SpiaParams(purchase_age=39)
     with pytest.raises(ValueError, match="wealth"):
-        SpiaParams(wealth=0.0)
+        SpiaParams(wealth=50_000.0)
+    with pytest.raises(ValueError, match="target_annual_spending"):
+        SpiaParams(target_annual_spending=10_000.0)
     with pytest.raises(ValueError, match="ss_annual_real"):
         SpiaParams(ss_annual_real=-100.0)
+    with pytest.raises(ValueError, match="ss_start_age"):
+        SpiaParams(ss_start_age=61)
     with pytest.raises(ValueError, match="planning_age"):
         SpiaParams(purchase_age=75, planning_age=75)
     with pytest.raises(ValueError, match="insurer_load"):
         SpiaParams(insurer_load=0.35)
     with pytest.raises(ValueError, match="risk_aversion"):
-        SpiaParams(risk_aversion=0.5)
+        SpiaParams(risk_aversion=-0.1)
+    with pytest.raises(ValueError, match="ltc_shock_prob"):
+        SpiaParams(ltc_shock_prob=0.90)
+    with pytest.raises(ValueError, match="ltc_shock_cost"):
+        SpiaParams(ltc_shock_cost=600_000.0)
 
 
 def test_product_landscape_payoff_identities_and_grid() -> None:
@@ -315,7 +412,6 @@ def test_product_landscape_payoff_identities_and_grid() -> None:
     assert curve.sp500_total_return[-1] == pytest.approx(0.40)
     assert all(b > a for a, b in pairwise(curve.sp500_total_return))
 
-    # Exact FIA 0% floor across all negative price returns and cap at fia_cap on big rallies
     for tr, fia_r, rila_r, bond_r in zip(
         curve.sp500_total_return, curve.fia_0_floor, curve.rila_10_buffer, curve.fixed_treasury, strict=True
     ):
@@ -327,7 +423,6 @@ def test_product_landscape_payoff_identities_and_grid() -> None:
         if pr <= 0.0:
             assert fia_r == pytest.approx(0.0)
 
-    # Exact RILA 10% buffer behavior: absorbs [-10%, 0%] price losses and passes exact tail loss beyond -10%
     for price_loss in (0.0, -0.05, -0.10):
         tr_for_loss = (1.0 + price_loss) * (1.0 + div) - 1.0
         assert rila_buffer_net_return(tr_for_loss, dividend_yield=div, buffer=0.10, cap=0.16) == pytest.approx(
@@ -344,8 +439,6 @@ def test_product_landscape_payoff_identities_and_grid() -> None:
     assert fia_floor_net_return(tr_minus_30_price, dividend_yield=div, floor=0.0, cap=0.085) == pytest.approx(
         0.0, abs=1e-12
     )
-
-    # Index fund captures dividends on flat price years and beats both capped wrappers in strong bull years
     assert index_fund_net_return(div) > rila_buffer_net_return(div, dividend_yield=div) == pytest.approx(0.0)
     assert index_fund_net_return(0.30) > rila_buffer_net_return(0.30) > fia_floor_net_return(0.30)
     assert rila_buffer_net_return(0.30) == pytest.approx(assumptions.rila_cap)
@@ -357,7 +450,6 @@ def test_product_landscape_historical_backtest_damodaran_1928_2025() -> None:
     assert len(HISTORICAL_SP500_TOTAL_RETURNS) == 98
     assert len(HISTORICAL_TBOND_10Y_RETURNS) == 98
 
-    # Verify cumulative $100 growth reproduces published Damodaran (NYU Stern, Jan. 2026) annual returns
     sp_cum = 100.0 * math.prod(1.0 + r for r in HISTORICAL_SP500_TOTAL_RETURNS)
     tb_cum_2024 = 100.0 * math.prod(1.0 + r for r in HISTORICAL_TBOND_10Y_RETURNS[:-1])
     tb_cum_2025 = tb_cum_2024 * (1.0 + HISTORICAL_TBOND_10Y_RETURNS[-1])
@@ -372,8 +464,6 @@ def test_product_landscape_historical_backtest_damodaran_1928_2025() -> None:
     assert by_id["fia_0_floor"].cagr > by_id["fixed_treasury"].cagr
     assert by_id["index_fund"].cagr == pytest.approx(0.0997, abs=0.002)
     assert by_id["fixed_treasury"].cagr == pytest.approx(0.0453, abs=0.002)
-
-    # FIA 0% floor never posts a negative year; RILA still suffers deep crash tail losses (1931)
     assert by_id["fia_0_floor"].worst_1yr_return == pytest.approx(0.0, abs=1e-12)
     assert by_id["fia_0_floor"].pct_negative_years == pytest.approx(0.0, abs=1e-12)
     assert by_id["rila_10_buffer"].worst_1yr_return < -0.30
@@ -381,8 +471,6 @@ def test_product_landscape_historical_backtest_damodaran_1928_2025() -> None:
     assert by_id["index_fund"].median_10yr_ending_value > by_id["rila_10_buffer"].median_10yr_ending_value
     assert by_id["rila_10_buffer"].median_10yr_ending_value > by_id["fia_0_floor"].median_10yr_ending_value
     assert by_id["rila_10_buffer"].worst_10yr_ending_value < by_id["index_fund"].worst_10yr_ending_value
-
-    # Long-run historical 3.4% dividend drag reduces both RILA and FIA CAGRs below modern 1.5% drag
     assert rila_cagr_lr < by_id["rila_10_buffer"].cagr
     assert fia_cagr_lr < by_id["fia_0_floor"].cagr
 

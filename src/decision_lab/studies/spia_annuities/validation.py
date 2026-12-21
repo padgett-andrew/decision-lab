@@ -18,14 +18,16 @@ from decision_lab.core.evaluation import (
 )
 from decision_lab.studies.spia_annuities.lifecycle import (
     BEQUEST_ANNUITY_YEARS,
-    CRRA_SCALE_DOLLARS,
     LOG_GAMMA_EPS,
-    LTC_SHOCK_PROB,
     LTC_SHORTFALL_SPREAD_YEARS,
+    RISK_NEUTRAL_EPS,
+    SHORTFALL_GAMMA_MULT,
     SUBSISTENCE_MIN,
     SUBSISTENCE_SS_SHARE,
+    SURPLUS_GAMMA_MULT,
     crra_utility,
     optimize_annuitization,
+    spending_utility,
 )
 from decision_lab.studies.spia_annuities.models import (
     HALF_YEAR,
@@ -50,8 +52,7 @@ BOND_REAL_MEAN, BOND_REAL_SD = 0.020, 0.065
 EQUITY_BOND_CORR = 0.15
 INFLATION_MEAN, INFLATION_INNOV_SD, INFLATION_AR1 = 0.028, 0.020, 0.65
 EQUITY_WEIGHT_60_40, BOND_WEIGHT_60_40 = 0.60, 0.40
-SAFE_RULE_RATE = 0.04
-SHORTFALL_INCOME_RATIO = 0.75  # Severe >25% cut below baseline 4%-rule real spending
+SHORTFALL_INCOME_RATIO = 0.75  # Severe >25% cut below projected annual spending target
 AGE_90 = 90
 MIN_ANNUAL_RETURN = -0.80
 NAIVE_SURVIVAL_90_GUESS = 0.08
@@ -77,14 +78,14 @@ class ValidationConfig:
 
 @dataclass(frozen=True)
 class _McSharedPaths:
-    """Paired common-random-numbers draw tensors shared across all 4 strategies."""
+    """Paired common-random-numbers draw tensors shared across all 5 strategies."""
 
     death_offsets: np.ndarray
     shock_hits: np.ndarray
     spia_unit_real: np.ndarray
+    ss_flows: np.ndarray
     shock_idx: int
     shock_cost: float
-    c_min: float
     essential_floor: float
 
 
@@ -101,8 +102,8 @@ def _summary_dict(summary: DecisionSummary, *, digits: int = 2) -> dict[str, flo
 
 def _simulate_market_paths(
     rng: np.random.Generator, cfg: ValidationConfig, n_years: int
-) -> tuple[np.ndarray, np.ndarray]:
-    """Generate correlated (n_draws, n_years) 60/40 real returns and AR(1) CPI inflation paths."""
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Generate correlated (n_draws, n_years) 100% equity, 60/40 real returns, and AR(1) CPI paths."""
     z1 = rng.standard_normal((cfg.n_draws, n_years))
     z2 = rng.standard_normal((cfg.n_draws, n_years))
     z_bond = cfg.equity_bond_corr * z1 + np.sqrt(1.0 - cfg.equity_bond_corr**2) * z2
@@ -116,7 +117,7 @@ def _simulate_market_paths(
     mean_rev = cfg.inflation_mean * (1.0 - cfg.inflation_ar1)
     for t in range(1, n_years):
         infl[:, t] = np.clip(mean_rev + cfg.inflation_ar1 * infl[:, t - 1] + eps[:, t], -0.02, 0.15)
-    return port_ret, infl
+    return eq_ret, port_ret, infl
 
 
 def _cumulative_real_spia_factors(
@@ -135,6 +136,16 @@ def _cumulative_real_spia_factors(
     return factors
 
 
+def _invert_spending_utility(avg_u: float, target: float, gamma: float) -> float:
+    if gamma < RISK_NEUTRAL_EPS:
+        return target * max(0.01, 1.0 + avg_u)
+    g_eff = gamma * SURPLUS_GAMMA_MULT if avg_u >= 0.0 else gamma * SHORTFALL_GAMMA_MULT
+    if abs(g_eff - 1.0) < LOG_GAMMA_EPS:
+        return target * float(np.exp(avg_u))
+    inner = max(1e-9, 1.0 + (1.0 - g_eff) * avg_u)
+    return target * float(inner ** (1.0 / (1.0 - g_eff)))
+
+
 def _realized_ce_consumption(
     cons_path: np.ndarray,
     estate_at_death: np.ndarray,
@@ -145,26 +156,21 @@ def _realized_ce_consumption(
 ) -> np.ndarray:
     """Convert each draw's realized lifetime utility into annualized certainty-equivalent consumption."""
     n_draws, n_years = cons_path.shape
-    gamma, kappa = params.risk_aversion, params.bequest_strength
+    gamma, kappa, target = params.risk_aversion, params.bequest_strength, params.target_annual_spending
     ce_out = np.empty(n_draws, dtype=float)
     for i in range(n_draws):
         end_t = min(int(death_offsets[i]), n_years - 1)
         u_sum, w_sum = 0.0, 0.0
         for t in range(end_t + 1):
             bp = float(beta_pows[t])
-            u_sum += bp * crra_utility(float(cons_path[i, t]), gamma)
+            u_sum += bp * spending_utility(float(cons_path[i, t]), target, gamma)
             w_sum += bp
         if kappa > 0.0:
             bp_d = float(beta_pows[end_t])
-            u_sum += (
-                bp_d * kappa * crra_utility(float(estate_at_death[i]) / BEQUEST_ANNUITY_YEARS + bequest_ref, gamma)
-            )
+            beq_arg = float(estate_at_death[i]) / BEQUEST_ANNUITY_YEARS + bequest_ref
+            u_sum += bp_d * kappa * crra_utility(beq_arg, gamma, scale=target)
             w_sum += bp_d * kappa
-        avg_u = u_sum / max(w_sum, 1e-9)
-        if abs(gamma - 1.0) < LOG_GAMMA_EPS:
-            ce_out[i] = CRRA_SCALE_DOLLARS * float(np.exp(avg_u))
-        else:
-            ce_out[i] = CRRA_SCALE_DOLLARS * float(((1.0 - gamma) * avg_u) ** (1.0 / (1.0 - gamma)))
+        ce_out[i] = _invert_spending_utility(u_sum / max(w_sum, 1e-9), target, gamma)
     return ce_out
 
 
@@ -200,8 +206,10 @@ def _simulate_strategy_draws(
         draw = np.minimum(want, max_draw) if allowed else np.zeros(n_draws)
         bal = np.where(allowed, np.maximum(0.0, (max_draw - draw) * half_g), bal * (1.0 + r_t))
         spia_t = alpha * params.wealth * shared.spia_unit_real[:, t]
+        ss_t = float(shared.ss_flows[t])
+        c_min = max(SUBSISTENCE_MIN, SUBSISTENCE_SS_SHARE * ss_t)
         ltc_pen = extra_hit if (t_s <= t < t_s + LTC_SHORTFALL_SPREAD_YEARS) else 0.0
-        cons[:, t] = np.maximum(shared.c_min, params.ss_annual_real + spia_t + draw - ltc_pen)
+        cons[:, t] = np.maximum(c_min, ss_t + spia_t + draw - ltc_pen)
         shortfall |= alive & (cons[:, t] < shared.essential_floor)
         estate = np.where(shared.death_offsets == t, bal, estate)
     return cons, estate, shortfall
@@ -218,28 +226,31 @@ def _run_mc_strategies(
 
     death_probs = np.asarray(ctx.curve.death_probs, dtype=float)
     death_probs /= death_probs.sum()
-    port_ret, infl_paths = _simulate_market_paths(rng, cfg, n_years)
+    eq_ret, port_ret, infl_paths = _simulate_market_paths(rng, cfg, n_years)
+    ss_arr = np.asarray(ctx.ss_flows, dtype=float)
+    has_ltc = params.ltc_shock_prob > 0.0 and params.ltc_shock_cost > 0.0
     shared = _McSharedPaths(
         death_offsets=rng.choice(n_years, size=cfg.n_draws, p=death_probs),
-        shock_hits=rng.random(cfg.n_draws) < (LTC_SHOCK_PROB if params.liquidity_shock_share > 0.0 else 0.0),
+        shock_hits=rng.random(cfg.n_draws) < (params.ltc_shock_prob if has_ltc else 0.0),
         spia_unit_real=_cumulative_real_spia_factors(
             infl_paths, cola_mode=params.cola_mode, market_payout_rate=pr.market_payout_rate
         ),
+        ss_flows=ss_arr,
         shock_idx=ctx.shock_idx,
-        shock_cost=params.liquidity_shock_share * params.wealth,
-        c_min=max(SUBSISTENCE_MIN, SUBSISTENCE_SS_SHARE * params.ss_annual_real),
-        essential_floor=SHORTFALL_INCOME_RATIO * (params.ss_annual_real + SAFE_RULE_RATE * params.wealth),
+        shock_cost=params.ltc_shock_cost if has_ltc else 0.0,
+        essential_floor=SHORTFALL_INCOME_RATIO * params.target_annual_spending,
     )
 
     tips_years = params.planning_age - params.purchase_age
     opt_spia_det = opt.optimal_annuity_share * params.wealth * np.asarray(ctx.unit_spia, dtype=float)
-    w_opt = np.maximum(0.0, np.asarray(opt_path.consumption, dtype=float) - params.ss_annual_real - opt_spia_det)
-    w_60 = np.full(n_years, SAFE_RULE_RATE * params.wealth)
+    w_opt = np.maximum(0.0, np.asarray(opt_path.consumption, dtype=float) - ss_arr - opt_spia_det)
+    w_gap = np.maximum(0.0, params.target_annual_spending - ss_arr)
     w_tips = np.full(n_years, pr.tips_ladder_payout_rate * params.wealth)
     opt_lbl = f"Optimal Partial Annuity ({round(opt.optimal_annuity_share * 100):.0f}%)"
     tips_lbl = f"Safe TIPS Ladder (to Age {params.planning_age})"
     sim_args: list[tuple[str, str, float, np.ndarray | float, np.ndarray, int | None]] = [
-        ("self_insure_60_40", "Self-Insure (60/40, 4% Rule)", 0.0, port_ret, w_60, None),
+        ("equities_100", "100% Equities", 0.0, eq_ret, w_gap, None),
+        ("self_insure_60_40", "60/40 Portfolio", 0.0, port_ret, w_gap, None),
         ("tips_ladder", tips_lbl, 0.0, params.real_rate, w_tips, tips_years),
         ("optimal_partial_spia", opt_lbl, opt.optimal_annuity_share, params.real_rate, w_opt, None),
         ("full_spia", "Full Annuity (100% SPIA)", 1.0, params.real_rate, np.zeros(n_years), None),

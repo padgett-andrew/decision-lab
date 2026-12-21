@@ -15,7 +15,14 @@ SPIA_SCHEMA_FILENAME = "spia-annuities.v1.schema.json"
 
 SexId = Literal["male", "female", "unisex"]
 ColaModeId = Literal["real_cpi", "nominal", "fixed_3pct"]
-StrategyId = Literal["self_insure_60_40", "tips_ladder", "optimal_partial_spia", "full_spia"]
+StrategyId = Literal[
+    "equities_100",
+    "self_insure_60_40",
+    "pre_ss_bridge",
+    "tips_ladder",
+    "optimal_partial_spia",
+    "full_spia",
+]
 
 
 class SpiaCitationEntry(StrictSchemaModel):
@@ -75,19 +82,22 @@ class SpiaBundleMeta(StrictSchemaModel):
 
 
 class SpiaPresetParameters(StrictSchemaModel):
-    purchase_age: int = Field(ge=55, le=80)
+    purchase_age: int = Field(ge=40, le=80)
     sex: SexId
-    wealth: float = Field(gt=0.0)
-    ss_annual_real: float = Field(ge=0.0)
+    wealth: float = Field(ge=100_000.0, le=10_000_000.0)
+    target_annual_spending: float = Field(ge=25_000.0, le=300_000.0)
+    ss_annual_real: float = Field(ge=0.0, le=100_000.0)
+    ss_start_age: int = Field(ge=62, le=70)
     real_rate: float = Field(ge=-0.01, le=0.08)
     inflation_rate: float = Field(ge=0.0, le=0.10)
     insurer_load: float = Field(ge=0.0, le=0.20)
     cola_mode: ColaModeId
     period_certain_years: int = Field(ge=0, le=20)
-    health_multiplier: float = Field(ge=0.50, le=2.00)
-    risk_aversion: float = Field(ge=1.0, le=8.0)
+    health_multiplier: float = Field(ge=0.25, le=3.50)
+    risk_aversion: float = Field(ge=0.0, le=8.0)
     bequest_strength: float = Field(ge=0.0, le=6.0)
-    liquidity_shock_share: float = Field(ge=0.0, le=0.50)
+    ltc_shock_prob: float = Field(ge=0.0, le=0.80)
+    ltc_shock_cost: float = Field(ge=0.0, le=500_000.0)
     planning_age: int = Field(ge=80, le=110)
 
     @model_validator(mode="after")
@@ -112,8 +122,8 @@ class SpiaPricingSummary(StrictSchemaModel):
     load_wedge: float
     adverse_selection_wedge: float
     health_selection_edge: float
-    breakeven_real_age: float = Field(gt=55.0)
-    breakeven_pv_age: float = Field(gt=55.0)
+    breakeven_real_age: float = Field(gt=40.0)
+    breakeven_pv_age: float = Field(gt=40.0)
     prob_beat_breakeven_pv: float = Field(ge=0.0, le=1.0)
     life_expectancy_buyer: float = Field(gt=0.0)
     life_expectancy_general_pop: float = Field(gt=0.0)
@@ -143,7 +153,7 @@ class StrategyComparisonRow(StrictSchemaModel):
     expected_real_bequest: float = Field(ge=0.0)
     liquidity_at_age_80: float = Field(ge=0.0)
     aew: float = Field(gt=0.0)
-    shortfall_age: int | None = Field(default=None, ge=55, le=115)
+    shortfall_age: int | None = Field(default=None, ge=40, le=115)
 
 
 class AgeTrajectoryColumns(StrictSchemaModel):
@@ -151,6 +161,7 @@ class AgeTrajectoryColumns(StrictSchemaModel):
     survival_buyer: list[float] = Field(min_length=5)
     survival_general_pop: list[float] = Field(min_length=5)
     income_tips_ladder: list[float] = Field(min_length=5)
+    income_pre_ss_bridge: list[float] | None = None
     income_optimal_spia: list[float] = Field(min_length=5)
     income_full_spia: list[float] = Field(min_length=5)
     income_ss_floor: list[float] = Field(min_length=5)
@@ -166,6 +177,8 @@ class AgeTrajectoryColumns(StrictSchemaModel):
             len(self.income_full_spia),
             len(self.income_ss_floor),
         }
+        if self.income_pre_ss_bridge is not None:
+            lengths.add(len(self.income_pre_ss_bridge))
         if len(lengths) != 1:
             raise ValueError(f"AgeTrajectoryColumns column lengths mismatch: {sorted(lengths)}")
         return self
@@ -181,7 +194,7 @@ class SpiaPresetEntry(StrictSchemaModel):
     citation_ids: list[str]
     pricing: SpiaPricingSummary
     optimal: OptimalAnnuitizationSummary
-    strategies: list[StrategyComparisonRow] = Field(min_length=4, max_length=4)
+    strategies: list[StrategyComparisonRow] = Field(min_length=5, max_length=5)
     trajectory: AgeTrajectoryColumns
 
 
@@ -229,6 +242,26 @@ class SocialSecurityBridgeSection(StrictSchemaModel):
     insurer_load: float = Field(ge=0.0, le=0.20)
     claiming_options: list[SocialSecurityClaimOption] = Field(min_length=3, max_length=3)
     bridge_67_to_70: SocialSecurityBridgeComparison
+
+
+class EarlyRetirementBridgeSummary(StrictSchemaModel):
+    preset_id: str
+    purchase_age: int = Field(ge=40, le=69)
+    ss_start_age: int = Field(ge=62, le=70)
+    bridge_years: int = Field(ge=1, le=30)
+    bridge_annual_real: float = Field(gt=0.0)
+    tips_bridge_cost: float = Field(gt=0.0)
+    tips_bridge_payout_rate: float = Field(gt=0.0)
+    period_certain_spia_cost: float = Field(gt=0.0)
+    period_certain_payout_rate: float = Field(gt=0.0)
+    period_certain_cost_diff: float
+    period_certain_mortality_credit_bps: float = Field(ge=0.0, le=0.0)
+    temp_life_gross_payout_rate: float = Field(gt=0.0)
+    temp_life_net_payout_rate: float = Field(gt=0.0)
+    temp_life_mortality_credit_bps: float = Field(ge=0.0)
+    temp_life_cum_mortality_prob: float = Field(ge=0.0, le=1.0)
+    remaining_investable_wealth: float = Field(ge=0.0)
+    bridge_share_of_wealth: float = Field(ge=0.0, le=1.0)
 
 
 class HealthSweepSeries(StrictSchemaModel):
@@ -318,7 +351,7 @@ class CalibrationScoreRow(StrictSchemaModel):
 
 class SpiaValidationSection(StrictSchemaModel):
     simulation_config: ValidationConfigSummary
-    strategy_outcomes: list[MonteCarloStrategyRow] = Field(min_length=4, max_length=4)
+    strategy_outcomes: list[MonteCarloStrategyRow] = Field(min_length=5, max_length=5)
     survival_calibration: list[CalibrationScoreRow] = Field(min_length=3)
     shortfall_calibration: list[CalibrationScoreRow] = Field(min_length=3)
 
@@ -330,6 +363,7 @@ class SpiaWebBundle(StrictSchemaModel):
     presets: list[SpiaPresetEntry] = Field(min_length=1)
     puzzle_waterfall: list[PuzzleWaterfallStep] = Field(min_length=4)
     social_security_bridge: SocialSecurityBridgeSection
+    early_retirement_bridge: EarlyRetirementBridgeSummary
     health_sweep: HealthSweepSection
     validation: SpiaValidationSection
     product_landscape: ProductLandscapeSection

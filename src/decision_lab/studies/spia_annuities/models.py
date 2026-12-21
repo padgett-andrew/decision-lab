@@ -22,16 +22,24 @@ from decision_lab.studies.spia_annuities.mortality import (
 ColaMode = Literal["real_cpi", "nominal", "fixed_3pct"]
 
 FIXED_COLA_3PCT = 0.03
+MIN_WEALTH = 100_000.0
+MAX_WEALTH = 10_000_000.0
+MIN_TARGET_SPENDING = 25_000.0
+MAX_TARGET_SPENDING = 300_000.0
+MAX_SS_ANNUAL_REAL = 100_000.0
+MIN_SS_START_AGE = 62
+MAX_SS_START_AGE = 70
 MIN_REAL_RATE = -0.01
 MAX_REAL_RATE = 0.08
 MIN_INFLATION = 0.0
 MAX_INFLATION = 0.10
 MAX_INSURER_LOAD = 0.20
 MAX_PERIOD_CERTAIN = 20
-MIN_RISK_AVERSION = 1.0
+MIN_RISK_AVERSION = 0.0
 MAX_RISK_AVERSION = 8.0
 MAX_BEQUEST_STRENGTH = 6.0
-MAX_LIQUIDITY_SHOCK = 0.50
+MAX_LTC_SHOCK_PROB = 0.80
+MAX_LTC_SHOCK_COST = 500_000.0
 MIN_PLANNING_AGE = 80
 MAX_PLANNING_AGE = 110
 HALF_YEAR = 0.5
@@ -45,7 +53,9 @@ class SpiaParams:
     purchase_age: int = 65
     sex: Sex = "unisex"
     wealth: float = 500_000.0
+    target_annual_spending: float = 52_000.0
     ss_annual_real: float = 28_000.0
+    ss_start_age: int = 65
     real_rate: float = 0.02
     inflation_rate: float = 0.0225
     insurer_load: float = 0.05
@@ -54,7 +64,8 @@ class SpiaParams:
     health_multiplier: float = 1.0
     risk_aversion: float = 3.0
     bequest_strength: float = 0.0
-    liquidity_shock_share: float = 0.0
+    ltc_shock_prob: float = 0.56
+    ltc_shock_cost: float = 125_000.0
     planning_age: int = 95
 
     def __post_init__(self) -> None:
@@ -64,10 +75,20 @@ class SpiaParams:
     def _validate_demographics(self) -> None:
         if not (MIN_TABLE_AGE <= self.purchase_age <= MAX_PURCHASE_AGE):
             raise ValueError(f"purchase_age must be in [{MIN_TABLE_AGE}, {MAX_PURCHASE_AGE}]")
-        if not (math.isfinite(self.wealth) and self.wealth > 0.0):
-            raise ValueError(f"wealth must be finite and > 0, got {self.wealth}")
-        if not (math.isfinite(self.ss_annual_real) and self.ss_annual_real >= 0.0):
-            raise ValueError(f"ss_annual_real must be finite and >= 0, got {self.ss_annual_real}")
+        if not (math.isfinite(self.wealth) and MIN_WEALTH <= self.wealth <= MAX_WEALTH):
+            raise ValueError(f"wealth must be in [{MIN_WEALTH}, {MAX_WEALTH}], got {self.wealth}")
+        if not (
+            math.isfinite(self.target_annual_spending)
+            and MIN_TARGET_SPENDING <= self.target_annual_spending <= MAX_TARGET_SPENDING
+        ):
+            raise ValueError(
+                f"target_annual_spending must be in [{MIN_TARGET_SPENDING}, {MAX_TARGET_SPENDING}], "
+                f"got {self.target_annual_spending}"
+            )
+        if not (math.isfinite(self.ss_annual_real) and 0.0 <= self.ss_annual_real <= MAX_SS_ANNUAL_REAL):
+            raise ValueError(f"ss_annual_real must be in [0, {MAX_SS_ANNUAL_REAL}], got {self.ss_annual_real}")
+        if not (MIN_SS_START_AGE <= self.ss_start_age <= MAX_SS_START_AGE):
+            raise ValueError(f"ss_start_age must be in [{MIN_SS_START_AGE}, {MAX_SS_START_AGE}]")
         if not (
             math.isfinite(self.health_multiplier) and MIN_HEALTH_MULT <= self.health_multiplier <= MAX_HEALTH_MULT
         ):
@@ -100,10 +121,21 @@ class SpiaParams:
             raise ValueError(f"risk_aversion must be in [{MIN_RISK_AVERSION}, {MAX_RISK_AVERSION}]")
         if not (math.isfinite(self.bequest_strength) and 0.0 <= self.bequest_strength <= MAX_BEQUEST_STRENGTH):
             raise ValueError(f"bequest_strength must be in [0, {MAX_BEQUEST_STRENGTH}]")
-        if not (
-            math.isfinite(self.liquidity_shock_share) and 0.0 <= self.liquidity_shock_share <= MAX_LIQUIDITY_SHOCK
-        ):
-            raise ValueError(f"liquidity_shock_share must be in [0, {MAX_LIQUIDITY_SHOCK}]")
+        if not (math.isfinite(self.ltc_shock_prob) and 0.0 <= self.ltc_shock_prob <= MAX_LTC_SHOCK_PROB):
+            raise ValueError(f"ltc_shock_prob must be in [0, {MAX_LTC_SHOCK_PROB}], got {self.ltc_shock_prob}")
+        if not (math.isfinite(self.ltc_shock_cost) and 0.0 <= self.ltc_shock_cost <= MAX_LTC_SHOCK_COST):
+            raise ValueError(f"ltc_shock_cost must be in [0, {MAX_LTC_SHOCK_COST}], got {self.ltc_shock_cost}")
+
+
+def ss_flow_schedule(
+    *,
+    purchase_age: int,
+    ss_start_age: int,
+    ss_annual_real: float,
+    n_years: int,
+) -> tuple[float, ...]:
+    """Return real Social Security benefit schedule: 0 before `ss_start_age`, then `ss_annual_real`."""
+    return tuple(ss_annual_real if (purchase_age + t) >= ss_start_age else 0.0 for t in range(n_years))
 
 
 @dataclass(frozen=True)
@@ -290,4 +322,41 @@ def price_spia(
         prob_survive_85=curve_buyer.prob_survive_85,
         prob_survive_90=curve_buyer.prob_survive_90,
         prob_survive_95=curve_buyer.prob_survive_95,
+    )
+
+
+def build_infl_regime_spia_paths(
+    params: SpiaParams,
+    market_rate: float,
+    n_years: int,
+    *,
+    sigma_base: float = 0.025,
+    infl_ref: float = 0.0225,
+) -> tuple[tuple[float, ...], ...]:
+    """Build 3-point symmetric inflation-regime SPIA payout paths for nominal/fixed-COLA contracts."""
+    if params.cola_mode == "real_cpi" or params.inflation_rate <= 0.0:
+        return ()
+    cola = effective_cola_rate(params.cola_mode, params.inflation_rate)
+    sigma = sigma_base * min(1.5, params.inflation_rate / infl_ref)
+    states = (max(0.0, params.inflation_rate - sigma), params.inflation_rate, params.inflation_rate + sigma)
+    return tuple(
+        tuple(market_rate * (((1.0 + cola) / (1.0 + pi_r)) ** t) for t in range(n_years)) for pi_r in states
+    )
+
+
+def remaining_guarantee_pvs(
+    spia_flows: tuple[float, ...], *, period_certain_years: int, real_rate: float
+) -> tuple[float, ...]:
+    """Present value at year t of remaining period-certain SPIA payments passing to estate on death."""
+    n = len(spia_flows)
+    if period_certain_years <= 0:
+        return (0.0,) * n
+    disc = 1.0 + real_rate
+    return tuple(
+        0.0
+        if t >= period_certain_years
+        else sum(
+            spia_flows[k] * (disc ** -(k - t + HALF_YEAR)) for k in range(t + 1, min(period_certain_years, n))
+        )
+        for t in range(n)
     )

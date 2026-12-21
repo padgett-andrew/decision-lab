@@ -1,5 +1,12 @@
 """Study 03: Why Almost Nobody Buys Annuities — SPIAs, mortality credits, and adverse selection."""
 
+from decision_lab.studies.spia_annuities.bridge import (
+    BRIDGE_GROWTH_PREMIUM,
+    BRIDGE_GROWTH_VOL,
+    CORP_BRIDGE_SPREAD,
+    EarlyRetirementBridgeResult,
+    evaluate_early_retirement_bridge,
+)
 from decision_lab.studies.spia_annuities.export import build_spia_bundle, export_spia_bundle
 from decision_lab.studies.spia_annuities.lifecycle import (
     LifecycleContext,
@@ -8,6 +15,7 @@ from decision_lab.studies.spia_annuities.lifecycle import (
     build_lifecycle_context,
     crra_utility,
     optimize_annuitization,
+    spending_utility,
 )
 from decision_lab.studies.spia_annuities.models import (
     SpiaParams,
@@ -16,6 +24,7 @@ from decision_lab.studies.spia_annuities.models import (
     effective_cola_rate,
     price_spia,
     real_payout_path_per_dollar,
+    ss_flow_schedule,
     tips_ladder_pv_factor,
 )
 from decision_lab.studies.spia_annuities.mortality import (
@@ -52,34 +61,40 @@ from decision_lab.studies.spia_annuities.social_security import (
     evaluate_social_security_bridge,
 )
 from decision_lab.studies.spia_annuities.strategies import (
-    HEALTH_SWEEP_GRID,
     AgeTrajectory,
-    HealthSweepResult,
     StrategyOutcome,
+    evaluate_strategies,
+)
+from decision_lab.studies.spia_annuities.sweeps import (
+    HEALTH_SWEEP_GRID,
+    HealthSweepResult,
     WaterfallStepResult,
     build_health_sweep,
     build_puzzle_waterfall,
-    evaluate_four_strategies,
 )
 from decision_lab.studies.spia_annuities.validation import ValidationConfig, evaluate_spia_validation
 
 __all__ = [
-    "AgeTrajectory",
+    "BRIDGE_GROWTH_PREMIUM",
+    "BRIDGE_GROWTH_VOL",
+    "CORP_BRIDGE_SPREAD",
     "DEFAULT_MORTALITY_ANCHORS",
     "DEFAULT_PAYOFF_ASSUMPTIONS",
     "HEALTH_SWEEP_GRID",
     "HISTORICAL_SP500_TOTAL_RETURNS",
     "HISTORICAL_TBOND_10Y_RETURNS",
+    "LIMRA_2025_SEGMENTS",
+    "PRESETS",
+    "PRESETS_BY_ID",
+    "PRODUCT_CATALOG",
+    "AgeTrajectory",
+    "EarlyRetirementBridgeResult",
     "HealthSweepResult",
     "HistoricalBacktestMetrics",
-    "LIMRA_2025_SEGMENTS",
     "LifecycleContext",
     "MarketSalesSegmentEntry",
     "MortalityTableAnchors",
     "OptimalAnnuitizationResult",
-    "PRESETS",
-    "PRESETS_BY_ID",
-    "PRODUCT_CATALOG",
     "PathResult",
     "PayoffAssumptions",
     "PayoffCurveResult",
@@ -103,10 +118,11 @@ __all__ = [
     "build_spia_bundle",
     "crra_utility",
     "effective_cola_rate",
-    "evaluate_four_strategies",
+    "evaluate_early_retirement_bridge",
     "evaluate_historical_backtest",
     "evaluate_social_security_bridge",
     "evaluate_spia_validation",
+    "evaluate_strategies",
     "export_spia_bundle",
     "fia_floor_net_return",
     "get_preset",
@@ -116,6 +132,8 @@ __all__ = [
     "price_spia",
     "real_payout_path_per_dollar",
     "rila_buffer_net_return",
+    "spending_utility",
+    "ss_flow_schedule",
     "survival_curve",
     "survival_prob_at_age",
     "tips_ladder_pv_factor",
