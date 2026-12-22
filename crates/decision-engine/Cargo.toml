@@ -1,0 +1,18 @@
+[package]
+name = "decision-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Pure, no-I/O, WASM-safe quantitative retirement decision engine (mortality, SPIA, Social Security, federal/state tax, Monte Carlo, joint optimizer)."
+
+[features]
+default = []
+schema = ["dep:schemars"]
+
+[dependencies]
+schemars = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

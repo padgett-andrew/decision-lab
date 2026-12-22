@@ -25,3 +25,29 @@ jobs:
       size-check-command: "uv run python scripts/check_file_sizes.py"
       test-command: "uv run pytest -v"
       post-verify-command: "uv run mypy src scripts"
+
+  rust-verify:
+    name: Rust & WASM Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Rust WASM target and components
+        run: |
+          set -euo pipefail
+          rustup target add wasm32-unknown-unknown
+          rustup component add clippy rustfmt
+
+      - name: Check Rust formatting
+        run: cargo fmt --all --check
+
+      - name: Run Rust clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Run Rust workspace tests (incl. schema drift & golden parity)
+        run: cargo test --workspace --all-features
+
+      - name: Check wasm32-unknown-unknown target build
+        run: cargo check -p decision-engine-wasm --target wasm32-unknown-unknown

@@ -40,15 +40,4 @@ STUDIES: tuple[StudySpec, ...] = (
             "testing, and proper probabilistic calibration across clinical, FinTech, and AI evals."
         ),
     ),
-    StudySpec(
-        slug="spia_annuities",
-        cli_name="spia",
-        title="Why Almost Nobody Buys Annuities",
-        domain="Longevity Insurance & Public Finance",
-        status="published",
-        summary=(
-            "Mortality credits, adverse-selection Money's Worth Ratio decomposition, Social "
-            "Security delaying as a public SPIA, and CRRA lifecycle optimal partial annuitization."
-        ),
-    ),
 )

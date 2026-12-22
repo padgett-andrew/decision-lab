@@ -75,7 +75,6 @@ type = "independence"
 modules = [
     "decision_lab.studies.nfl_fourth_down",
     "decision_lab.studies.screening_thresholds",
-    "decision_lab.studies.spia_annuities",
 ]
 
 [[tool.importlinter.contracts]]
@@ -110,21 +109,6 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "SPIA study internal layers (cli -> export -> validation|presets|product_landscape -> strategies|sweeps -> lifecycle|social_security|bridge -> utility -> models -> tax -> mortality|citations)"
-type = "layers"
-layers = [
-    "decision_lab.studies.spia_annuities.cli",
-    "decision_lab.studies.spia_annuities.export",
-    "decision_lab.studies.spia_annuities.validation | decision_lab.studies.spia_annuities.presets | decision_lab.studies.spia_annuities.product_landscape",
-    "decision_lab.studies.spia_annuities.strategies | decision_lab.studies.spia_annuities.sweeps",
-    "decision_lab.studies.spia_annuities.lifecycle | decision_lab.studies.spia_annuities.social_security | decision_lab.studies.spia_annuities.bridge",
-    "decision_lab.studies.spia_annuities.utility",
-    "decision_lab.studies.spia_annuities.models",
-    "decision_lab.studies.spia_annuities.tax",
-    "decision_lab.studies.spia_annuities.mortality | decision_lab.studies.spia_annuities.citations",
-]
-
-[[tool.importlinter.contracts]]
 name = "Core and study models remain pure (no ingest, export, network, DuckDB, or pickle I/O)"
 type = "forbidden"
 source_modules = [
@@ -132,23 +116,11 @@ source_modules = [
     "decision_lab.studies.nfl_fourth_down.models",
     "decision_lab.studies.screening_thresholds.models",
     "decision_lab.studies.screening_thresholds.calibration",
-    "decision_lab.studies.spia_annuities.mortality",
-    "decision_lab.studies.spia_annuities.tax",
-    "decision_lab.studies.spia_annuities.models",
-    "decision_lab.studies.spia_annuities.utility",
-    "decision_lab.studies.spia_annuities.bridge",
-    "decision_lab.studies.spia_annuities.social_security",
-    "decision_lab.studies.spia_annuities.lifecycle",
-    "decision_lab.studies.spia_annuities.strategies",
-    "decision_lab.studies.spia_annuities.sweeps",
-    "decision_lab.studies.spia_annuities.validation",
-    "decision_lab.studies.spia_annuities.product_landscape",
 ]
 forbidden_modules = [
     "decision_lab.studies.nfl_fourth_down.ingest",
     "decision_lab.studies.nfl_fourth_down.export",
     "decision_lab.studies.screening_thresholds.export",
-    "decision_lab.studies.spia_annuities.export",
     "httpx",
     "urllib",
     "duckdb",

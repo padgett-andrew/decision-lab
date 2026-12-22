@@ -1,81 +1,67 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://apadgett.com/schemas/decision-lab/spia-annuities.v1.schema.json",
-  "x-schema-version": "1.0.0",
-  "x-study-slug": "spia_annuities",
   "$defs": {
-    "AgeTrajectoryColumns": {
+    "AccountType": {
+      "enum": [
+        "traditional_ira",
+        "taxable",
+        "roth_ira"
+      ],
+      "type": "string"
+    },
+    "AgeTrajectoryColumnsBundle": {
       "additionalProperties": false,
       "properties": {
         "ages": {
           "items": {
+            "maximum": 65535,
+            "minimum": 0,
             "type": "integer"
           },
-          "minItems": 5,
-          "title": "Ages",
+          "type": "array"
+        },
+        "income_full_spia": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "income_optimal_spia": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "income_pre_ss_bridge": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "income_ss_floor": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "income_tips_ladder": {
+          "items": {
+            "type": "integer"
+          },
           "type": "array"
         },
         "survival_buyer": {
           "items": {
             "type": "number"
           },
-          "minItems": 5,
-          "title": "Survival Buyer",
           "type": "array"
         },
         "survival_general_pop": {
           "items": {
             "type": "number"
           },
-          "minItems": 5,
-          "title": "Survival General Pop",
-          "type": "array"
-        },
-        "income_tips_ladder": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Income Tips Ladder",
-          "type": "array"
-        },
-        "income_pre_ss_bridge": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "number"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Income Pre Ss Bridge"
-        },
-        "income_optimal_spia": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Income Optimal Spia",
-          "type": "array"
-        },
-        "income_full_spia": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Income Full Spia",
-          "type": "array"
-        },
-        "income_ss_floor": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Income Ss Floor",
           "type": "array"
         }
       },
@@ -88,114 +74,71 @@
         "income_full_spia",
         "income_ss_floor"
       ],
-      "title": "AgeTrajectoryColumns",
       "type": "object"
     },
-    "AssetLocationAccountRow": {
+    "AssetLocationAccountRowBundle": {
       "additionalProperties": false,
-      "description": "After-tax SPIA & retirement allocation comparison row for one account bucket.",
       "properties": {
         "account_type": {
-          "enum": [
-            "traditional_ira",
-            "taxable",
-            "roth_ira"
-          ],
-          "title": "Account Type",
-          "type": "string"
+          "$ref": "#/$defs/AccountType"
         },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
-        "priority_rank": {
-          "maximum": 3,
-          "minimum": 1,
-          "title": "Priority Rank",
-          "type": "integer"
-        },
-        "priority_verdict": {
-          "title": "Priority Verdict",
-          "type": "string"
-        },
-        "upfront_tax_rate": {
-          "maximum": 0.5,
-          "minimum": 0.0,
-          "title": "Upfront Tax Rate",
-          "type": "number"
-        },
-        "upfront_tax_per_100k": {
-          "minimum": 0.0,
-          "title": "Upfront Tax Per 100K",
-          "type": "number"
-        },
-        "upfront_tax_cost_dollars": {
-          "minimum": 0.0,
-          "title": "Upfront Tax Cost Dollars",
-          "type": "number"
-        },
-        "exclusion_ratio": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Exclusion Ratio",
-          "type": "number"
-        },
-        "basis_recovery_years": {
-          "maximum": 60,
-          "minimum": 0,
-          "title": "Basis Recovery Years",
-          "type": "integer"
-        },
-        "after_tax_mwr_buyer": {
-          "exclusiveMinimum": 0.0,
-          "title": "After Tax Mwr Buyer",
-          "type": "number"
-        },
-        "optimal_annuity_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Optimal Annuity Share",
-          "type": "number"
-        },
-        "optimal_reserve_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Optimal Reserve Share",
-          "type": "number"
-        },
-        "optimal_drawdown_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Optimal Drawdown Share",
+        "aew_full_spia": {
           "type": "number"
         },
         "aew_optimal": {
-          "minimum": 1.0,
-          "title": "Aew Optimal",
           "type": "number"
         },
-        "aew_full_spia": {
-          "exclusiveMinimum": 0.0,
-          "title": "Aew Full Spia",
+        "after_tax_mwr_buyer": {
           "type": "number"
         },
-        "initial_after_tax_guaranteed_income": {
-          "minimum": 0.0,
-          "title": "Initial After Tax Guaranteed Income",
+        "asset_location_note": {
+          "type": "string"
+        },
+        "basis_recovery_years": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "exclusion_ratio": {
           "type": "number"
         },
         "expected_after_tax_bequest": {
-          "minimum": 0.0,
-          "title": "Expected After Tax Bequest",
+          "type": "integer"
+        },
+        "initial_after_tax_guaranteed_income": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "optimal_annuity_share": {
           "type": "number"
         },
-        "tax_treatment_summary": {
-          "title": "Tax Treatment Summary",
+        "optimal_drawdown_share": {
+          "type": "number"
+        },
+        "optimal_reserve_share": {
+          "type": "number"
+        },
+        "priority_rank": {
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "priority_verdict": {
           "type": "string"
         },
-        "asset_location_note": {
-          "title": "Asset Location Note",
+        "tax_treatment_summary": {
           "type": "string"
+        },
+        "upfront_tax_cost_dollars": {
+          "type": "integer"
+        },
+        "upfront_tax_per_100k": {
+          "type": "integer"
+        },
+        "upfront_tax_rate": {
+          "type": "number"
         }
       },
       "required": [
@@ -219,67 +162,45 @@
         "tax_treatment_summary",
         "asset_location_note"
       ],
-      "title": "AssetLocationAccountRow",
       "type": "object"
     },
-    "AssetLocationComparisonSection": {
+    "AssetLocationComparisonSectionBundle": {
       "additionalProperties": false,
-      "description": "Exact 3-account comparison (Traditional IRA, Taxable brokerage, Roth IRA) for baseline retiree.",
       "properties": {
-        "preset_id": {
-          "title": "Preset Id",
-          "type": "string"
-        },
-        "marginal_tax_rate": {
-          "maximum": 0.37,
-          "minimum": 0.1,
-          "title": "Marginal Tax Rate",
-          "type": "number"
-        },
-        "ltcg_rate": {
-          "maximum": 0.25,
-          "minimum": 0.0,
-          "title": "Ltcg Rate",
-          "type": "number"
-        },
-        "embedded_gain_share": {
-          "maximum": 0.8,
-          "minimum": 0.0,
-          "title": "Embedded Gain Share",
-          "type": "number"
-        },
-        "qlac_limit_2026": {
-          "exclusiveMinimum": 0.0,
-          "title": "Qlac Limit 2026",
-          "type": "number"
-        },
-        "qlac_limit_2027": {
-          "exclusiveMinimum": 0.0,
-          "title": "Qlac Limit 2027",
-          "type": "number"
-        },
-        "rmd_start_age": {
-          "maximum": 75,
-          "minimum": 70,
-          "title": "Rmd Start Age",
-          "type": "integer"
-        },
         "accounts": {
           "items": {
-            "$ref": "#/$defs/AssetLocationAccountRow"
+            "$ref": "#/$defs/AssetLocationAccountRowBundle"
           },
-          "maxItems": 3,
-          "minItems": 3,
-          "title": "Accounts",
           "type": "array"
         },
         "citation_ids": {
           "items": {
             "type": "string"
           },
-          "minItems": 3,
-          "title": "Citation Ids",
           "type": "array"
+        },
+        "embedded_gain_share": {
+          "type": "number"
+        },
+        "ltcg_rate": {
+          "type": "number"
+        },
+        "marginal_tax_rate": {
+          "type": "number"
+        },
+        "preset_id": {
+          "type": "string"
+        },
+        "qlac_limit_2026": {
+          "type": "integer"
+        },
+        "qlac_limit_2027": {
+          "type": "integer"
+        },
+        "rmd_start_age": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -293,41 +214,27 @@
         "accounts",
         "citation_ids"
       ],
-      "title": "AssetLocationComparisonSection",
       "type": "object"
     },
     "CalibrationScoreRow": {
       "additionalProperties": false,
       "properties": {
-        "model": {
-          "title": "Model",
-          "type": "string"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
         "brier_score": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Brier Score",
           "type": "number"
         },
+        "label": {
+          "type": "string"
+        },
         "log_loss": {
-          "minimum": 0.0,
-          "title": "Log Loss",
           "type": "number"
         },
         "mean_predicted": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Mean Predicted",
           "type": "number"
         },
+        "model": {
+          "type": "string"
+        },
         "observed_rate": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Observed Rate",
           "type": "number"
         }
       },
@@ -339,99 +246,74 @@
         "mean_predicted",
         "observed_rate"
       ],
-      "title": "CalibrationScoreRow",
       "type": "object"
     },
-    "EarlyRetirementBridgeSummary": {
+    "ColaMode": {
+      "enum": [
+        "real_cpi",
+        "nominal",
+        "fixed_3pct"
+      ],
+      "type": "string"
+    },
+    "EarlyRetirementBridgeSummaryBundle": {
       "additionalProperties": false,
       "properties": {
-        "preset_id": {
-          "title": "Preset Id",
-          "type": "string"
-        },
-        "purchase_age": {
-          "maximum": 69,
-          "minimum": 40,
-          "title": "Purchase Age",
+        "bridge_annual_real": {
           "type": "integer"
         },
-        "ss_start_age": {
-          "maximum": 70,
-          "minimum": 62,
-          "title": "Ss Start Age",
-          "type": "integer"
+        "bridge_share_of_wealth": {
+          "type": "number"
         },
         "bridge_years": {
-          "maximum": 30,
-          "minimum": 1,
-          "title": "Bridge Years",
+          "maximum": 65535,
+          "minimum": 0,
           "type": "integer"
         },
-        "bridge_annual_real": {
-          "exclusiveMinimum": 0.0,
-          "title": "Bridge Annual Real",
-          "type": "number"
+        "period_certain_cost_diff": {
+          "type": "integer"
         },
-        "tips_bridge_cost": {
-          "exclusiveMinimum": 0.0,
-          "title": "Tips Bridge Cost",
-          "type": "number"
-        },
-        "tips_bridge_payout_rate": {
-          "exclusiveMinimum": 0.0,
-          "title": "Tips Bridge Payout Rate",
-          "type": "number"
-        },
-        "period_certain_spia_cost": {
-          "exclusiveMinimum": 0.0,
-          "title": "Period Certain Spia Cost",
+        "period_certain_mortality_credit_bps": {
           "type": "number"
         },
         "period_certain_payout_rate": {
-          "exclusiveMinimum": 0.0,
-          "title": "Period Certain Payout Rate",
           "type": "number"
         },
-        "period_certain_cost_diff": {
-          "title": "Period Certain Cost Diff",
-          "type": "number"
+        "period_certain_spia_cost": {
+          "type": "integer"
         },
-        "period_certain_mortality_credit_bps": {
-          "maximum": 0.0,
-          "minimum": 0.0,
-          "title": "Period Certain Mortality Credit Bps",
+        "preset_id": {
+          "type": "string"
+        },
+        "purchase_age": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "remaining_investable_wealth": {
+          "type": "integer"
+        },
+        "ss_start_age": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "temp_life_cum_mortality_prob": {
           "type": "number"
         },
         "temp_life_gross_payout_rate": {
-          "exclusiveMinimum": 0.0,
-          "title": "Temp Life Gross Payout Rate",
-          "type": "number"
-        },
-        "temp_life_net_payout_rate": {
-          "exclusiveMinimum": 0.0,
-          "title": "Temp Life Net Payout Rate",
           "type": "number"
         },
         "temp_life_mortality_credit_bps": {
-          "minimum": 0.0,
-          "title": "Temp Life Mortality Credit Bps",
           "type": "number"
         },
-        "temp_life_cum_mortality_prob": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Temp Life Cum Mortality Prob",
+        "temp_life_net_payout_rate": {
           "type": "number"
         },
-        "remaining_investable_wealth": {
-          "minimum": 0.0,
-          "title": "Remaining Investable Wealth",
-          "type": "number"
+        "tips_bridge_cost": {
+          "type": "integer"
         },
-        "bridge_share_of_wealth": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Bridge Share Of Wealth",
+        "tips_bridge_payout_rate": {
           "type": "number"
         }
       },
@@ -454,76 +336,61 @@
         "remaining_investable_wealth",
         "bridge_share_of_wealth"
       ],
-      "title": "EarlyRetirementBridgeSummary",
       "type": "object"
     },
-    "HealthSweepSection": {
+    "HealthSweepSectionBundle": {
       "additionalProperties": false,
       "properties": {
+        "by_preset": {
+          "additionalProperties": {
+            "$ref": "#/$defs/HealthSweepSeriesBundle"
+          },
+          "type": "object"
+        },
         "health_multiplier_grid": {
           "items": {
             "type": "number"
           },
-          "minItems": 5,
-          "title": "Health Multiplier Grid",
           "type": "array"
-        },
-        "by_preset": {
-          "additionalProperties": {
-            "$ref": "#/$defs/HealthSweepSeries"
-          },
-          "title": "By Preset",
-          "type": "object"
         }
       },
       "required": [
         "health_multiplier_grid",
         "by_preset"
       ],
-      "title": "HealthSweepSection",
       "type": "object"
     },
-    "HealthSweepSeries": {
+    "HealthSweepSeriesBundle": {
       "additionalProperties": false,
       "properties": {
-        "mwr_buyer": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Mwr Buyer",
-          "type": "array"
-        },
-        "optimal_annuity_share": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Optimal Annuity Share",
-          "type": "array"
-        },
         "aew_optimal": {
           "items": {
             "type": "number"
           },
-          "minItems": 5,
-          "title": "Aew Optimal",
-          "type": "array"
-        },
-        "life_expectancy": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Life Expectancy",
           "type": "array"
         },
         "breakeven_pv_age": {
           "items": {
             "type": "number"
           },
-          "minItems": 5,
-          "title": "Breakeven Pv Age",
+          "type": "array"
+        },
+        "life_expectancy": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "mwr_buyer": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "optimal_annuity_share": {
+          "items": {
+            "type": "number"
+          },
           "type": "array"
         }
       },
@@ -534,64 +401,36 @@
         "life_expectancy",
         "breakeven_pv_age"
       ],
-      "title": "HealthSweepSeries",
       "type": "object"
     },
     "HistoricalBacktestRow": {
       "additionalProperties": false,
       "properties": {
-        "strategy_id": {
-          "enum": [
-            "index_fund",
-            "rila_10_buffer",
-            "fia_0_floor",
-            "fixed_treasury"
-          ],
-          "title": "Strategy Id",
-          "type": "string"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
-        "cagr": {
-          "maximum": 0.5,
-          "minimum": -0.5,
-          "title": "Cagr",
-          "type": "number"
-        },
         "avg_annual_return": {
-          "maximum": 0.5,
-          "minimum": -0.5,
-          "title": "Avg Annual Return",
-          "type": "number"
-        },
-        "worst_1yr_return": {
-          "maximum": 0.5,
-          "minimum": -0.95,
-          "title": "Worst 1Yr Return",
           "type": "number"
         },
         "best_1yr_return": {
-          "maximum": 1.5,
-          "minimum": -0.5,
-          "title": "Best 1Yr Return",
+          "type": "number"
+        },
+        "cagr": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        },
+        "median_10yr_ending_value": {
           "type": "number"
         },
         "pct_negative_years": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Pct Negative Years",
           "type": "number"
         },
-        "median_10yr_ending_value": {
-          "exclusiveMinimum": 0.0,
-          "title": "Median 10Yr Ending Value",
-          "type": "number"
+        "strategy_id": {
+          "$ref": "#/$defs/PayoffStrategyId"
         },
         "worst_10yr_ending_value": {
-          "exclusiveMinimum": 0.0,
-          "title": "Worst 10Yr Ending Value",
+          "type": "number"
+        },
+        "worst_1yr_return": {
           "type": "number"
         }
       },
@@ -606,72 +445,51 @@
         "median_10yr_ending_value",
         "worst_10yr_ending_value"
       ],
-      "title": "HistoricalBacktestRow",
       "type": "object"
     },
     "HistoricalBacktestSection": {
       "additionalProperties": false,
       "properties": {
-        "start_year": {
-          "maximum": 2025,
-          "minimum": 1900,
-          "title": "Start Year",
-          "type": "integer"
+        "dividend_yield_assumed": {
+          "type": "number"
         },
         "end_year": {
-          "maximum": 2030,
-          "minimum": 2020,
-          "title": "End Year",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fia_cagr_at_long_run_dividend_yield": {
+          "type": "number"
+        },
+        "initial_investment": {
+          "type": "number"
+        },
+        "methodology_note": {
+          "type": "string"
+        },
+        "n_rolling_10yr_windows": {
+          "minimum": 0,
           "type": "integer"
         },
         "n_years": {
-          "minimum": 50,
-          "title": "N Years",
+          "minimum": 0,
           "type": "integer"
-        },
-        "n_rolling_10yr_windows": {
-          "minimum": 40,
-          "title": "N Rolling 10Yr Windows",
-          "type": "integer"
-        },
-        "initial_investment": {
-          "exclusiveMinimum": 0.0,
-          "title": "Initial Investment",
-          "type": "number"
-        },
-        "dividend_yield_assumed": {
-          "maximum": 0.1,
-          "minimum": 0.0,
-          "title": "Dividend Yield Assumed",
-          "type": "number"
         },
         "rila_cagr_at_long_run_dividend_yield": {
-          "maximum": 0.5,
-          "minimum": -0.5,
-          "title": "Rila Cagr At Long Run Dividend Yield",
-          "type": "number"
-        },
-        "fia_cagr_at_long_run_dividend_yield": {
-          "maximum": 0.5,
-          "minimum": -0.5,
-          "title": "Fia Cagr At Long Run Dividend Yield",
           "type": "number"
         },
         "source_label": {
-          "title": "Source Label",
           "type": "string"
         },
-        "methodology_note": {
-          "title": "Methodology Note",
-          "type": "string"
+        "start_year": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
         },
         "strategies": {
           "items": {
             "$ref": "#/$defs/HistoricalBacktestRow"
           },
-          "maxItems": 4,
-          "minItems": 4,
-          "title": "Strategies",
           "type": "array"
         }
       },
@@ -688,62 +506,42 @@
         "methodology_note",
         "strategies"
       ],
-      "title": "HistoricalBacktestSection",
       "type": "object"
     },
     "MarketSalesMixSection": {
       "additionalProperties": false,
       "properties": {
-        "year": {
-          "maximum": 2030,
-          "minimum": 2020,
-          "title": "Year",
-          "type": "integer"
-        },
-        "source_label": {
-          "title": "Source Label",
-          "type": "string"
-        },
         "citation_id": {
-          "title": "Citation Id",
           "type": "string"
-        },
-        "total_sales_billions": {
-          "exclusiveMinimum": 0.0,
-          "title": "Total Sales Billions",
-          "type": "number"
-        },
-        "spia_share_pct": {
-          "maximum": 100.0,
-          "minimum": 0.0,
-          "title": "Spia Share Pct",
-          "type": "number"
         },
         "income_annuity_share_pct": {
-          "maximum": 100.0,
-          "minimum": 0.0,
-          "title": "Income Annuity Share Pct",
-          "type": "number"
-        },
-        "indexed_share_pct": {
-          "maximum": 100.0,
-          "minimum": 0.0,
-          "title": "Indexed Share Pct",
           "type": "number"
         },
         "indexed_and_variable_share_pct": {
-          "maximum": 100.0,
-          "minimum": 0.0,
-          "title": "Indexed And Variable Share Pct",
+          "type": "number"
+        },
+        "indexed_share_pct": {
           "type": "number"
         },
         "segments": {
           "items": {
             "$ref": "#/$defs/MarketSalesSegment"
           },
-          "minItems": 4,
-          "title": "Segments",
           "type": "array"
+        },
+        "source_label": {
+          "type": "string"
+        },
+        "spia_share_pct": {
+          "type": "number"
+        },
+        "total_sales_billions": {
+          "type": "number"
+        },
+        "year": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -757,34 +555,25 @@
         "indexed_and_variable_share_pct",
         "segments"
       ],
-      "title": "MarketSalesMixSection",
       "type": "object"
     },
     "MarketSalesSegment": {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "title": "Id",
           "type": "string"
         },
+        "is_pure_longevity_pool": {
+          "type": "boolean"
+        },
         "label": {
-          "title": "Label",
           "type": "string"
         },
         "sales_billions": {
-          "exclusiveMinimum": 0.0,
-          "title": "Sales Billions",
           "type": "number"
         },
         "share_pct": {
-          "exclusiveMinimum": 0.0,
-          "maximum": 100.0,
-          "title": "Share Pct",
           "type": "number"
-        },
-        "is_pure_longevity_pool": {
-          "title": "Is Pure Longevity Pool",
-          "type": "boolean"
         }
       },
       "required": [
@@ -794,47 +583,16 @@
         "share_pct",
         "is_pure_longevity_pool"
       ],
-      "title": "MarketSalesSegment",
       "type": "object"
     },
     "MonteCarloStrategyRow": {
       "additionalProperties": false,
       "properties": {
-        "strategy_id": {
-          "enum": [
-            "equities_100",
-            "self_insure_60_40",
-            "pre_ss_bridge",
-            "tips_ladder",
-            "optimal_partial_spia",
-            "full_spia"
-          ],
-          "title": "Strategy Id",
-          "type": "string"
-        },
         "label": {
-          "title": "Label",
           "type": "string"
-        },
-        "shortfall_prob": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Shortfall Prob",
-          "type": "number"
         },
         "real_income_at_90": {
           "$ref": "#/$defs/SpiaDecisionSummaryEntry"
-        },
-        "realized_utility_gain_vs_tips_pct": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/SpiaDecisionSummaryEntry"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
         },
         "realized_utility_gain_vs_60_40_pct": {
           "anyOf": [
@@ -844,8 +602,23 @@
             {
               "type": "null"
             }
-          ],
-          "default": null
+          ]
+        },
+        "realized_utility_gain_vs_tips_pct": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpiaDecisionSummaryEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shortfall_prob": {
+          "type": "number"
+        },
+        "strategy_id": {
+          "$ref": "#/$defs/StrategyId"
         }
       },
       "required": [
@@ -854,61 +627,51 @@
         "shortfall_prob",
         "real_income_at_90"
       ],
-      "title": "MonteCarloStrategyRow",
       "type": "object"
     },
-    "MortalityTableAnchorsSchema": {
+    "MortalityAnchors": {
       "additionalProperties": false,
+      "description": "Compact 5-year mortality anchor table (`snake_case` matching `spia-annuities.v1.schema.json`).",
       "properties": {
-        "source_label": {
-          "title": "Source Label",
-          "type": "string"
-        },
-        "terminal_age": {
-          "maximum": 120,
-          "minimum": 100,
-          "title": "Terminal Age",
-          "type": "integer"
-        },
         "anchor_ages": {
           "items": {
+            "maximum": 65535,
+            "minimum": 0,
             "type": "integer"
           },
-          "minItems": 5,
-          "title": "Anchor Ages",
-          "type": "array"
-        },
-        "male_qx": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Male Qx",
-          "type": "array"
-        },
-        "female_qx": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Female Qx",
-          "type": "array"
-        },
-        "annuitant_male_qx": {
-          "items": {
-            "type": "number"
-          },
-          "minItems": 5,
-          "title": "Annuitant Male Qx",
           "type": "array"
         },
         "annuitant_female_qx": {
           "items": {
             "type": "number"
           },
-          "minItems": 5,
-          "title": "Annuitant Female Qx",
           "type": "array"
+        },
+        "annuitant_male_qx": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "female_qx": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "male_qx": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "source_label": {
+          "type": "string"
+        },
+        "terminal_age": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
@@ -920,95 +683,58 @@
         "annuitant_male_qx",
         "annuitant_female_qx"
       ],
-      "title": "MortalityTableAnchorsSchema",
       "type": "object"
     },
-    "OptimalAnnuitizationSummary": {
+    "OptimalAnnuitizationSummaryBundle": {
       "additionalProperties": false,
       "properties": {
-        "optimal_annuity_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Optimal Annuity Share",
-          "type": "number"
-        },
-        "optimal_reserve_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Optimal Reserve Share",
-          "type": "number"
-        },
-        "optimal_drawdown_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Optimal Drawdown Share",
-          "type": "number"
-        },
-        "annuity_traditional_dollars": {
-          "minimum": 0.0,
-          "title": "Annuity Traditional Dollars",
-          "type": "number"
-        },
-        "annuity_taxable_dollars": {
-          "minimum": 0.0,
-          "title": "Annuity Taxable Dollars",
-          "type": "number"
-        },
-        "annuity_roth_dollars": {
-          "minimum": 0.0,
-          "title": "Annuity Roth Dollars",
-          "type": "number"
-        },
-        "effective_after_tax_mwr": {
-          "exclusiveMinimum": 0.0,
-          "title": "Effective After Tax Mwr",
-          "type": "number"
-        },
-        "liquid_equity_weight": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Liquid Equity Weight",
-          "type": "number"
-        },
-        "liquid_ce_real_return": {
-          "title": "Liquid Ce Real Return",
-          "type": "number"
-        },
-        "upfront_tax_cost_dollars": {
-          "minimum": 0.0,
-          "title": "Upfront Tax Cost Dollars",
-          "type": "number"
-        },
-        "initial_after_tax_spia_income": {
-          "minimum": 0.0,
-          "title": "Initial After Tax Spia Income",
-          "type": "number"
-        },
-        "initial_after_tax_guaranteed_income": {
-          "minimum": 0.0,
-          "title": "Initial After Tax Guaranteed Income",
+        "aew_full_spia": {
           "type": "number"
         },
         "aew_optimal": {
-          "minimum": 1.0,
-          "title": "Aew Optimal",
           "type": "number"
         },
-        "aew_full_spia": {
-          "exclusiveMinimum": 0.0,
-          "title": "Aew Full Spia",
-          "type": "number"
+        "annuity_roth_dollars": {
+          "type": "integer"
         },
-        "welfare_gain_dollars": {
-          "minimum": 0.0,
-          "title": "Welfare Gain Dollars",
+        "annuity_taxable_dollars": {
+          "type": "integer"
+        },
+        "annuity_traditional_dollars": {
+          "type": "integer"
+        },
+        "effective_after_tax_mwr": {
           "type": "number"
         },
         "guaranteed_floor_share_at_85": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Guaranteed Floor Share At 85",
           "type": "number"
+        },
+        "initial_after_tax_guaranteed_income": {
+          "type": "integer"
+        },
+        "initial_after_tax_spia_income": {
+          "type": "integer"
+        },
+        "liquid_ce_real_return": {
+          "type": "number"
+        },
+        "liquid_equity_weight": {
+          "type": "number"
+        },
+        "optimal_annuity_share": {
+          "type": "number"
+        },
+        "optimal_drawdown_share": {
+          "type": "number"
+        },
+        "optimal_reserve_share": {
+          "type": "number"
+        },
+        "upfront_tax_cost_dollars": {
+          "type": "integer"
+        },
+        "welfare_gain_dollars": {
+          "type": "integer"
         }
       },
       "required": [
@@ -1029,55 +755,39 @@
         "welfare_gain_dollars",
         "guaranteed_floor_share_at_85"
       ],
-      "title": "OptimalAnnuitizationSummary",
       "type": "object"
     },
     "PayoffCurveColumns": {
       "additionalProperties": false,
       "properties": {
-        "sp500_total_return": {
-          "items": {
-            "type": "number"
-          },
-          "maxItems": 41,
-          "minItems": 41,
-          "title": "Sp500 Total Return",
-          "type": "array"
-        },
-        "index_fund": {
-          "items": {
-            "type": "number"
-          },
-          "maxItems": 41,
-          "minItems": 41,
-          "title": "Index Fund",
-          "type": "array"
-        },
-        "rila_10_buffer": {
-          "items": {
-            "type": "number"
-          },
-          "maxItems": 41,
-          "minItems": 41,
-          "title": "Rila 10 Buffer",
-          "type": "array"
-        },
         "fia_0_floor": {
           "items": {
             "type": "number"
           },
-          "maxItems": 41,
-          "minItems": 41,
-          "title": "Fia 0 Floor",
           "type": "array"
         },
         "fixed_treasury": {
           "items": {
             "type": "number"
           },
-          "maxItems": 41,
-          "minItems": 41,
-          "title": "Fixed Treasury",
+          "type": "array"
+        },
+        "index_fund": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "rila_10_buffer": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "sp500_total_return": {
+          "items": {
+            "type": "number"
+          },
           "type": "array"
         }
       },
@@ -1088,63 +798,37 @@
         "fia_0_floor",
         "fixed_treasury"
       ],
-      "title": "PayoffCurveColumns",
       "type": "object"
     },
     "PayoffModelAssumptions": {
       "additionalProperties": false,
       "properties": {
-        "dividend_yield_modern": {
-          "maximum": 0.1,
-          "minimum": 0.0,
-          "title": "Dividend Yield Modern",
-          "type": "number"
-        },
         "dividend_yield_historical_avg": {
-          "maximum": 0.1,
-          "minimum": 0.0,
-          "title": "Dividend Yield Historical Avg",
           "type": "number"
         },
-        "index_expense_ratio": {
-          "maximum": 0.02,
-          "minimum": 0.0,
-          "title": "Index Expense Ratio",
-          "type": "number"
-        },
-        "rila_buffer": {
-          "exclusiveMinimum": 0.0,
-          "maximum": 0.5,
-          "title": "Rila Buffer",
-          "type": "number"
-        },
-        "rila_cap": {
-          "exclusiveMinimum": 0.0,
-          "maximum": 0.5,
-          "title": "Rila Cap",
-          "type": "number"
-        },
-        "fia_floor": {
-          "maximum": 0.05,
-          "minimum": -0.1,
-          "title": "Fia Floor",
+        "dividend_yield_modern": {
           "type": "number"
         },
         "fia_cap": {
-          "exclusiveMinimum": 0.0,
-          "maximum": 0.3,
-          "title": "Fia Cap",
+          "type": "number"
+        },
+        "fia_floor": {
+          "type": "number"
+        },
+        "index_expense_ratio": {
           "type": "number"
         },
         "nominal_bond_yield": {
-          "maximum": 0.15,
-          "minimum": 0.0,
-          "title": "Nominal Bond Yield",
           "type": "number"
         },
         "note": {
-          "title": "Note",
           "type": "string"
+        },
+        "rila_buffer": {
+          "type": "number"
+        },
+        "rila_cap": {
+          "type": "number"
         }
       },
       "required": [
@@ -1158,74 +842,65 @@
         "nominal_bond_yield",
         "note"
       ],
-      "title": "PayoffModelAssumptions",
       "type": "object"
+    },
+    "PayoffStrategyId": {
+      "enum": [
+        "index_fund",
+        "rila_10_buffer",
+        "fia_0_floor",
+        "fixed_treasury"
+      ],
+      "type": "string"
+    },
+    "ProductCategoryId": {
+      "enum": [
+        "pure_longevity_pool",
+        "pure_mortality_pool",
+        "bundled_life_wrapper",
+        "indexed_annuity_wrapper",
+        "market_annuity_wrapper"
+      ],
+      "type": "string"
     },
     "ProductComparisonEntry": {
       "additionalProperties": false,
       "properties": {
-        "id": {
-          "enum": [
-            "spia",
-            "term_life",
-            "whole_life",
-            "fia",
-            "rila",
-            "variable_annuity"
-          ],
-          "title": "Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "short_name": {
-          "title": "Short Name",
+        "best_fit": {
           "type": "string"
         },
         "category": {
-          "enum": [
-            "pure_longevity_pool",
-            "pure_mortality_pool",
-            "bundled_life_wrapper",
-            "indexed_annuity_wrapper",
-            "market_annuity_wrapper"
-          ],
-          "title": "Category",
-          "type": "string"
-        },
-        "risk_pooled": {
-          "title": "Risk Pooled",
-          "type": "string"
-        },
-        "pooling_mechanism": {
-          "title": "Pooling Mechanism",
-          "type": "string"
-        },
-        "liquidity_lock": {
-          "title": "Liquidity Lock",
-          "type": "string"
-        },
-        "typical_cost_or_drag": {
-          "title": "Typical Cost Or Drag",
-          "type": "string"
-        },
-        "best_fit": {
-          "title": "Best Fit",
-          "type": "string"
-        },
-        "main_tradeoff": {
-          "title": "Main Tradeoff",
-          "type": "string"
+          "$ref": "#/$defs/ProductCategoryId"
         },
         "citation_ids": {
           "items": {
             "type": "string"
           },
-          "minItems": 1,
-          "title": "Citation Ids",
           "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/ProductId"
+        },
+        "liquidity_lock": {
+          "type": "string"
+        },
+        "main_tradeoff": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pooling_mechanism": {
+          "type": "string"
+        },
+        "risk_pooled": {
+          "type": "string"
+        },
+        "short_name": {
+          "type": "string"
+        },
+        "typical_cost_or_drag": {
+          "type": "string"
         }
       },
       "required": [
@@ -1241,17 +916,27 @@
         "main_tradeoff",
         "citation_ids"
       ],
-      "title": "ProductComparisonEntry",
       "type": "object"
+    },
+    "ProductId": {
+      "enum": [
+        "spia",
+        "term_life",
+        "whole_life",
+        "fia",
+        "rila",
+        "variable_annuity"
+      ],
+      "type": "string"
     },
     "ProductLandscapeSection": {
       "additionalProperties": false,
       "properties": {
-        "payoff_assumptions": {
-          "$ref": "#/$defs/PayoffModelAssumptions"
-        },
-        "payoff_curve": {
-          "$ref": "#/$defs/PayoffCurveColumns"
+        "citation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "historical_backtest": {
           "$ref": "#/$defs/HistoricalBacktestSection"
@@ -1259,21 +944,16 @@
         "market_sales_mix": {
           "$ref": "#/$defs/MarketSalesMixSection"
         },
+        "payoff_assumptions": {
+          "$ref": "#/$defs/PayoffModelAssumptions"
+        },
+        "payoff_curve": {
+          "$ref": "#/$defs/PayoffCurveColumns"
+        },
         "products": {
           "items": {
             "$ref": "#/$defs/ProductComparisonEntry"
           },
-          "maxItems": 6,
-          "minItems": 6,
-          "title": "Products",
-          "type": "array"
-        },
-        "citation_ids": {
-          "items": {
-            "type": "string"
-          },
-          "minItems": 1,
-          "title": "Citation Ids",
           "type": "array"
         }
       },
@@ -1285,47 +965,34 @@
         "products",
         "citation_ids"
       ],
-      "title": "ProductLandscapeSection",
       "type": "object"
     },
-    "PuzzleWaterfallStep": {
+    "PuzzleWaterfallStepBundle": {
       "additionalProperties": false,
       "properties": {
-        "step_id": {
-          "title": "Step Id",
-          "type": "string"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
-        },
-        "friction_added": {
-          "title": "Friction Added",
-          "type": "string"
-        },
-        "optimal_annuity_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Optimal Annuity Share",
+        "aew": {
           "type": "number"
         },
         "delta_share": {
-          "title": "Delta Share",
           "type": "number"
         },
-        "aew": {
-          "minimum": 1.0,
-          "title": "Aew",
-          "type": "number"
-        },
-        "mwr_buyer": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Buyer",
-          "type": "number"
+        "friction_added": {
+          "type": "string"
         },
         "is_empirical_benchmark": {
-          "title": "Is Empirical Benchmark",
           "type": "boolean"
+        },
+        "label": {
+          "type": "string"
+        },
+        "mwr_buyer": {
+          "type": "number"
+        },
+        "optimal_annuity_share": {
+          "type": "number"
+        },
+        "step_id": {
+          "type": "string"
         }
       },
       "required": [
@@ -1338,75 +1005,56 @@
         "mwr_buyer",
         "is_empirical_benchmark"
       ],
-      "title": "PuzzleWaterfallStep",
       "type": "object"
     },
-    "SocialSecurityBridgeComparison": {
+    "Sex": {
+      "enum": [
+        "male",
+        "female",
+        "unisex"
+      ],
+      "type": "string"
+    },
+    "SocialSecurityBridgeComparisonBundle": {
       "additionalProperties": false,
       "properties": {
-        "bridge_tips_cost_at_67": {
-          "exclusiveMinimum": 0.0,
-          "title": "Bridge Tips Cost At 67",
-          "type": "number"
-        },
-        "extra_annual_real_benefit": {
-          "exclusiveMinimum": 0.0,
-          "title": "Extra Annual Real Benefit",
-          "type": "number"
-        },
-        "implied_real_payout_rate_on_bridge_67": {
-          "exclusiveMinimum": 0.0,
-          "title": "Implied Real Payout Rate On Bridge 67",
-          "type": "number"
-        },
-        "implied_immediate_real_payout_rate_at_70": {
-          "exclusiveMinimum": 0.0,
-          "title": "Implied Immediate Real Payout Rate At 70",
-          "type": "number"
-        },
-        "private_real_spia_payout_rate_at_70": {
-          "exclusiveMinimum": 0.0,
-          "title": "Private Real Spia Payout Rate At 70",
-          "type": "number"
-        },
-        "private_nominal_spia_payout_rate_at_70": {
-          "exclusiveMinimum": 0.0,
-          "title": "Private Nominal Spia Payout Rate At 70",
-          "type": "number"
-        },
-        "mwr_delay_general_pop": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Delay General Pop",
-          "type": "number"
-        },
-        "mwr_delay_healthy": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Delay Healthy",
-          "type": "number"
-        },
-        "mwr_delay_female": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Delay Female",
-          "type": "number"
-        },
-        "mwr_private_real_spia_general_pop": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Private Real Spia General Pop",
-          "type": "number"
-        },
-        "mwr_private_real_spia_healthy": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Private Real Spia Healthy",
+        "breakeven_age_pv": {
           "type": "number"
         },
         "breakeven_age_real": {
-          "exclusiveMinimum": 70.0,
-          "title": "Breakeven Age Real",
           "type": "number"
         },
-        "breakeven_age_pv": {
-          "exclusiveMinimum": 70.0,
-          "title": "Breakeven Age Pv",
+        "bridge_tips_cost_at_67": {
+          "type": "integer"
+        },
+        "extra_annual_real_benefit": {
+          "type": "integer"
+        },
+        "implied_immediate_real_payout_rate_at_70": {
+          "type": "number"
+        },
+        "implied_real_payout_rate_on_bridge_67": {
+          "type": "number"
+        },
+        "mwr_delay_female": {
+          "type": "number"
+        },
+        "mwr_delay_general_pop": {
+          "type": "number"
+        },
+        "mwr_delay_healthy": {
+          "type": "number"
+        },
+        "mwr_private_real_spia_general_pop": {
+          "type": "number"
+        },
+        "mwr_private_real_spia_healthy": {
+          "type": "number"
+        },
+        "private_nominal_spia_payout_rate_at_70": {
+          "type": "number"
+        },
+        "private_real_spia_payout_rate_at_70": {
           "type": "number"
         }
       },
@@ -1425,40 +1073,28 @@
         "breakeven_age_real",
         "breakeven_age_pv"
       ],
-      "title": "SocialSecurityBridgeComparison",
       "type": "object"
     },
-    "SocialSecurityBridgeSection": {
+    "SocialSecurityBridgeSectionBundle": {
       "additionalProperties": false,
       "properties": {
-        "pia_annual_real": {
-          "exclusiveMinimum": 0.0,
-          "title": "Pia Annual Real",
-          "type": "number"
-        },
-        "real_rate": {
-          "maximum": 0.08,
-          "minimum": -0.01,
-          "title": "Real Rate",
-          "type": "number"
-        },
-        "insurer_load": {
-          "maximum": 0.2,
-          "minimum": 0.0,
-          "title": "Insurer Load",
-          "type": "number"
+        "bridge_67_to_70": {
+          "$ref": "#/$defs/SocialSecurityBridgeComparisonBundle"
         },
         "claiming_options": {
           "items": {
-            "$ref": "#/$defs/SocialSecurityClaimOption"
+            "$ref": "#/$defs/SocialSecurityClaimOptionBundle"
           },
-          "maxItems": 3,
-          "minItems": 3,
-          "title": "Claiming Options",
           "type": "array"
         },
-        "bridge_67_to_70": {
-          "$ref": "#/$defs/SocialSecurityBridgeComparison"
+        "insurer_load": {
+          "type": "number"
+        },
+        "pia_annual_real": {
+          "type": "integer"
+        },
+        "real_rate": {
+          "type": "number"
         }
       },
       "required": [
@@ -1468,52 +1104,36 @@
         "claiming_options",
         "bridge_67_to_70"
       ],
-      "title": "SocialSecurityBridgeSection",
       "type": "object"
     },
-    "SocialSecurityClaimOption": {
+    "SocialSecurityClaimOptionBundle": {
       "additionalProperties": false,
       "properties": {
-        "claim_age": {
-          "maximum": 70,
-          "minimum": 62,
-          "title": "Claim Age",
+        "annual_real_benefit": {
           "type": "integer"
         },
         "benefit_factor": {
-          "exclusiveMinimum": 0.0,
-          "title": "Benefit Factor",
           "type": "number"
         },
-        "annual_real_benefit": {
-          "exclusiveMinimum": 0.0,
-          "title": "Annual Real Benefit",
-          "type": "number"
-        },
-        "pv_at_62_general_pop": {
-          "exclusiveMinimum": 0.0,
-          "title": "Pv At 62 General Pop",
-          "type": "number"
-        },
-        "pv_at_62_healthy": {
-          "exclusiveMinimum": 0.0,
-          "title": "Pv At 62 Healthy",
-          "type": "number"
-        },
-        "pv_at_62_female": {
-          "exclusiveMinimum": 0.0,
-          "title": "Pv At 62 Female",
-          "type": "number"
+        "claim_age": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
         },
         "cumulative_real_at_85": {
-          "exclusiveMinimum": 0.0,
-          "title": "Cumulative Real At 85",
-          "type": "number"
+          "type": "integer"
         },
         "cumulative_real_at_90": {
-          "exclusiveMinimum": 0.0,
-          "title": "Cumulative Real At 90",
-          "type": "number"
+          "type": "integer"
+        },
+        "pv_at_62_female": {
+          "type": "integer"
+        },
+        "pv_at_62_general_pop": {
+          "type": "integer"
+        },
+        "pv_at_62_healthy": {
+          "type": "integer"
         }
       },
       "required": [
@@ -1526,57 +1146,46 @@
         "cumulative_real_at_85",
         "cumulative_real_at_90"
       ],
-      "title": "SocialSecurityClaimOption",
       "type": "object"
     },
     "SpiaBundleMeta": {
       "additionalProperties": false,
       "properties": {
-        "study_slug": {
-          "const": "spia_annuities",
-          "title": "Study Slug",
-          "type": "string"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        },
-        "subtitle": {
-          "title": "Subtitle",
-          "type": "string"
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/SpiaCitationEntry"
+          },
+          "type": "array"
         },
         "domain": {
-          "title": "Domain",
-          "type": "string"
-        },
-        "schema_version": {
-          "const": "1.0.0",
-          "title": "Schema Version",
           "type": "string"
         },
         "generated_utc": {
-          "title": "Generated Utc",
           "type": "string"
         },
         "methodology": {
           "$ref": "#/$defs/SpiaMethodology"
         },
-        "mortality_table_anchors": {
-          "$ref": "#/$defs/MortalityTableAnchorsSchema"
-        },
         "methodology_citation_ids": {
           "items": {
             "type": "string"
           },
-          "title": "Methodology Citation Ids",
           "type": "array"
         },
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/SpiaCitationEntry"
-          },
-          "title": "Citations",
-          "type": "array"
+        "mortality_table_anchors": {
+          "$ref": "#/$defs/MortalityAnchors"
+        },
+        "schema_version": {
+          "$ref": "#/$defs/SpiaSchemaVersion"
+        },
+        "study_slug": {
+          "$ref": "#/$defs/SpiaStudySlug"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
         }
       },
       "required": [
@@ -1591,35 +1200,25 @@
         "methodology_citation_ids",
         "citations"
       ],
-      "title": "SpiaBundleMeta",
       "type": "object"
     },
     "SpiaCitationEntry": {
       "additionalProperties": false,
       "properties": {
+        "full": {
+          "type": "string"
+        },
         "id": {
-          "title": "Id",
           "type": "string"
         },
         "short": {
-          "title": "Short",
-          "type": "string"
-        },
-        "full": {
-          "title": "Full",
           "type": "string"
         },
         "url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Url"
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -1627,38 +1226,29 @@
         "short",
         "full"
       ],
-      "title": "SpiaCitationEntry",
       "type": "object"
     },
     "SpiaDecisionSummaryEntry": {
       "additionalProperties": false,
       "properties": {
-        "mean": {
-          "title": "Mean",
-          "type": "number"
-        },
-        "median": {
-          "title": "Median",
+        "ci_high": {
           "type": "number"
         },
         "ci_low": {
-          "title": "Ci Low",
           "type": "number"
         },
-        "ci_high": {
-          "title": "Ci High",
+        "mean": {
           "type": "number"
         },
-        "prob_positive": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Prob Positive",
+        "median": {
           "type": "number"
         },
         "n_draws": {
-          "minimum": 1,
-          "title": "N Draws",
+          "minimum": 0,
           "type": "integer"
+        },
+        "prob_positive": {
+          "type": "number"
         }
       },
       "required": [
@@ -1669,38 +1259,30 @@
         "prob_positive",
         "n_draws"
       ],
-      "title": "SpiaDecisionSummaryEntry",
       "type": "object"
     },
     "SpiaMethodology": {
       "additionalProperties": false,
       "properties": {
         "mortality_model": {
-          "title": "Mortality Model",
-          "type": "string"
-        },
-        "pricing_model": {
-          "title": "Pricing Model",
           "type": "string"
         },
         "mwr_decomposition": {
-          "title": "Mwr Decomposition",
+          "type": "string"
+        },
+        "pricing_model": {
           "type": "string"
         },
         "social_security_model": {
-          "title": "Social Security Model",
-          "type": "string"
-        },
-        "utility_model": {
-          "title": "Utility Model",
           "type": "string"
         },
         "tax_model": {
-          "title": "Tax Model",
+          "type": "string"
+        },
+        "utility_model": {
           "type": "string"
         },
         "validation_model": {
-          "title": "Validation Model",
           "type": "string"
         }
       },
@@ -1713,59 +1295,49 @@
         "tax_model",
         "validation_model"
       ],
-      "title": "SpiaMethodology",
       "type": "object"
     },
-    "SpiaPresetEntry": {
+    "SpiaPresetEntryBundle": {
       "additionalProperties": false,
       "properties": {
-        "id": {
-          "title": "Id",
-          "type": "string"
-        },
-        "name": {
-          "title": "Name",
-          "type": "string"
-        },
-        "short_name": {
-          "title": "Short Name",
-          "type": "string"
-        },
-        "tagline": {
-          "title": "Tagline",
-          "type": "string"
-        },
-        "summary": {
-          "title": "Summary",
-          "type": "string"
-        },
-        "parameters": {
-          "$ref": "#/$defs/SpiaPresetParameters"
-        },
         "citation_ids": {
           "items": {
             "type": "string"
           },
-          "title": "Citation Ids",
           "type": "array"
         },
-        "pricing": {
-          "$ref": "#/$defs/SpiaPricingSummary"
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
         },
         "optimal": {
-          "$ref": "#/$defs/OptimalAnnuitizationSummary"
+          "$ref": "#/$defs/OptimalAnnuitizationSummaryBundle"
+        },
+        "parameters": {
+          "$ref": "#/$defs/SpiaPresetParametersBundle"
+        },
+        "pricing": {
+          "$ref": "#/$defs/SpiaPricingSummaryBundle"
+        },
+        "short_name": {
+          "type": "string"
         },
         "strategies": {
           "items": {
-            "$ref": "#/$defs/StrategyComparisonRow"
+            "$ref": "#/$defs/StrategyComparisonRowBundle"
           },
-          "maxItems": 5,
-          "minItems": 5,
-          "title": "Strategies",
           "type": "array"
         },
+        "summary": {
+          "type": "string"
+        },
+        "tagline": {
+          "type": "string"
+        },
         "trajectory": {
-          "$ref": "#/$defs/AgeTrajectoryColumns"
+          "$ref": "#/$defs/AgeTrajectoryColumnsBundle"
         }
       },
       "required": [
@@ -1781,151 +1353,84 @@
         "strategies",
         "trajectory"
       ],
-      "title": "SpiaPresetEntry",
       "type": "object"
     },
-    "SpiaPresetParameters": {
+    "SpiaPresetParametersBundle": {
       "additionalProperties": false,
       "properties": {
-        "purchase_age": {
-          "maximum": 80,
-          "minimum": 40,
-          "title": "Purchase Age",
-          "type": "integer"
-        },
-        "sex": {
-          "enum": [
-            "male",
-            "female",
-            "unisex"
-          ],
-          "title": "Sex",
-          "type": "string"
-        },
-        "wealth": {
-          "maximum": 10000000.0,
-          "minimum": 100000.0,
-          "title": "Wealth",
-          "type": "number"
-        },
-        "traditional_balance": {
-          "maximum": 10000000.0,
-          "minimum": 0.0,
-          "title": "Traditional Balance",
-          "type": "number"
-        },
-        "taxable_balance": {
-          "maximum": 10000000.0,
-          "minimum": 0.0,
-          "title": "Taxable Balance",
-          "type": "number"
-        },
-        "roth_balance": {
-          "maximum": 10000000.0,
-          "minimum": 0.0,
-          "title": "Roth Balance",
-          "type": "number"
-        },
-        "target_annual_spending": {
-          "maximum": 300000.0,
-          "minimum": 25000.0,
-          "title": "Target Annual Spending",
-          "type": "number"
-        },
-        "ss_annual_real": {
-          "maximum": 100000.0,
-          "minimum": 0.0,
-          "title": "Ss Annual Real",
-          "type": "number"
-        },
-        "ss_start_age": {
-          "maximum": 70,
-          "minimum": 62,
-          "title": "Ss Start Age",
-          "type": "integer"
-        },
-        "real_rate": {
-          "maximum": 0.08,
-          "minimum": -0.01,
-          "title": "Real Rate",
-          "type": "number"
-        },
-        "inflation_rate": {
-          "maximum": 0.1,
-          "minimum": 0.0,
-          "title": "Inflation Rate",
-          "type": "number"
-        },
-        "insurer_load": {
-          "maximum": 0.2,
-          "minimum": 0.0,
-          "title": "Insurer Load",
+        "bequest_strength": {
           "type": "number"
         },
         "cola_mode": {
-          "enum": [
-            "real_cpi",
-            "nominal",
-            "fixed_3pct"
-          ],
-          "title": "Cola Mode",
-          "type": "string"
+          "$ref": "#/$defs/ColaMode"
         },
-        "period_certain_years": {
-          "maximum": 20,
-          "minimum": 0,
-          "title": "Period Certain Years",
-          "type": "integer"
+        "embedded_gain_share": {
+          "type": "number"
         },
         "health_multiplier": {
-          "maximum": 3.5,
-          "minimum": 0.25,
-          "title": "Health Multiplier",
           "type": "number"
         },
-        "risk_aversion": {
-          "maximum": 8.0,
-          "minimum": 0.0,
-          "title": "Risk Aversion",
+        "inflation_rate": {
           "type": "number"
         },
-        "bequest_strength": {
-          "maximum": 6.0,
-          "minimum": 0.0,
-          "title": "Bequest Strength",
-          "type": "number"
-        },
-        "ltc_shock_prob": {
-          "maximum": 0.8,
-          "minimum": 0.0,
-          "title": "Ltc Shock Prob",
+        "insurer_load": {
           "type": "number"
         },
         "ltc_shock_cost": {
-          "maximum": 500000.0,
-          "minimum": 0.0,
-          "title": "Ltc Shock Cost",
-          "type": "number"
-        },
-        "planning_age": {
-          "maximum": 110,
-          "minimum": 80,
-          "title": "Planning Age",
           "type": "integer"
         },
-        "marginal_tax_rate": {
-          "default": 0.22,
-          "maximum": 0.37,
-          "minimum": 0.1,
-          "title": "Marginal Tax Rate",
+        "ltc_shock_prob": {
           "type": "number"
         },
-        "embedded_gain_share": {
-          "default": 0.4,
-          "maximum": 0.8,
-          "minimum": 0.0,
-          "title": "Embedded Gain Share",
+        "marginal_tax_rate": {
           "type": "number"
+        },
+        "period_certain_years": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "planning_age": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "purchase_age": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "real_rate": {
+          "type": "number"
+        },
+        "risk_aversion": {
+          "type": "number"
+        },
+        "roth_balance": {
+          "type": "integer"
+        },
+        "sex": {
+          "$ref": "#/$defs/Sex"
+        },
+        "ss_annual_real": {
+          "type": "integer"
+        },
+        "ss_start_age": {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "target_annual_spending": {
+          "type": "integer"
+        },
+        "taxable_balance": {
+          "type": "integer"
+        },
+        "traditional_balance": {
+          "type": "integer"
+        },
+        "wealth": {
+          "type": "integer"
         }
       },
       "required": [
@@ -1948,160 +1453,103 @@
         "bequest_strength",
         "ltc_shock_prob",
         "ltc_shock_cost",
-        "planning_age"
+        "planning_age",
+        "marginal_tax_rate",
+        "embedded_gain_share"
       ],
-      "title": "SpiaPresetParameters",
       "type": "object"
     },
-    "SpiaPricingSummary": {
+    "SpiaPricingSummaryBundle": {
       "additionalProperties": false,
       "properties": {
-        "fair_payout_rate_general_pop": {
-          "exclusiveMinimum": 0.0,
-          "title": "Fair Payout Rate General Pop",
-          "type": "number"
-        },
-        "fair_payout_rate_annuitant": {
-          "exclusiveMinimum": 0.0,
-          "title": "Fair Payout Rate Annuitant",
-          "type": "number"
-        },
-        "market_payout_rate": {
-          "exclusiveMinimum": 0.0,
-          "title": "Market Payout Rate",
-          "type": "number"
-        },
-        "annual_initial_income_per_100k": {
-          "exclusiveMinimum": 0.0,
-          "title": "Annual Initial Income Per 100K",
-          "type": "number"
-        },
-        "tips_ladder_payout_rate": {
-          "exclusiveMinimum": 0.0,
-          "title": "Tips Ladder Payout Rate",
-          "type": "number"
-        },
-        "mortality_credit_rate_boost": {
-          "title": "Mortality Credit Rate Boost",
-          "type": "number"
-        },
-        "mortality_credit_annual_dollars": {
-          "title": "Mortality Credit Annual Dollars",
-          "type": "number"
-        },
-        "mwr_actuarially_fair": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Actuarially Fair",
-          "type": "number"
-        },
-        "mwr_annuitant": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Annuitant",
-          "type": "number"
-        },
-        "mwr_general_pop": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr General Pop",
-          "type": "number"
-        },
-        "mwr_buyer": {
-          "exclusiveMinimum": 0.0,
-          "title": "Mwr Buyer",
-          "type": "number"
-        },
-        "load_wedge": {
-          "title": "Load Wedge",
-          "type": "number"
-        },
         "adverse_selection_wedge": {
-          "title": "Adverse Selection Wedge",
-          "type": "number"
-        },
-        "health_selection_edge": {
-          "title": "Health Selection Edge",
-          "type": "number"
-        },
-        "breakeven_real_age": {
-          "exclusiveMinimum": 40.0,
-          "title": "Breakeven Real Age",
-          "type": "number"
-        },
-        "breakeven_pv_age": {
-          "exclusiveMinimum": 40.0,
-          "title": "Breakeven Pv Age",
-          "type": "number"
-        },
-        "prob_beat_breakeven_pv": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Prob Beat Breakeven Pv",
-          "type": "number"
-        },
-        "life_expectancy_buyer": {
-          "exclusiveMinimum": 0.0,
-          "title": "Life Expectancy Buyer",
-          "type": "number"
-        },
-        "life_expectancy_general_pop": {
-          "exclusiveMinimum": 0.0,
-          "title": "Life Expectancy General Pop",
-          "type": "number"
-        },
-        "life_expectancy_annuitant": {
-          "exclusiveMinimum": 0.0,
-          "title": "Life Expectancy Annuitant",
-          "type": "number"
-        },
-        "prob_survive_85": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Prob Survive 85",
-          "type": "number"
-        },
-        "prob_survive_90": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Prob Survive 90",
-          "type": "number"
-        },
-        "prob_survive_95": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Prob Survive 95",
           "type": "number"
         },
         "after_tax_mwr_buyer": {
-          "exclusiveMinimum": 0.0,
-          "title": "After Tax Mwr Buyer",
           "type": "number"
         },
-        "exclusion_ratio": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Exclusion Ratio",
+        "annual_initial_income_per_100k": {
           "type": "number"
         },
         "basis_recovery_years": {
-          "maximum": 60,
+          "maximum": 65535,
           "minimum": 0,
-          "title": "Basis Recovery Years",
           "type": "integer"
         },
-        "upfront_tax_rate": {
-          "maximum": 0.5,
-          "minimum": 0.0,
-          "title": "Upfront Tax Rate",
+        "breakeven_pv_age": {
+          "type": "number"
+        },
+        "breakeven_real_age": {
+          "type": "number"
+        },
+        "exclusion_ratio": {
+          "type": "number"
+        },
+        "fair_payout_rate_annuitant": {
+          "type": "number"
+        },
+        "fair_payout_rate_general_pop": {
+          "type": "number"
+        },
+        "health_selection_edge": {
+          "type": "number"
+        },
+        "life_expectancy_annuitant": {
+          "type": "number"
+        },
+        "life_expectancy_buyer": {
+          "type": "number"
+        },
+        "life_expectancy_general_pop": {
+          "type": "number"
+        },
+        "load_wedge": {
           "type": "number"
         },
         "ltcg_rate": {
-          "maximum": 0.25,
-          "minimum": 0.0,
-          "title": "Ltcg Rate",
+          "type": "number"
+        },
+        "market_payout_rate": {
+          "type": "number"
+        },
+        "mortality_credit_annual_dollars": {
+          "type": "integer"
+        },
+        "mortality_credit_rate_boost": {
+          "type": "number"
+        },
+        "mwr_actuarially_fair": {
+          "type": "number"
+        },
+        "mwr_annuitant": {
+          "type": "number"
+        },
+        "mwr_buyer": {
+          "type": "number"
+        },
+        "mwr_general_pop": {
+          "type": "number"
+        },
+        "prob_beat_breakeven_pv": {
+          "type": "number"
+        },
+        "prob_survive_85": {
+          "type": "number"
+        },
+        "prob_survive_90": {
+          "type": "number"
+        },
+        "prob_survive_95": {
           "type": "number"
         },
         "tax_summary_note": {
-          "title": "Tax Summary Note",
           "type": "string"
+        },
+        "tips_ladder_payout_rate": {
+          "type": "number"
+        },
+        "upfront_tax_rate": {
+          "type": "number"
         }
       },
       "required": [
@@ -2135,12 +1583,29 @@
         "ltcg_rate",
         "tax_summary_note"
       ],
-      "title": "SpiaPricingSummary",
       "type": "object"
+    },
+    "SpiaSchemaVersion": {
+      "enum": [
+        "1.0.0"
+      ],
+      "type": "string"
+    },
+    "SpiaStudySlug": {
+      "enum": [
+        "spia_annuities"
+      ],
+      "type": "string"
     },
     "SpiaValidationSection": {
       "additionalProperties": false,
       "properties": {
+        "shortfall_calibration": {
+          "items": {
+            "$ref": "#/$defs/CalibrationScoreRow"
+          },
+          "type": "array"
+        },
         "simulation_config": {
           "$ref": "#/$defs/ValidationConfigSummary"
         },
@@ -2148,25 +1613,12 @@
           "items": {
             "$ref": "#/$defs/MonteCarloStrategyRow"
           },
-          "maxItems": 5,
-          "minItems": 5,
-          "title": "Strategy Outcomes",
           "type": "array"
         },
         "survival_calibration": {
           "items": {
             "$ref": "#/$defs/CalibrationScoreRow"
           },
-          "minItems": 3,
-          "title": "Survival Calibration",
-          "type": "array"
-        },
-        "shortfall_calibration": {
-          "items": {
-            "$ref": "#/$defs/CalibrationScoreRow"
-          },
-          "minItems": 3,
-          "title": "Shortfall Calibration",
           "type": "array"
         }
       },
@@ -2176,77 +1628,45 @@
         "survival_calibration",
         "shortfall_calibration"
       ],
-      "title": "SpiaValidationSection",
       "type": "object"
     },
-    "StrategyComparisonRow": {
+    "StrategyComparisonRowBundle": {
       "additionalProperties": false,
       "properties": {
-        "strategy_id": {
-          "enum": [
-            "equities_100",
-            "self_insure_60_40",
-            "pre_ss_bridge",
-            "tips_ladder",
-            "optimal_partial_spia",
-            "full_spia"
-          ],
-          "title": "Strategy Id",
-          "type": "string"
-        },
-        "label": {
-          "title": "Label",
-          "type": "string"
+        "aew": {
+          "type": "number"
         },
         "annuity_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Annuity Share",
-          "type": "number"
-        },
-        "initial_annual_real_income": {
-          "minimum": 0.0,
-          "title": "Initial Annual Real Income",
-          "type": "number"
-        },
-        "income_at_85_real": {
-          "minimum": 0.0,
-          "title": "Income At 85 Real",
-          "type": "number"
-        },
-        "income_at_95_real": {
-          "minimum": 0.0,
-          "title": "Income At 95 Real",
           "type": "number"
         },
         "expected_real_bequest": {
-          "minimum": 0.0,
-          "title": "Expected Real Bequest",
-          "type": "number"
+          "type": "integer"
+        },
+        "income_at_85_real": {
+          "type": "integer"
+        },
+        "income_at_95_real": {
+          "type": "integer"
+        },
+        "initial_annual_real_income": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
         },
         "liquidity_at_age_80": {
-          "minimum": 0.0,
-          "title": "Liquidity At Age 80",
-          "type": "number"
-        },
-        "aew": {
-          "exclusiveMinimum": 0.0,
-          "title": "Aew",
-          "type": "number"
+          "type": "integer"
         },
         "shortfall_age": {
-          "anyOf": [
-            {
-              "maximum": 115,
-              "minimum": 40,
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Shortfall Age"
+          "maximum": 65535,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "strategy_id": {
+          "$ref": "#/$defs/StrategyId"
         }
       },
       "required": [
@@ -2260,63 +1680,56 @@
         "liquidity_at_age_80",
         "aew"
       ],
-      "title": "StrategyComparisonRow",
       "type": "object"
+    },
+    "StrategyId": {
+      "enum": [
+        "equities_100",
+        "self_insure_60_40",
+        "pre_ss_bridge",
+        "tips_ladder",
+        "optimal_partial_spia",
+        "full_spia"
+      ],
+      "type": "string"
     },
     "ValidationConfigSummary": {
       "additionalProperties": false,
       "properties": {
-        "n_draws": {
-          "minimum": 100,
-          "title": "N Draws",
-          "type": "integer"
-        },
-        "seed": {
-          "title": "Seed",
-          "type": "integer"
-        },
-        "equity_real_mean": {
-          "title": "Equity Real Mean",
-          "type": "number"
-        },
-        "equity_real_sd": {
-          "exclusiveMinimum": 0.0,
-          "title": "Equity Real Sd",
-          "type": "number"
-        },
         "bond_real_mean": {
-          "title": "Bond Real Mean",
           "type": "number"
         },
         "bond_real_sd": {
-          "exclusiveMinimum": 0.0,
-          "title": "Bond Real Sd",
-          "type": "number"
-        },
-        "inflation_mean": {
-          "title": "Inflation Mean",
-          "type": "number"
-        },
-        "inflation_sd": {
-          "exclusiveMinimum": 0.0,
-          "title": "Inflation Sd",
-          "type": "number"
-        },
-        "inflation_ar1": {
-          "exclusiveMaximum": 1.0,
-          "minimum": 0.0,
-          "title": "Inflation Ar1",
-          "type": "number"
-        },
-        "equity_bond_corr": {
-          "maximum": 1.0,
-          "minimum": -1.0,
-          "title": "Equity Bond Corr",
           "type": "number"
         },
         "cohort_size_scoring": {
-          "minimum": 500,
-          "title": "Cohort Size Scoring",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "equity_bond_corr": {
+          "type": "number"
+        },
+        "equity_real_mean": {
+          "type": "number"
+        },
+        "equity_real_sd": {
+          "type": "number"
+        },
+        "inflation_ar1": {
+          "type": "number"
+        },
+        "inflation_mean": {
+          "type": "number"
+        },
+        "inflation_sd": {
+          "type": "number"
+        },
+        "n_draws": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seed": {
+          "minimum": 0,
           "type": "integer"
         }
       },
@@ -2333,49 +1746,46 @@
         "equity_bond_corr",
         "cohort_size_scoring"
       ],
-      "title": "ValidationConfigSummary",
       "type": "object"
     }
   },
+  "$id": "https://apadgett.com/schemas/decision-lab/spia-annuities.v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Versioned contract for `apadgett-com/src/data/decision-lab-spia.json`.",
+  "description": "Versioned contract for `apadgett-com/src/data/decision-lab-spia.json` (9 required sections).",
   "properties": {
+    "asset_location_comparison": {
+      "$ref": "#/$defs/AssetLocationComparisonSectionBundle"
+    },
+    "early_retirement_bridge": {
+      "$ref": "#/$defs/EarlyRetirementBridgeSummaryBundle"
+    },
+    "health_sweep": {
+      "$ref": "#/$defs/HealthSweepSectionBundle"
+    },
     "meta": {
       "$ref": "#/$defs/SpiaBundleMeta"
     },
     "presets": {
       "items": {
-        "$ref": "#/$defs/SpiaPresetEntry"
+        "$ref": "#/$defs/SpiaPresetEntryBundle"
       },
-      "minItems": 1,
-      "title": "Presets",
       "type": "array"
-    },
-    "puzzle_waterfall": {
-      "items": {
-        "$ref": "#/$defs/PuzzleWaterfallStep"
-      },
-      "minItems": 4,
-      "title": "Puzzle Waterfall",
-      "type": "array"
-    },
-    "social_security_bridge": {
-      "$ref": "#/$defs/SocialSecurityBridgeSection"
-    },
-    "early_retirement_bridge": {
-      "$ref": "#/$defs/EarlyRetirementBridgeSummary"
-    },
-    "asset_location_comparison": {
-      "$ref": "#/$defs/AssetLocationComparisonSection"
-    },
-    "health_sweep": {
-      "$ref": "#/$defs/HealthSweepSection"
-    },
-    "validation": {
-      "$ref": "#/$defs/SpiaValidationSection"
     },
     "product_landscape": {
       "$ref": "#/$defs/ProductLandscapeSection"
+    },
+    "puzzle_waterfall": {
+      "items": {
+        "$ref": "#/$defs/PuzzleWaterfallStepBundle"
+      },
+      "type": "array"
+    },
+    "social_security_bridge": {
+      "$ref": "#/$defs/SocialSecurityBridgeSectionBundle"
+    },
+    "validation": {
+      "$ref": "#/$defs/SpiaValidationSection"
     }
   },
   "required": [
@@ -2390,5 +1800,7 @@
     "product_landscape"
   ],
   "title": "SpiaWebBundle",
-  "type": "object"
+  "type": "object",
+  "x-schema-version": "1.0.0",
+  "x-study-slug": "spia_annuities"
 }
