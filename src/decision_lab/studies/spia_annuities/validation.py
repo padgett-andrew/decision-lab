@@ -20,7 +20,6 @@ from decision_lab.studies.spia_annuities.lifecycle import (
     BEQUEST_ANNUITY_YEARS,
     LOG_GAMMA_EPS,
     LTC_SHORTFALL_SPREAD_YEARS,
-    RISK_NEUTRAL_EPS,
     SHORTFALL_GAMMA_MULT,
     SUBSISTENCE_MIN,
     SUBSISTENCE_SS_SHARE,
@@ -35,6 +34,7 @@ from decision_lab.studies.spia_annuities.models import (
     SpiaParams,
     effective_cola_rate,
     price_spia,
+    tips_ladder_pv_factor,
 )
 from decision_lab.studies.spia_annuities.mortality import (
     DEFAULT_MORTALITY_ANCHORS,
@@ -42,21 +42,14 @@ from decision_lab.studies.spia_annuities.mortality import (
     MortalityTableAnchors,
     survival_curve,
 )
+from decision_lab.studies.spia_annuities.tax import RISK_NEUTRAL_EPS, portfolio_tax_drag
 
-MC_N_DRAWS = 2_000
-MC_SEED = 202603
-COHORT_SIZE_SCORING = 5_000
-SHORTFALL_SPLIT_N = 2_000
-EQUITY_REAL_MEAN, EQUITY_REAL_SD = 0.064, 0.185
-BOND_REAL_MEAN, BOND_REAL_SD = 0.020, 0.065
-EQUITY_BOND_CORR = 0.15
+MC_N_DRAWS, MC_SEED, COHORT_SIZE_SCORING, SHORTFALL_SPLIT_N = 2_000, 202603, 5_000, 2_000
+EQUITY_REAL_MEAN, EQUITY_REAL_SD, BOND_REAL_MEAN, BOND_REAL_SD = 0.064, 0.185, 0.020, 0.065
+EQUITY_BOND_CORR, EQUITY_WEIGHT_60_40, BOND_WEIGHT_60_40 = 0.15, 0.60, 0.40
 INFLATION_MEAN, INFLATION_INNOV_SD, INFLATION_AR1 = 0.028, 0.020, 0.65
-EQUITY_WEIGHT_60_40, BOND_WEIGHT_60_40 = 0.60, 0.40
-SHORTFALL_INCOME_RATIO = 0.75  # Severe >25% cut below projected annual spending target
-AGE_90 = 90
-MIN_ANNUAL_RETURN = -0.80
-NAIVE_SURVIVAL_90_GUESS = 0.08
-DET_LOW_PROB, DET_HIGH_PROB = 0.05, 0.95
+SHORTFALL_INCOME_RATIO, AGE_90, MIN_ANNUAL_RETURN = 0.65, 90, -0.80  # >35% cut below spending target
+NAIVE_SURVIVAL_90_GUESS, DET_LOW_PROB, DET_HIGH_PROB = 0.08, 0.05, 0.95
 
 
 @dataclass(frozen=True)
@@ -78,46 +71,46 @@ class ValidationConfig:
 
 @dataclass(frozen=True)
 class _McSharedPaths:
-    """Paired common-random-numbers draw tensors shared across all 5 strategies."""
+    """Paired common-random-numbers draw tensors shared across all 5 after-tax strategies."""
 
     death_offsets: np.ndarray
     shock_hits: np.ndarray
-    spia_unit_real: np.ndarray
+    spia_unit_net: np.ndarray
     ss_flows: np.ndarray
+    w_net: float
+    beq_net: float
     shock_idx: int
     shock_cost: float
     essential_floor: float
 
 
-def _summary_dict(summary: DecisionSummary, *, digits: int = 2) -> dict[str, float | int]:
+def _summary_dict(s: DecisionSummary, *, digits: int = 2) -> dict[str, float | int]:
     return {
-        "mean": round(summary.mean, digits),
-        "median": round(summary.median, digits),
-        "ci_low": round(summary.ci_low, digits),
-        "ci_high": round(summary.ci_high, digits),
-        "prob_positive": round(summary.prob_positive, 4),
-        "n_draws": summary.n_draws,
+        "mean": round(s.mean, digits),
+        "median": round(s.median, digits),
+        "ci_low": round(s.ci_low, digits),
+        "ci_high": round(s.ci_high, digits),
+        "prob_positive": round(s.prob_positive, 4),
+        "n_draws": s.n_draws,
     }
 
 
 def _simulate_market_paths(
     rng: np.random.Generator, cfg: ValidationConfig, n_years: int
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Generate correlated (n_draws, n_years) 100% equity, 60/40 real returns, and AR(1) CPI paths."""
-    z1 = rng.standard_normal((cfg.n_draws, n_years))
-    z2 = rng.standard_normal((cfg.n_draws, n_years))
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Generate correlated (n_draws, n_years) equity, bond, 60/40 real returns, and AR(1) CPI paths."""
+    z1, z2 = rng.standard_normal((cfg.n_draws, n_years)), rng.standard_normal((cfg.n_draws, n_years))
     z_bond = cfg.equity_bond_corr * z1 + np.sqrt(1.0 - cfg.equity_bond_corr**2) * z2
     eq_ret = np.clip(cfg.equity_real_mean + cfg.equity_real_sd * z1, MIN_ANNUAL_RETURN, 2.0)
     bd_ret = np.clip(cfg.bond_real_mean + cfg.bond_real_sd * z_bond, -0.50, 0.80)
     port_ret = EQUITY_WEIGHT_60_40 * eq_ret + BOND_WEIGHT_60_40 * bd_ret
-
     infl = np.empty((cfg.n_draws, n_years), dtype=float)
     eps = rng.normal(0.0, cfg.inflation_sd, size=(cfg.n_draws, n_years))
     infl[:, 0] = np.clip(cfg.inflation_mean + eps[:, 0], -0.02, 0.15)
     mean_rev = cfg.inflation_mean * (1.0 - cfg.inflation_ar1)
     for t in range(1, n_years):
         infl[:, t] = np.clip(mean_rev + cfg.inflation_ar1 * infl[:, t - 1] + eps[:, t], -0.02, 0.15)
-    return eq_ret, port_ret, infl
+    return eq_ret, bd_ret, port_ret, infl
 
 
 def _cumulative_real_spia_factors(
@@ -128,8 +121,7 @@ def _cumulative_real_spia_factors(
     factors = np.full((n_draws, n_years), market_payout_rate, dtype=float)
     if cola_mode == "real_cpi":
         return factors
-    cola = effective_cola_rate(cola_mode, INFLATION_MEAN)
-    cum_deflator = np.ones(n_draws, dtype=float)
+    cola, cum_deflator = effective_cola_rate(cola_mode, INFLATION_MEAN), np.ones(n_draws, dtype=float)
     for t in range(1, n_years):
         cum_deflator *= (1.0 + cola) / (1.0 + infl_paths[:, t - 1])
         factors[:, t] = market_payout_rate * cum_deflator
@@ -142,8 +134,7 @@ def _invert_spending_utility(avg_u: float, target: float, gamma: float) -> float
     g_eff = gamma * SURPLUS_GAMMA_MULT if avg_u >= 0.0 else gamma * SHORTFALL_GAMMA_MULT
     if abs(g_eff - 1.0) < LOG_GAMMA_EPS:
         return target * float(np.exp(avg_u))
-    inner = max(1e-9, 1.0 + (1.0 - g_eff) * avg_u)
-    return target * float(inner ** (1.0 / (1.0 - g_eff)))
+    return target * float(max(1e-9, 1.0 + (1.0 - g_eff) * avg_u) ** (1.0 / (1.0 - g_eff)))
 
 
 def _realized_ce_consumption(
@@ -183,77 +174,91 @@ def _simulate_strategy_draws(
     target_withdrawals: np.ndarray,
     max_w_years: int | None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Simulate paired consumption, estate, and essential-floor shortfall indicator across draws."""
-    n_draws, n_years = shared.spia_unit_real.shape
+    """Simulate paired after-tax consumption, estate, and essential-floor shortfall across draws."""
+    n_draws, n_years = shared.spia_unit_net.shape
     bal = np.full(n_draws, (1.0 - alpha) * params.wealth, dtype=float)
-    cons = np.empty((n_draws, n_years), dtype=float)
-    shortfall = np.zeros(n_draws, dtype=bool)
+    cons, shortfall = np.empty((n_draws, n_years), dtype=float), np.zeros(n_draws, dtype=bool)
     estate, extra_hit = np.zeros(n_draws, dtype=float), np.zeros(n_draws, dtype=float)
-    t_s = shared.shock_idx
-
+    t_s, w_net = shared.shock_idx, shared.w_net
+    gross_shock = shared.shock_cost / w_net if shared.shock_cost > 0.0 else 0.0
     for t in range(n_years):
         alive = shared.death_offsets >= t
         if t == t_s and shared.shock_cost > 0.0:
             hit_now = shared.shock_hits & alive
-            uncovered = np.maximum(0.0, shared.shock_cost - bal)
-            bal = np.where(hit_now, np.maximum(0.0, bal - shared.shock_cost), bal)
+            uncovered = np.maximum(0.0, shared.shock_cost - bal * w_net)
+            bal = np.where(hit_now, np.maximum(0.0, bal - gross_shock), bal)
             extra_hit = np.where(hit_now, uncovered / float(LTC_SHORTFALL_SPREAD_YEARS), 0.0)
         r_t = bal_return if isinstance(bal_return, float) else bal_return[:, t]
         half_g = np.power(1.0 + r_t, HALF_YEAR)
         allowed = max_w_years is None or t < max_w_years
-        want = float(target_withdrawals[t]) if allowed else 0.0
+        want_gross = float(target_withdrawals[t]) / w_net if allowed else 0.0
         max_draw = bal * half_g
-        draw = np.minimum(want, max_draw) if allowed else np.zeros(n_draws)
-        bal = np.where(allowed, np.maximum(0.0, (max_draw - draw) * half_g), bal * (1.0 + r_t))
-        spia_t = alpha * params.wealth * shared.spia_unit_real[:, t]
+        draw_gross = np.minimum(want_gross, max_draw) if allowed else np.zeros(n_draws)
+        bal = np.where(allowed, np.maximum(0.0, (max_draw - draw_gross) * half_g), bal * (1.0 + r_t))
+        spia_t = alpha * params.wealth * shared.spia_unit_net[:, t]
         ss_t = float(shared.ss_flows[t])
         c_min = max(SUBSISTENCE_MIN, SUBSISTENCE_SS_SHARE * ss_t)
         ltc_pen = extra_hit if (t_s <= t < t_s + LTC_SHORTFALL_SPREAD_YEARS) else 0.0
-        cons[:, t] = np.maximum(c_min, ss_t + spia_t + draw - ltc_pen)
+        cons[:, t] = np.maximum(c_min, ss_t + spia_t + draw_gross * w_net - ltc_pen)
         shortfall |= alive & (cons[:, t] < shared.essential_floor)
-        estate = np.where(shared.death_offsets == t, bal, estate)
+        estate = np.where(shared.death_offsets == t, bal * shared.beq_net, estate)
     return cons, estate, shortfall
 
 
 def _run_mc_strategies(
     params: SpiaParams, cfg: ValidationConfig, anchors: MortalityTableAnchors
 ) -> list[dict[str, Any]]:
-    """Run paired 2,000-draw joint longevity + stochastic market + inflation Monte Carlo."""
+    """Run paired 2,000-draw joint longevity + stochastic market + inflation after-tax Monte Carlo."""
     pr = price_spia(params, anchors=anchors)
     opt, opt_path, _, ctx = optimize_annuitization(params, pricing=pr, anchors=anchors)
-    n_years = len(ctx.curve.mid_year_survival)
-    rng = np.random.default_rng(cfg.seed)
-
+    n_years, rng = len(ctx.curve.mid_year_survival), np.random.default_rng(cfg.seed)
     death_probs = np.asarray(ctx.curve.death_probs, dtype=float)
     death_probs /= death_probs.sum()
-    eq_ret, port_ret, infl_paths = _simulate_market_paths(rng, cfg, n_years)
+    eq_ret, bd_ret, port_ret, infl_paths = _simulate_market_paths(rng, cfg, n_years)
     ss_arr = np.asarray(ctx.ss_flows, dtype=float)
     has_ltc = params.ltc_shock_prob > 0.0 and params.ltc_shock_cost > 0.0
+    spia_gross = _cumulative_real_spia_factors(
+        infl_paths, cola_mode=params.cola_mode, market_payout_rate=pr.market_payout_rate
+    )
     shared = _McSharedPaths(
         death_offsets=rng.choice(n_years, size=cfg.n_draws, p=death_probs),
         shock_hits=rng.random(cfg.n_draws) < (params.ltc_shock_prob if has_ltc else 0.0),
-        spia_unit_real=_cumulative_real_spia_factors(
-            infl_paths, cola_mode=params.cola_mode, market_payout_rate=pr.market_payout_rate
-        ),
+        spia_unit_net=spia_gross * np.asarray(ctx.tax.spia_payout_net_factors, dtype=float)[None, :],
         ss_flows=ss_arr,
+        w_net=ctx.tax.withdrawal_net_factor,
+        beq_net=ctx.tax.bequest_net_factor,
         shock_idx=ctx.shock_idx,
         shock_cost=params.ltc_shock_cost if has_ltc else 0.0,
         essential_floor=SHORTFALL_INCOME_RATIO * params.target_annual_spending,
     )
 
+    def _net_ret(raw: np.ndarray, eq_w: float) -> np.ndarray:
+        drag = portfolio_tax_drag(
+            account_type=params.account_type,
+            equity_weight=eq_w,
+            real_rate=params.real_rate,
+            marginal_tax_rate=params.marginal_tax_rate,
+        )
+        return np.asarray(np.clip(raw - drag, MIN_ANNUAL_RETURN, 2.0), dtype=float)
+
+    non_ann = max(1e-9, 1.0 - opt.optimal_annuity_share)
+    opt_eq_w = (opt.optimal_drawdown_share / non_ann) * opt.liquid_equity_weight
+    opt_ret = _net_ret(opt_eq_w * eq_ret + (1.0 - opt_eq_w) * bd_ret, opt_eq_w)
     tips_years = params.planning_age - params.purchase_age
-    opt_spia_det = opt.optimal_annuity_share * params.wealth * np.asarray(ctx.unit_spia, dtype=float)
+    opt_spia_det = opt.optimal_annuity_share * params.wealth * np.asarray(ctx.unit_spia_net, dtype=float)
     w_opt = np.maximum(0.0, np.asarray(opt_path.consumption, dtype=float) - ss_arr - opt_spia_det)
     w_gap = np.maximum(0.0, params.target_annual_spending - ss_arr)
-    w_tips = np.full(n_years, pr.tips_ladder_payout_rate * params.wealth)
+    r_res = ctx.tax.reserve_real_return
+    tips_draw = (params.wealth * ctx.tax.withdrawal_net_factor) / tips_ladder_pv_factor(tips_years, r_res)
+    w_tips = np.full(n_years, tips_draw)
     opt_lbl = f"Optimal Partial Annuity ({round(opt.optimal_annuity_share * 100):.0f}%)"
     tips_lbl = f"Safe TIPS Ladder (to Age {params.planning_age})"
     sim_args: list[tuple[str, str, float, np.ndarray | float, np.ndarray, int | None]] = [
-        ("equities_100", "100% Equities", 0.0, eq_ret, w_gap, None),
-        ("self_insure_60_40", "60/40 Portfolio", 0.0, port_ret, w_gap, None),
-        ("tips_ladder", tips_lbl, 0.0, params.real_rate, w_tips, tips_years),
-        ("optimal_partial_spia", opt_lbl, opt.optimal_annuity_share, params.real_rate, w_opt, None),
-        ("full_spia", "Full Annuity (100% SPIA)", 1.0, params.real_rate, np.zeros(n_years), None),
+        ("equities_100", "100% Equities", 0.0, _net_ret(eq_ret, 1.0), w_gap, None),
+        ("self_insure_60_40", "60/40 Portfolio", 0.0, _net_ret(port_ret, EQUITY_WEIGHT_60_40), w_gap, None),
+        ("tips_ladder", tips_lbl, 0.0, r_res, w_tips, tips_years),
+        ("optimal_partial_spia", opt_lbl, opt.optimal_annuity_share, opt_ret, w_opt, None),
+        ("full_spia", "Full Annuity (100% SPIA)", 1.0, r_res, np.zeros(n_years), None),
     ]
     specs = [
         (
@@ -263,22 +268,19 @@ def _run_mc_strategies(
         )
         for sid, lbl, a, r, w, m in sim_args
     ]
-
     beta_pows = np.asarray(ctx.beta_pows, dtype=float)
     ce_map = {
         sid: _realized_ce_consumption(c, e, shared.death_offsets, beta_pows, params, ctx.bequest_ref)
         for sid, _, (c, e, _) in specs
     }
-    pct_tips = expected_value_comparison(
-        {k: 100.0 * (v / np.maximum(ce_map["tips_ladder"], 1.0)) for k, v in ce_map.items()},
-        baseline="tips_ladder",
-        ci=0.90,
-    )
-    pct_60 = expected_value_comparison(
-        {k: 100.0 * (v / np.maximum(ce_map["self_insure_60_40"], 1.0)) for k, v in ce_map.items()},
-        baseline="self_insure_60_40",
-        ci=0.90,
-    )
+
+    def _pct_vs(base: str) -> dict[str, DecisionSummary]:
+        denom = np.maximum(ce_map[base], 1.0)
+        return expected_value_comparison(
+            {k: 100.0 * (v / denom) for k, v in ce_map.items()}, baseline=base, ci=0.90
+        )
+
+    pct_tips, pct_60 = _pct_vs("tips_ladder"), _pct_vs("self_insure_60_40")
     idx_90 = max(0, min(n_years - 1, AGE_90 - params.purchase_age))
     mask_90 = shared.death_offsets >= idx_90
     return [
@@ -312,20 +314,16 @@ def _score_rows(y_obs: np.ndarray, forecasts: tuple[tuple[str, str, np.ndarray],
 
 def _score_survival_calibration(cfg: ValidationConfig, anchors: MortalityTableAnchors) -> list[dict[str, Any]]:
     """Evaluate out-of-sample Brier score & log loss for age-90 survival across heterogeneous retirees."""
-    rng = np.random.default_rng(cfg.seed + 101)
-    n = cfg.cohort_size_scoring
+    rng, n = np.random.default_rng(cfg.seed + 101), cfg.cohort_size_scoring
     h_mults = np.clip(np.exp(rng.normal(0.0, 0.25, size=n)), 0.60, 1.70)
-    s90_u = survival_curve(65, "unisex", basis="general_pop", anchors=anchors).prob_survive_90
-    s90_m = survival_curve(65, "male", basis="general_pop", anchors=anchors).prob_survive_90
-    s90_f = survival_curve(65, "female", basis="general_pop", anchors=anchors).prob_survive_90
-    p_true = np.power(np.where(rng.random(n) < HALF, s90_m, s90_f), h_mults)
-    y_obs = (rng.random(n) < p_true).astype(float)
+    s90 = {s: survival_curve(65, s, anchors=anchors).prob_survive_90 for s in ("unisex", "male", "female")}
+    p_true = np.power(np.where(rng.random(n) < HALF, s90["male"], s90["female"]), h_mults)
     p_naive = np.full(n, NAIVE_SURVIVAL_90_GUESS)
     return _score_rows(
-        y_obs,
+        (rng.random(n) < p_true).astype(float),
         (
             ("health_adjusted_actuarial", "Sex & Health-Adjusted Survival Curve", p_true),
-            ("general_pop_unisex", "Unisex General-Population Average", np.full(n, s90_u)),
+            ("general_pop_unisex", "Unisex General-Population Average", np.full(n, s90["unisex"])),
             ("naive_life_expectancy", "Naive Life-Expectancy Cutoff (Age ~84)", p_naive),
         ),
     )
@@ -340,20 +338,17 @@ def _simulate_shortfall_cohort(
     w_rates, h_mults = rng.uniform(0.030, 0.062, size=n), rng.uniform(0.65, 1.50, size=n)
     surv_mat = np.power(np.asarray(c_base.survival, dtype=float)[None, :], h_mults[:, None])
     death_offsets = np.sum(surv_mat[:, 1:] > rng.random(n)[:, None], axis=1)
-
     z1, z2 = rng.standard_normal((n, n_years)), rng.standard_normal((n, n_years))
     z_b = cfg.equity_bond_corr * z1 + np.sqrt(1.0 - cfg.equity_bond_corr**2) * z2
     port_ret = EQUITY_WEIGHT_60_40 * np.clip(
         cfg.equity_real_mean + cfg.equity_real_sd * z1, MIN_ANNUAL_RETURN, 2.0
     ) + BOND_WEIGHT_60_40 * np.clip(cfg.bond_real_mean + cfg.bond_real_sd * z_b, -0.50, 0.80)
-
     bal, shortfall = np.ones(n, dtype=float), np.zeros(n, dtype=float)
     for t in range(n_years):
         half_g = np.power(1.0 + port_ret[:, t], HALF_YEAR)
         max_draw = bal * half_g
         shortfall = np.where((death_offsets >= t) & (max_draw < w_rates), 1.0, shortfall)
         bal = np.maximum(0.0, (max_draw - w_rates) * half_g)
-
     features = np.column_stack([np.ones(n), (w_rates - 0.045) / 0.01, h_mults - 1.0])
     exp_r = EQUITY_WEIGHT_60_40 * cfg.equity_real_mean + BOND_WEIGHT_60_40 * cfg.bond_real_mean
     pv_factor = (1.0 - np.power(1.0 + exp_r, -(np.sum(surv_mat[:, 1:], axis=1) + HALF_YEAR))) / exp_r
@@ -362,12 +357,9 @@ def _simulate_shortfall_cohort(
 
 def _score_shortfall_calibration(cfg: ValidationConfig, anchors: MortalityTableAnchors) -> list[dict[str, Any]]:
     """Train/test split out-of-sample proper scoring calibration of portfolio shortfall probabilities."""
-    x_tr, y_tr, _ = _simulate_shortfall_cohort(
-        np.random.default_rng(cfg.seed + 201), SHORTFALL_SPLIT_N, cfg, anchors
-    )
-    x_te, y_te, det_te = _simulate_shortfall_cohort(
-        np.random.default_rng(cfg.seed + 202), SHORTFALL_SPLIT_N, cfg, anchors
-    )
+    r_tr, r_te = np.random.default_rng(cfg.seed + 201), np.random.default_rng(cfg.seed + 202)
+    x_tr, y_tr, _ = _simulate_shortfall_cohort(r_tr, SHORTFALL_SPLIT_N, cfg, anchors)
+    x_te, y_te, det_te = _simulate_shortfall_cohort(r_te, SHORTFALL_SPLIT_N, cfg, anchors)
 
     def _neg_ll(beta: np.ndarray) -> float:
         p = np.clip(expit(x_tr @ beta), 1e-12, 1.0 - 1e-12)

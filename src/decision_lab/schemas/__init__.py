@@ -27,9 +27,11 @@ from decision_lab.schemas.spia_annuities import (
     SPIA_SCHEMA_VERSION,
     SpiaWebBundle,
 )
+from decision_lab.schemas.spia_asset_location import AssetLocationComparisonSection
 from decision_lab.schemas.spia_product_landscape import ProductLandscapeSection
 
 __all__ = [
+    "AssetLocationComparisonSection",
     "JSON_SCHEMA_DRAFT",
     "NFL_SCHEMA_FILENAME",
     "NFL_SCHEMA_ID",

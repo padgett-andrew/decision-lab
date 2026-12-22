@@ -16,12 +16,16 @@ from decision_lab.studies.spia_annuities import (
     LIMRA_2025_SEGMENTS,
     PRESETS,
     PRODUCT_CATALOG,
+    QLAC_LIMIT_2026,
+    QLAC_LIMIT_2027,
     SpiaParams,
     annual_qx_at_age,
+    build_asset_location_comparison,
     build_health_sweep,
     build_payoff_curve,
     build_product_landscape,
     build_puzzle_waterfall,
+    compute_exclusion_ratio,
     crra_utility,
     evaluate_early_retirement_bridge,
     evaluate_historical_backtest,
@@ -31,6 +35,8 @@ from decision_lab.studies.spia_annuities import (
     fia_floor_net_return,
     get_preset,
     index_fund_net_return,
+    ltcg_tax_rate,
+    optimal_liquid_equity_weight,
     optimize_annuitization,
     price_return_from_total_return,
     price_spia,
@@ -187,20 +193,25 @@ def test_risk_neutral_gamma_zero_makes_100_percent_equities_decisive_winner() ->
     assert spending_utility(100_000.0, 50_000.0, 0.0) == pytest.approx(1.0)
     assert spending_utility(50_000.0, 50_000.0, 0.0) == pytest.approx(0.0)
     assert spending_utility(50_000.0, 50_000.0, 3.0) == pytest.approx(0.0)
+    assert optimal_liquid_equity_weight(0.0) == pytest.approx(1.0)
+    assert optimal_liquid_equity_weight(2.5) == pytest.approx(0.703125, abs=1e-4)
+    assert optimal_liquid_equity_weight(3.0) == pytest.approx(0.5859375, abs=1e-4)
+    assert optimal_liquid_equity_weight(6.0) == pytest.approx(0.29296875, abs=1e-4)
 
     for pid in ("healthy_retiree_65", "early_retiree_50"):
         p_rn = replace(get_preset(pid).parameters, risk_aversion=0.0)
         opt, strats, _ = evaluate_strategies(p_rn)
         by_id = {s.strategy_id: s for s in strats}
         assert opt.optimal_annuity_share == pytest.approx(0.0)
+        assert opt.liquid_equity_weight == pytest.approx(1.0)
         winner = max(strats, key=lambda s: s.aew)
         assert winner.strategy_id == "equities_100"
-        assert by_id["equities_100"].aew > by_id["self_insure_60_40"].aew > 1.30
-        assert by_id["equities_100"].aew > by_id["optimal_partial_spia"].aew + 0.50
+        assert by_id["equities_100"].aew > by_id["optimal_partial_spia"].aew >= 1.0
+        assert by_id["equities_100"].aew > by_id["self_insure_60_40"].aew > by_id["full_spia"].aew
 
 
-def test_early_retirement_bridge_zero_mortality_credits_and_pre_ss_strategy() -> None:
-    """Early-retiree bridge shows 0 mortality credit for period-certain and tiny temp-life credit (< load)."""
+def test_early_retirement_bridge_zero_mortality_credits_and_zero_spia_at_50() -> None:
+    """Age-50 early retiree skips life SPIA (0%), and period-certain bridge has zero mortality credit."""
     early = get_preset("early_retiree_50").parameters
     br = evaluate_early_retirement_bridge(early)
     assert br is not None
@@ -215,14 +226,60 @@ def test_early_retirement_bridge_zero_mortality_credits_and_pre_ss_strategy() ->
 
     opt, strats, traj = evaluate_strategies(early)
     by_id = {s.strategy_id: s for s in strats}
+    assert opt.optimal_annuity_share == pytest.approx(0.0)
     assert "pre_ss_bridge" in by_id
     assert "tips_ladder" not in by_id
-    assert by_id["pre_ss_bridge"].aew > opt.aew_optimal + 0.10
+    assert by_id["pre_ss_bridge"].aew > by_id["self_insure_60_40"].aew
+    assert by_id["pre_ss_bridge"].aew > by_id["full_spia"].aew + 0.15
     assert traj.ages[0] == 50
     assert traj.income_pre_ss_bridge is not None
-    # Social Security is $0 before age 70 and $32,000 from age 70 onward
     assert all(val == 0.0 for age, val in zip(traj.ages, traj.income_ss_floor, strict=True) if age < 70)
     assert all(val == 32_000.0 for age, val in zip(traj.ages, traj.income_ss_floor, strict=True) if age >= 70)
+
+
+def test_realistic_equity_blend_allocations_and_asset_location_tax_dominance() -> None:
+    """Equity-blend baseline yields realistic 0%-55% allocations and Traditional IRA beats Taxable brokerage."""
+    assert ltcg_tax_rate(0.10) == pytest.approx(0.0)
+    assert ltcg_tax_rate(0.12) == pytest.approx(0.0)
+    assert ltcg_tax_rate(0.22) == pytest.approx(0.15)
+    assert ltcg_tax_rate(0.32) == pytest.approx(0.15)
+    assert ltcg_tax_rate(0.35) == pytest.approx(0.20)
+    assert ltcg_tax_rate(0.37) == pytest.approx(0.20)
+
+    excl, rec_yrs = compute_exclusion_ratio(0.0542, 22.4)
+    assert excl == pytest.approx(1.0 / (0.0542 * 22.4), rel=1e-6)
+    assert rec_yrs == 22
+
+    # Realistic allocations across canonical presets
+    opt_65, _, _, _ = optimize_annuitization(get_preset("healthy_retiree_65").parameters)
+    opt_fem, _, _, _ = optimize_annuitization(get_preset("high_longevity_female").parameters)
+    opt_adv, _, _, _ = optimize_annuitization(get_preset("adverse_selection_avg").parameters)
+    opt_beq, _, _, _ = optimize_annuitization(get_preset("bequest_and_liquidity").parameters)
+    assert 0.20 <= opt_65.optimal_annuity_share <= 0.40
+    assert 0.35 <= opt_fem.optimal_annuity_share <= 0.55
+    assert opt_adv.optimal_annuity_share <= 0.10
+    assert opt_beq.optimal_annuity_share == pytest.approx(0.0)
+
+    # Asset-location comparison: Traditional IRA beats Taxable brokerage with embedded gains
+    base = get_preset("healthy_retiree_65").parameters
+    alc = build_asset_location_comparison(base)
+    assert alc.qlac_limit_2026 == pytest.approx(QLAC_LIMIT_2026)
+    assert alc.qlac_limit_2027 == pytest.approx(QLAC_LIMIT_2027)
+    assert alc.rmd_start_age == 73
+    by_acct = {row.account_type: row for row in alc.accounts}
+    assert set(by_acct) == {"traditional_ira", "taxable", "roth_ira"}
+    trad, taxb, roth = by_acct["traditional_ira"], by_acct["taxable"], by_acct["roth_ira"]
+    assert trad.priority_rank == 1
+    assert trad.upfront_tax_cost_dollars == pytest.approx(0.0)
+    assert roth.upfront_tax_cost_dollars == pytest.approx(0.0)
+    assert taxb.upfront_tax_rate == pytest.approx(0.40 * 0.15)
+    assert taxb.upfront_tax_per_100k == pytest.approx(6_000.0)
+    assert taxb.exclusion_ratio > 0.70
+    assert taxb.basis_recovery_years >= 20
+    assert trad.after_tax_mwr_buyer > taxb.after_tax_mwr_buyer + 0.08
+    assert trad.optimal_annuity_share > taxb.optimal_annuity_share + 0.10
+    assert trad.aew_optimal > taxb.aew_optimal
+    assert taxb.expected_after_tax_bequest > trad.expected_after_tax_bequest
 
 
 def test_target_spending_and_high_ltc_prob_sensitivity() -> None:
@@ -235,7 +292,7 @@ def test_target_spending_and_high_ltc_prob_sensitivity() -> None:
         ss_start_age=65,
         health_multiplier=0.72,
         risk_aversion=3.0,
-        bequest_strength=1.0,
+        bequest_strength=0.6,
         ltc_shock_prob=0.56,
         ltc_shock_cost=150_000.0,
     )
@@ -243,9 +300,8 @@ def test_target_spending_and_high_ltc_prob_sensitivity() -> None:
     opt_low, _, _, _ = optimize_annuitization(low_spend, compute_full_aew=False)
     opt_high, _, _, _ = optimize_annuitization(high_spend, compute_full_aew=False)
     assert opt_high.optimal_annuity_share > opt_low.optimal_annuity_share + 0.15
-    assert opt_high.aew_optimal > opt_low.aew_optimal + 0.10
+    assert opt_high.aew_optimal > opt_low.aew_optimal
 
-    # Extreme 80% LTC probability and $500k care cost evaluate cleanly and retain liquid buffer
     extreme_ltc = replace(
         get_preset("bequest_and_liquidity").parameters,
         wealth=1_000_000.0,
@@ -253,7 +309,7 @@ def test_target_spending_and_high_ltc_prob_sensitivity() -> None:
         ltc_shock_cost=500_000.0,
     )
     opt_ltc, _, _, _ = optimize_annuitization(extreme_ltc)
-    assert opt_ltc.optimal_annuity_share <= 0.55
+    assert opt_ltc.optimal_annuity_share <= 0.10
     assert opt_ltc.aew_full_spia < 0.50
 
 
@@ -286,20 +342,18 @@ def test_yaari_limit_bequest_liquidity_tradeoff_and_puzzle_waterfall() -> None:
         ltc_shock_prob=0.0,
         ltc_shock_cost=0.0,
     )
-    opt_y, _, _, _ = optimize_annuitization(p_yaari, anchors=yaari_anchors)
+    opt_y, _, _, _ = optimize_annuitization(p_yaari, anchors=yaari_anchors, allow_liquid_equities=False)
     assert opt_y.optimal_annuity_share == pytest.approx(1.0)
     assert opt_y.aew_optimal > 1.45
 
-    opt_ss, _, _, _ = optimize_annuitization(replace(p_yaari, ss_annual_real=28_000.0), anchors=yaari_anchors)
+    opt_ss, _, _, _ = optimize_annuitization(
+        replace(p_yaari, ss_annual_real=28_000.0), anchors=yaari_anchors, allow_liquid_equities=False
+    )
     assert opt_ss.aew_optimal < opt_y.aew_optimal
 
-    p_beq = get_preset("bequest_and_liquidity").parameters
-    opt_beq, _, _, _ = optimize_annuitization(p_beq)
-    assert opt_beq.optimal_annuity_share < 0.60
-    assert opt_beq.aew_full_spia < 0.50
-
     wf = build_puzzle_waterfall()
-    assert len(wf) == 6
+    assert len(wf) == 7
+    assert any(step.step_id == "plus_equity_access" for step in wf)
     assert wf[0].optimal_annuity_share == pytest.approx(1.0)
     assert wf[-1].optimal_annuity_share == pytest.approx(0.035)
     assert wf[-1].is_empirical_benchmark is True
@@ -323,6 +377,7 @@ def test_presets_wide_health_sweep_monotonicity_and_five_strategies() -> None:
     with pytest.raises(KeyError, match="Unknown preset"):
         get_preset("does_not_exist")
 
+    always_zero_presets = {"early_retiree_50", "bequest_and_liquidity"}
     for preset in PRESETS:
         assert len(preset.citations) >= 3
         assert all(c.url and c.url.startswith("https://") for c in preset.citations)
@@ -348,7 +403,10 @@ def test_presets_wide_health_sweep_monotonicity_and_five_strategies() -> None:
         assert sweep.health_multiplier_grid[-1] == pytest.approx(3.50)
         assert all(a > b for a, b in pairwise(sweep.mwr_buyer))
         assert all(a > b for a, b in pairwise(sweep.life_expectancy))
-        assert sweep.optimal_annuity_share[0] > sweep.optimal_annuity_share[-1] + 0.30
+        assert sweep.aew_optimal[0] >= sweep.aew_optimal[-1]
+        if preset.id not in always_zero_presets:
+            assert sweep.optimal_annuity_share[0] > sweep.optimal_annuity_share[-1] + 0.40
+            assert sweep.optimal_annuity_share[-1] == pytest.approx(0.0)
 
 
 def test_monte_carlo_validation_determinism_and_proper_scoring_dominance() -> None:
@@ -378,7 +436,7 @@ def test_monte_carlo_validation_determinism_and_proper_scoring_dominance() -> No
 
 
 def test_spia_params_input_validation_guards() -> None:
-    """SpiaParams rejects invalid ages, spending, SS start age, LTC bounds, and non-finite inputs."""
+    """SpiaParams rejects invalid ages, spending, tax params, LTC bounds, and non-finite inputs."""
     with pytest.raises(ValueError, match="purchase_age"):
         SpiaParams(purchase_age=39)
     with pytest.raises(ValueError, match="wealth"):
@@ -399,6 +457,10 @@ def test_spia_params_input_validation_guards() -> None:
         SpiaParams(ltc_shock_prob=0.90)
     with pytest.raises(ValueError, match="ltc_shock_cost"):
         SpiaParams(ltc_shock_cost=600_000.0)
+    with pytest.raises(ValueError, match="marginal_tax_rate"):
+        SpiaParams(marginal_tax_rate=0.50)
+    with pytest.raises(ValueError, match="embedded_gain_share"):
+        SpiaParams(embedded_gain_share=0.95)
 
 
 def test_product_landscape_payoff_identities_and_grid() -> None:

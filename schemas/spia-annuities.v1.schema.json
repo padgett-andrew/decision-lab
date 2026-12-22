@@ -91,6 +91,211 @@
       "title": "AgeTrajectoryColumns",
       "type": "object"
     },
+    "AssetLocationAccountRow": {
+      "additionalProperties": false,
+      "description": "After-tax SPIA & retirement allocation comparison row for one account bucket.",
+      "properties": {
+        "account_type": {
+          "enum": [
+            "traditional_ira",
+            "taxable",
+            "roth_ira"
+          ],
+          "title": "Account Type",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "priority_rank": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Priority Rank",
+          "type": "integer"
+        },
+        "priority_verdict": {
+          "title": "Priority Verdict",
+          "type": "string"
+        },
+        "upfront_tax_rate": {
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "title": "Upfront Tax Rate",
+          "type": "number"
+        },
+        "upfront_tax_per_100k": {
+          "minimum": 0.0,
+          "title": "Upfront Tax Per 100K",
+          "type": "number"
+        },
+        "upfront_tax_cost_dollars": {
+          "minimum": 0.0,
+          "title": "Upfront Tax Cost Dollars",
+          "type": "number"
+        },
+        "exclusion_ratio": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Exclusion Ratio",
+          "type": "number"
+        },
+        "basis_recovery_years": {
+          "maximum": 60,
+          "minimum": 0,
+          "title": "Basis Recovery Years",
+          "type": "integer"
+        },
+        "after_tax_mwr_buyer": {
+          "exclusiveMinimum": 0.0,
+          "title": "After Tax Mwr Buyer",
+          "type": "number"
+        },
+        "optimal_annuity_share": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Optimal Annuity Share",
+          "type": "number"
+        },
+        "optimal_reserve_share": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Optimal Reserve Share",
+          "type": "number"
+        },
+        "optimal_drawdown_share": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Optimal Drawdown Share",
+          "type": "number"
+        },
+        "aew_optimal": {
+          "minimum": 1.0,
+          "title": "Aew Optimal",
+          "type": "number"
+        },
+        "aew_full_spia": {
+          "exclusiveMinimum": 0.0,
+          "title": "Aew Full Spia",
+          "type": "number"
+        },
+        "initial_after_tax_guaranteed_income": {
+          "minimum": 0.0,
+          "title": "Initial After Tax Guaranteed Income",
+          "type": "number"
+        },
+        "expected_after_tax_bequest": {
+          "minimum": 0.0,
+          "title": "Expected After Tax Bequest",
+          "type": "number"
+        },
+        "tax_treatment_summary": {
+          "title": "Tax Treatment Summary",
+          "type": "string"
+        },
+        "asset_location_note": {
+          "title": "Asset Location Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "account_type",
+        "label",
+        "priority_rank",
+        "priority_verdict",
+        "upfront_tax_rate",
+        "upfront_tax_per_100k",
+        "upfront_tax_cost_dollars",
+        "exclusion_ratio",
+        "basis_recovery_years",
+        "after_tax_mwr_buyer",
+        "optimal_annuity_share",
+        "optimal_reserve_share",
+        "optimal_drawdown_share",
+        "aew_optimal",
+        "aew_full_spia",
+        "initial_after_tax_guaranteed_income",
+        "expected_after_tax_bequest",
+        "tax_treatment_summary",
+        "asset_location_note"
+      ],
+      "title": "AssetLocationAccountRow",
+      "type": "object"
+    },
+    "AssetLocationComparisonSection": {
+      "additionalProperties": false,
+      "description": "Exact 3-account comparison (Traditional IRA, Taxable brokerage, Roth IRA) for baseline retiree.",
+      "properties": {
+        "preset_id": {
+          "title": "Preset Id",
+          "type": "string"
+        },
+        "marginal_tax_rate": {
+          "maximum": 0.37,
+          "minimum": 0.1,
+          "title": "Marginal Tax Rate",
+          "type": "number"
+        },
+        "ltcg_rate": {
+          "maximum": 0.25,
+          "minimum": 0.0,
+          "title": "Ltcg Rate",
+          "type": "number"
+        },
+        "embedded_gain_share": {
+          "maximum": 0.8,
+          "minimum": 0.0,
+          "title": "Embedded Gain Share",
+          "type": "number"
+        },
+        "qlac_limit_2026": {
+          "exclusiveMinimum": 0.0,
+          "title": "Qlac Limit 2026",
+          "type": "number"
+        },
+        "qlac_limit_2027": {
+          "exclusiveMinimum": 0.0,
+          "title": "Qlac Limit 2027",
+          "type": "number"
+        },
+        "rmd_start_age": {
+          "maximum": 75,
+          "minimum": 70,
+          "title": "Rmd Start Age",
+          "type": "integer"
+        },
+        "accounts": {
+          "items": {
+            "$ref": "#/$defs/AssetLocationAccountRow"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "title": "Accounts",
+          "type": "array"
+        },
+        "citation_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 3,
+          "title": "Citation Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "preset_id",
+        "marginal_tax_rate",
+        "ltcg_rate",
+        "embedded_gain_share",
+        "qlac_limit_2026",
+        "qlac_limit_2027",
+        "rmd_start_age",
+        "accounts",
+        "citation_ids"
+      ],
+      "title": "AssetLocationComparisonSection",
+      "type": "object"
+    },
     "CalibrationScoreRow": {
       "additionalProperties": false,
       "properties": {
@@ -739,6 +944,31 @@
           "title": "Optimal Drawdown Share",
           "type": "number"
         },
+        "liquid_equity_weight": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Liquid Equity Weight",
+          "type": "number"
+        },
+        "liquid_ce_real_return": {
+          "title": "Liquid Ce Real Return",
+          "type": "number"
+        },
+        "upfront_tax_cost_dollars": {
+          "minimum": 0.0,
+          "title": "Upfront Tax Cost Dollars",
+          "type": "number"
+        },
+        "initial_after_tax_spia_income": {
+          "minimum": 0.0,
+          "title": "Initial After Tax Spia Income",
+          "type": "number"
+        },
+        "initial_after_tax_guaranteed_income": {
+          "minimum": 0.0,
+          "title": "Initial After Tax Guaranteed Income",
+          "type": "number"
+        },
         "aew_optimal": {
           "minimum": 1.0,
           "title": "Aew Optimal",
@@ -765,6 +995,11 @@
         "optimal_annuity_share",
         "optimal_reserve_share",
         "optimal_drawdown_share",
+        "liquid_equity_weight",
+        "liquid_ce_real_return",
+        "upfront_tax_cost_dollars",
+        "initial_after_tax_spia_income",
+        "initial_after_tax_guaranteed_income",
         "aew_optimal",
         "aew_full_spia",
         "welfare_gain_dollars",
@@ -1436,6 +1671,10 @@
           "title": "Utility Model",
           "type": "string"
         },
+        "tax_model": {
+          "title": "Tax Model",
+          "type": "string"
+        },
         "validation_model": {
           "title": "Validation Model",
           "type": "string"
@@ -1447,6 +1686,7 @@
         "mwr_decomposition",
         "social_security_model",
         "utility_model",
+        "tax_model",
         "validation_model"
       ],
       "title": "SpiaMethodology",
@@ -1630,6 +1870,30 @@
           "minimum": 80,
           "title": "Planning Age",
           "type": "integer"
+        },
+        "account_type": {
+          "default": "traditional_ira",
+          "enum": [
+            "traditional_ira",
+            "taxable",
+            "roth_ira"
+          ],
+          "title": "Account Type",
+          "type": "string"
+        },
+        "marginal_tax_rate": {
+          "default": 0.22,
+          "maximum": 0.37,
+          "minimum": 0.1,
+          "title": "Marginal Tax Rate",
+          "type": "number"
+        },
+        "embedded_gain_share": {
+          "default": 0.4,
+          "maximum": 0.8,
+          "minimum": 0.0,
+          "title": "Embedded Gain Share",
+          "type": "number"
         }
       },
       "required": [
@@ -1770,6 +2034,39 @@
           "minimum": 0.0,
           "title": "Prob Survive 95",
           "type": "number"
+        },
+        "after_tax_mwr_buyer": {
+          "exclusiveMinimum": 0.0,
+          "title": "After Tax Mwr Buyer",
+          "type": "number"
+        },
+        "exclusion_ratio": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Exclusion Ratio",
+          "type": "number"
+        },
+        "basis_recovery_years": {
+          "maximum": 60,
+          "minimum": 0,
+          "title": "Basis Recovery Years",
+          "type": "integer"
+        },
+        "upfront_tax_rate": {
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "title": "Upfront Tax Rate",
+          "type": "number"
+        },
+        "ltcg_rate": {
+          "maximum": 0.25,
+          "minimum": 0.0,
+          "title": "Ltcg Rate",
+          "type": "number"
+        },
+        "tax_summary_note": {
+          "title": "Tax Summary Note",
+          "type": "string"
         }
       },
       "required": [
@@ -1795,7 +2092,13 @@
         "life_expectancy_annuitant",
         "prob_survive_85",
         "prob_survive_90",
-        "prob_survive_95"
+        "prob_survive_95",
+        "after_tax_mwr_buyer",
+        "exclusion_ratio",
+        "basis_recovery_years",
+        "upfront_tax_rate",
+        "ltcg_rate",
+        "tax_summary_note"
       ],
       "title": "SpiaPricingSummary",
       "type": "object"
@@ -2027,6 +2330,9 @@
     "early_retirement_bridge": {
       "$ref": "#/$defs/EarlyRetirementBridgeSummary"
     },
+    "asset_location_comparison": {
+      "$ref": "#/$defs/AssetLocationComparisonSection"
+    },
     "health_sweep": {
       "$ref": "#/$defs/HealthSweepSection"
     },
@@ -2043,6 +2349,7 @@
     "puzzle_waterfall",
     "social_security_bridge",
     "early_retirement_bridge",
+    "asset_location_comparison",
     "health_sweep",
     "validation",
     "product_landscape"

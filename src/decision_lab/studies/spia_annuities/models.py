@@ -18,6 +18,17 @@ from decision_lab.studies.spia_annuities.mortality import (
     survival_curve,
     survival_prob_at_age,
 )
+from decision_lab.studies.spia_annuities.tax import (
+    MAX_EMBEDDED_GAIN_SHARE,
+    MAX_MARGINAL_TAX_RATE,
+    MIN_EMBEDDED_GAIN_SHARE,
+    MIN_MARGINAL_TAX_RATE,
+    VALID_ACCOUNT_TYPES,
+    AccountType,
+    SpiaContractTaxInput,
+    TaxAccountSpec,
+    evaluate_spia_tax_profile,
+)
 
 ColaMode = Literal["real_cpi", "nominal", "fixed_3pct"]
 
@@ -46,6 +57,11 @@ HALF_YEAR = 0.5
 UNIT_PREMIUM = 100_000.0
 
 
+def _check_bound(name: str, val: float, lo: float, hi: float) -> None:
+    if not (math.isfinite(val) and lo <= val <= hi):
+        raise ValueError(f"{name} must be in [{lo}, {hi}], got {val}")
+
+
 @dataclass(frozen=True)
 class SpiaParams:
     """Complete parameter specification for an individual SPIA pricing & lifecycle decision."""
@@ -67,35 +83,15 @@ class SpiaParams:
     ltc_shock_prob: float = 0.56
     ltc_shock_cost: float = 125_000.0
     planning_age: int = 95
+    account_type: AccountType = "traditional_ira"
+    marginal_tax_rate: float = 0.22
+    embedded_gain_share: float = 0.40
 
     def __post_init__(self) -> None:
-        self._validate_demographics()
-        self._validate_rates_and_preferences()
-
-    def _validate_demographics(self) -> None:
         if not (MIN_TABLE_AGE <= self.purchase_age <= MAX_PURCHASE_AGE):
             raise ValueError(f"purchase_age must be in [{MIN_TABLE_AGE}, {MAX_PURCHASE_AGE}]")
-        if not (math.isfinite(self.wealth) and MIN_WEALTH <= self.wealth <= MAX_WEALTH):
-            raise ValueError(f"wealth must be in [{MIN_WEALTH}, {MAX_WEALTH}], got {self.wealth}")
-        if not (
-            math.isfinite(self.target_annual_spending)
-            and MIN_TARGET_SPENDING <= self.target_annual_spending <= MAX_TARGET_SPENDING
-        ):
-            raise ValueError(
-                f"target_annual_spending must be in [{MIN_TARGET_SPENDING}, {MAX_TARGET_SPENDING}], "
-                f"got {self.target_annual_spending}"
-            )
-        if not (math.isfinite(self.ss_annual_real) and 0.0 <= self.ss_annual_real <= MAX_SS_ANNUAL_REAL):
-            raise ValueError(f"ss_annual_real must be in [0, {MAX_SS_ANNUAL_REAL}], got {self.ss_annual_real}")
         if not (MIN_SS_START_AGE <= self.ss_start_age <= MAX_SS_START_AGE):
             raise ValueError(f"ss_start_age must be in [{MIN_SS_START_AGE}, {MAX_SS_START_AGE}]")
-        if not (
-            math.isfinite(self.health_multiplier) and MIN_HEALTH_MULT <= self.health_multiplier <= MAX_HEALTH_MULT
-        ):
-            raise ValueError(
-                f"health_multiplier must be in [{MIN_HEALTH_MULT}, {MAX_HEALTH_MULT}], "
-                f"got {self.health_multiplier}"
-            )
         if (
             not (MIN_PLANNING_AGE <= self.planning_age <= MAX_PLANNING_AGE)
             or self.planning_age <= self.purchase_age
@@ -103,28 +99,28 @@ class SpiaParams:
             raise ValueError(
                 f"planning_age must exceed purchase_age and lie in [{MIN_PLANNING_AGE}, {MAX_PLANNING_AGE}]"
             )
-
-    def _validate_rates_and_preferences(self) -> None:
-        if not (math.isfinite(self.real_rate) and MIN_REAL_RATE <= self.real_rate <= MAX_REAL_RATE):
-            raise ValueError(f"real_rate must be in [{MIN_REAL_RATE}, {MAX_REAL_RATE}], got {self.real_rate}")
-        if not (math.isfinite(self.inflation_rate) and MIN_INFLATION <= self.inflation_rate <= MAX_INFLATION):
-            raise ValueError(
-                f"inflation_rate must be in [{MIN_INFLATION}, {MAX_INFLATION}], got {self.inflation_rate}"
-            )
-        if not (math.isfinite(self.insurer_load) and 0.0 <= self.insurer_load <= MAX_INSURER_LOAD):
-            raise ValueError(f"insurer_load must be in [0, {MAX_INSURER_LOAD}], got {self.insurer_load}")
         if not (0 <= self.period_certain_years <= MAX_PERIOD_CERTAIN):
             raise ValueError(f"period_certain_years must be in [0, {MAX_PERIOD_CERTAIN}]")
-        if not (
-            math.isfinite(self.risk_aversion) and MIN_RISK_AVERSION <= self.risk_aversion <= MAX_RISK_AVERSION
+        if self.account_type not in VALID_ACCOUNT_TYPES:
+            raise ValueError(
+                f"account_type must be one of {sorted(VALID_ACCOUNT_TYPES)}, got {self.account_type!r}"
+            )
+        for name, val, lo, hi in (
+            ("wealth", self.wealth, MIN_WEALTH, MAX_WEALTH),
+            ("target_annual_spending", self.target_annual_spending, MIN_TARGET_SPENDING, MAX_TARGET_SPENDING),
+            ("ss_annual_real", self.ss_annual_real, 0.0, MAX_SS_ANNUAL_REAL),
+            ("health_multiplier", self.health_multiplier, MIN_HEALTH_MULT, MAX_HEALTH_MULT),
+            ("real_rate", self.real_rate, MIN_REAL_RATE, MAX_REAL_RATE),
+            ("inflation_rate", self.inflation_rate, MIN_INFLATION, MAX_INFLATION),
+            ("insurer_load", self.insurer_load, 0.0, MAX_INSURER_LOAD),
+            ("risk_aversion", self.risk_aversion, MIN_RISK_AVERSION, MAX_RISK_AVERSION),
+            ("bequest_strength", self.bequest_strength, 0.0, MAX_BEQUEST_STRENGTH),
+            ("ltc_shock_prob", self.ltc_shock_prob, 0.0, MAX_LTC_SHOCK_PROB),
+            ("ltc_shock_cost", self.ltc_shock_cost, 0.0, MAX_LTC_SHOCK_COST),
+            ("marginal_tax_rate", self.marginal_tax_rate, MIN_MARGINAL_TAX_RATE, MAX_MARGINAL_TAX_RATE),
+            ("embedded_gain_share", self.embedded_gain_share, MIN_EMBEDDED_GAIN_SHARE, MAX_EMBEDDED_GAIN_SHARE),
         ):
-            raise ValueError(f"risk_aversion must be in [{MIN_RISK_AVERSION}, {MAX_RISK_AVERSION}]")
-        if not (math.isfinite(self.bequest_strength) and 0.0 <= self.bequest_strength <= MAX_BEQUEST_STRENGTH):
-            raise ValueError(f"bequest_strength must be in [0, {MAX_BEQUEST_STRENGTH}]")
-        if not (math.isfinite(self.ltc_shock_prob) and 0.0 <= self.ltc_shock_prob <= MAX_LTC_SHOCK_PROB):
-            raise ValueError(f"ltc_shock_prob must be in [0, {MAX_LTC_SHOCK_PROB}], got {self.ltc_shock_prob}")
-        if not (math.isfinite(self.ltc_shock_cost) and 0.0 <= self.ltc_shock_cost <= MAX_LTC_SHOCK_COST):
-            raise ValueError(f"ltc_shock_cost must be in [0, {MAX_LTC_SHOCK_COST}], got {self.ltc_shock_cost}")
+            _check_bound(name, val, lo, hi)
 
 
 def ss_flow_schedule(
@@ -165,6 +161,12 @@ class SpiaPricingResult:
     prob_survive_85: float
     prob_survive_90: float
     prob_survive_95: float
+    after_tax_mwr_buyer: float
+    exclusion_ratio: float
+    basis_recovery_years: int
+    upfront_tax_rate: float
+    ltcg_rate: float
+    tax_summary_note: str
 
 
 def effective_cola_rate(cola_mode: ColaMode, inflation_rate: float) -> float:
@@ -245,7 +247,7 @@ def price_spia(
     *,
     anchors: MortalityTableAnchors = DEFAULT_MORTALITY_ANCHORS,
 ) -> SpiaPricingResult:
-    """Price a SPIA and decompose Money's Worth Ratio into load, adverse selection, and health edge."""
+    """Price a SPIA and decompose Money's Worth Ratio into load, adverse selection, health edge, and taxes."""
     curve_pop = survival_curve(params.purchase_age, params.sex, basis="general_pop", anchors=anchors)
     curve_ann = survival_curve(params.purchase_age, params.sex, basis="annuitant", anchors=anchors)
     curve_buyer = survival_curve(
@@ -256,40 +258,44 @@ def price_spia(
         anchors=anchors,
     )
 
-    pv_pop = annuity_pv_factor(
-        curve_pop,
-        real_rate=params.real_rate,
-        inflation_rate=params.inflation_rate,
-        cola_mode=params.cola_mode,
-        period_certain_years=params.period_certain_years,
-    )
-    pv_ann = annuity_pv_factor(
-        curve_ann,
-        real_rate=params.real_rate,
-        inflation_rate=params.inflation_rate,
-        cola_mode=params.cola_mode,
-        period_certain_years=params.period_certain_years,
-    )
-    pv_buyer = annuity_pv_factor(
-        curve_buyer,
-        real_rate=params.real_rate,
-        inflation_rate=params.inflation_rate,
-        cola_mode=params.cola_mode,
-        period_certain_years=params.period_certain_years,
-    )
+    def _pv(curve: SurvivalCurve) -> float:
+        return annuity_pv_factor(
+            curve,
+            real_rate=params.real_rate,
+            inflation_rate=params.inflation_rate,
+            cola_mode=params.cola_mode,
+            period_certain_years=params.period_certain_years,
+        )
 
-    fair_pop = 1.0 / pv_pop
-    fair_ann = 1.0 / pv_ann
+    pv_pop, pv_ann, pv_buyer = _pv(curve_pop), _pv(curve_ann), _pv(curve_buyer)
+
+    fair_pop, fair_ann = 1.0 / pv_pop, 1.0 / pv_ann
     market_rate = (1.0 - params.insurer_load) * fair_ann
     tips_rate = 1.0 / tips_ladder_pv_factor(params.planning_age - params.purchase_age, params.real_rate)
     credit_boost = market_rate - tips_rate
-
-    mwr_fair = 1.0
-    mwr_ann = 1.0 - params.insurer_load
-    mwr_pop = market_rate * pv_pop
-    mwr_buyer = market_rate * pv_buyer
+    mwr_fair, mwr_ann = 1.0, 1.0 - params.insurer_load
+    mwr_pop, mwr_buyer = market_rate * pv_pop, market_rate * pv_buyer
 
     n_years = len(curve_buyer.mid_year_survival)
+    unit_spia = real_payout_path_per_dollar(
+        n_years=n_years,
+        market_payout_rate=market_rate,
+        cola_mode=params.cola_mode,
+        inflation_rate=params.inflation_rate,
+    )
+    tax_prof = evaluate_spia_tax_profile(
+        TaxAccountSpec(params.account_type, params.marginal_tax_rate, params.embedded_gain_share),
+        SpiaContractTaxInput(
+            real_rate=params.real_rate,
+            risk_aversion=params.risk_aversion,
+            market_payout_rate=market_rate,
+            life_expectancy_annuitant=curve_ann.life_expectancy,
+            period_certain_years=params.period_certain_years,
+            curve_buyer=curve_buyer,
+            unit_spia=unit_spia,
+        ),
+    )
+
     be_real = _breakeven_age(params, market_payout_rate=market_rate, discounted=False, max_years=n_years)
     be_pv = _breakeven_age(params, market_payout_rate=market_rate, discounted=True, max_years=n_years)
     be_floor = int(math.floor(be_pv))
@@ -322,6 +328,12 @@ def price_spia(
         prob_survive_85=curve_buyer.prob_survive_85,
         prob_survive_90=curve_buyer.prob_survive_90,
         prob_survive_95=curve_buyer.prob_survive_95,
+        after_tax_mwr_buyer=tax_prof.after_tax_mwr_buyer,
+        exclusion_ratio=tax_prof.exclusion_ratio,
+        basis_recovery_years=tax_prof.basis_recovery_years,
+        upfront_tax_rate=tax_prof.upfront_tax_rate,
+        ltcg_rate=tax_prof.ltcg_rate,
+        tax_summary_note=tax_prof.tax_summary_note,
     )
 
 

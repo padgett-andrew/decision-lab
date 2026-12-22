@@ -18,7 +18,7 @@ from decision_lab.studies.spia_annuities import export_spia_bundle
 from tests.helpers import reject_non_finite
 
 SCHEMA_PATH = SCHEMAS_DIR / SPIA_SCHEMA_FILENAME
-MAX_BUNDLE_BYTES = 73_728  # 72 KB ceiling
+MAX_BUNDLE_BYTES = 77_824  # 76 KB ceiling
 
 
 def _assert_invalid_bundle_cases(raw_json: str) -> None:
@@ -37,6 +37,11 @@ def _assert_invalid_bundle_cases(raw_json: str) -> None:
     bad_prod_cit["product_landscape"]["products"][0]["citation_ids"].append("missing_ref")
     with pytest.raises(ValueError, match="Unknown citation IDs"):
         SpiaWebBundle.model_validate(bad_prod_cit)
+
+    bad_tax_acct = json.loads(raw_json)
+    bad_tax_acct["asset_location_comparison"]["accounts"][2]["account_type"] = "traditional_ira"
+    with pytest.raises(ValueError, match="asset_location_comparison must include"):
+        SpiaWebBundle.model_validate(bad_tax_acct)
 
     bad_payoff = json.loads(raw_json)
     bad_payoff["product_landscape"]["payoff_curve"]["fia_0_floor"].pop()
@@ -75,10 +80,14 @@ def test_spia_web_bundle_conforms_to_versioned_json_schema_offline(tmp_path: Pat
     validator.validate(data)
     assert len(parsed.meta.mortality_table_anchors.anchor_ages) == 16
     assert len(parsed.presets) == 7
-    assert len(parsed.puzzle_waterfall) == 6
+    assert len(parsed.puzzle_waterfall) == 7
     assert len(parsed.social_security_bridge.claiming_options) == 3
     assert parsed.early_retirement_bridge.preset_id == "early_retiree_50"
     assert parsed.early_retirement_bridge.period_certain_mortality_credit_bps == 0.0
+    assert parsed.asset_location_comparison.preset_id == "healthy_retiree_65"
+    assert len(parsed.asset_location_comparison.accounts) == 3
+    assert parsed.asset_location_comparison.qlac_limit_2026 == 210_000
+    assert parsed.asset_location_comparison.qlac_limit_2027 == 220_000
     assert len(parsed.product_landscape.payoff_curve.sp500_total_return) == 41
     assert len(parsed.product_landscape.historical_backtest.strategies) == 4
     assert len(parsed.product_landscape.market_sales_mix.segments) == 7
