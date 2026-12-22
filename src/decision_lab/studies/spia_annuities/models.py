@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from decision_lab.studies.spia_annuities.mortality import (
@@ -23,11 +23,10 @@ from decision_lab.studies.spia_annuities.tax import (
     MAX_MARGINAL_TAX_RATE,
     MIN_EMBEDDED_GAIN_SHARE,
     MIN_MARGINAL_TAX_RATE,
-    VALID_ACCOUNT_TYPES,
+    AccountBalances,
     AccountType,
     SpiaContractTaxInput,
-    TaxAccountSpec,
-    evaluate_spia_tax_profile,
+    build_portfolio_tax_context,
 )
 
 ColaMode = Literal["real_cpi", "nominal", "fixed_3pct"]
@@ -64,11 +63,13 @@ def _check_bound(name: str, val: float, lo: float, hi: float) -> None:
 
 @dataclass(frozen=True)
 class SpiaParams:
-    """Complete parameter specification for an individual SPIA pricing & lifecycle decision."""
+    """Complete parameter specification for a multi-account SPIA pricing & lifecycle decision."""
 
     purchase_age: int = 65
     sex: Sex = "unisex"
-    wealth: float = 500_000.0
+    traditional_balance: float = 500_000.0
+    taxable_balance: float = 0.0
+    roth_balance: float = 0.0
     target_annual_spending: float = 52_000.0
     ss_annual_real: float = 28_000.0
     ss_start_age: int = 65
@@ -83,9 +84,20 @@ class SpiaParams:
     ltc_shock_prob: float = 0.56
     ltc_shock_cost: float = 125_000.0
     planning_age: int = 95
-    account_type: AccountType = "traditional_ira"
     marginal_tax_rate: float = 0.22
     embedded_gain_share: float = 0.40
+
+    @property
+    def wealth(self) -> float:
+        return self.traditional_balance + self.taxable_balance + self.roth_balance
+
+    @property
+    def balances(self) -> AccountBalances:
+        return AccountBalances(
+            traditional=self.traditional_balance,
+            taxable=self.taxable_balance,
+            roth=self.roth_balance,
+        )
 
     def __post_init__(self) -> None:
         if not (MIN_TABLE_AGE <= self.purchase_age <= MAX_PURCHASE_AGE):
@@ -101,11 +113,10 @@ class SpiaParams:
             )
         if not (0 <= self.period_certain_years <= MAX_PERIOD_CERTAIN):
             raise ValueError(f"period_certain_years must be in [0, {MAX_PERIOD_CERTAIN}]")
-        if self.account_type not in VALID_ACCOUNT_TYPES:
-            raise ValueError(
-                f"account_type must be one of {sorted(VALID_ACCOUNT_TYPES)}, got {self.account_type!r}"
-            )
         for name, val, lo, hi in (
+            ("traditional_balance", self.traditional_balance, 0.0, MAX_WEALTH),
+            ("taxable_balance", self.taxable_balance, 0.0, MAX_WEALTH),
+            ("roth_balance", self.roth_balance, 0.0, MAX_WEALTH),
             ("wealth", self.wealth, MIN_WEALTH, MAX_WEALTH),
             ("target_annual_spending", self.target_annual_spending, MIN_TARGET_SPENDING, MAX_TARGET_SPENDING),
             ("ss_annual_real", self.ss_annual_real, 0.0, MAX_SS_ANNUAL_REAL),
@@ -121,6 +132,22 @@ class SpiaParams:
             ("embedded_gain_share", self.embedded_gain_share, MIN_EMBEDDED_GAIN_SHARE, MAX_EMBEDDED_GAIN_SHARE),
         ):
             _check_bound(name, val, lo, hi)
+
+
+def with_single_account(
+    params: SpiaParams,
+    account_type: AccountType,
+    *,
+    wealth: float | None = None,
+) -> SpiaParams:
+    """Return a copy of `params` concentrating all savings into a single tax location."""
+    bal = AccountBalances.single(account_type, params.wealth if wealth is None else wealth)
+    return replace(
+        params,
+        traditional_balance=bal.traditional,
+        taxable_balance=bal.taxable,
+        roth_balance=bal.roth,
+    )
 
 
 def ss_flow_schedule(
@@ -283,8 +310,10 @@ def price_spia(
         cola_mode=params.cola_mode,
         inflation_rate=params.inflation_rate,
     )
-    tax_prof = evaluate_spia_tax_profile(
-        TaxAccountSpec(params.account_type, params.marginal_tax_rate, params.embedded_gain_share),
+    tax_ctx = build_portfolio_tax_context(
+        params.balances,
+        params.marginal_tax_rate,
+        params.embedded_gain_share,
         SpiaContractTaxInput(
             real_rate=params.real_rate,
             risk_aversion=params.risk_aversion,
@@ -294,6 +323,13 @@ def price_spia(
             curve_buyer=curve_buyer,
             unit_spia=unit_spia,
         ),
+    )
+    primary = params.balances.primary_account_type
+    is_tax_primary = primary == "taxable"
+    after_tax_mwr = (
+        tax_ctx.mwr_after_tax_trad
+        if primary == "traditional_ira"
+        else (tax_ctx.mwr_after_tax_taxable if is_tax_primary else tax_ctx.mwr_after_tax_roth)
     )
 
     be_real = _breakeven_age(params, market_payout_rate=market_rate, discounted=False, max_years=n_years)
@@ -328,12 +364,12 @@ def price_spia(
         prob_survive_85=curve_buyer.prob_survive_85,
         prob_survive_90=curve_buyer.prob_survive_90,
         prob_survive_95=curve_buyer.prob_survive_95,
-        after_tax_mwr_buyer=tax_prof.after_tax_mwr_buyer,
-        exclusion_ratio=tax_prof.exclusion_ratio,
-        basis_recovery_years=tax_prof.basis_recovery_years,
-        upfront_tax_rate=tax_prof.upfront_tax_rate,
-        ltcg_rate=tax_prof.ltcg_rate,
-        tax_summary_note=tax_prof.tax_summary_note,
+        after_tax_mwr_buyer=after_tax_mwr,
+        exclusion_ratio=tax_ctx.exclusion_ratio if is_tax_primary else 0.0,
+        basis_recovery_years=tax_ctx.basis_recovery_years if is_tax_primary else 0,
+        upfront_tax_rate=tax_ctx.taxable_upfront_rate if is_tax_primary else 0.0,
+        ltcg_rate=tax_ctx.ltcg_rate,
+        tax_summary_note=tax_ctx.tax_summary_note,
     )
 
 

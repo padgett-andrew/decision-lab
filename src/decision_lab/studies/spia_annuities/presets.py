@@ -1,4 +1,4 @@
-"""Seven canonical empirical benchmark presets for Study 03 (SPIAs, Equity Blend, & Asset Location)."""
+"""Seven canonical multi-account empirical benchmark presets for Study 03 (SPIAs & Asset Location)."""
 
 from __future__ import annotations
 
@@ -64,19 +64,21 @@ PRESETS: tuple[SpiaPreset, ...] = (
         name="Healthy 65-Year-Old Retiree (Baseline)",
         short_name="Healthy 65",
         tagline=(
-            "A 34% Traditional IRA annuity pairs a $35k/yr after-tax lifetime floor with "
-            "53% invested in stocks and bonds and a 13% care reserve."
+            "Fund a partial annuity from your Traditional IRA first, keeping Taxable and Roth "
+            "accounts invested and liquid."
         ),
         summary=(
-            "Healthy 65-year-old (0.72x mortality) with $500k in a Traditional IRA (22% bracket), "
-            "$52k/yr after-tax budget, and $28k/yr Social Security. A 5.42% real SPIA (+100 bps over "
-            "a 30-yr TIPS ladder) reaches 0.931 after-tax MWR with $0 upfront tax, making a 34% "
-            "annuity ($170k) optimal beside 53% in a 59/41 portfolio and 13% care cash."
+            "Healthy 65-year-old (0.72x mortality) with $500k across three accounts ($300k Traditional IRA, "
+            "$150k Taxable brokerage, $50k Roth IRA), $52k/yr spending, and $28k/yr Social Security. "
+            "Funding the annuity strictly from Traditional pre-tax savings triggers $0 upfront tax while "
+            "keeping Taxable (for §1014 step-up) and Roth (tax-free growth) invested and liquid."
         ),
         parameters=SpiaParams(
             purchase_age=65,
             sex="unisex",
-            wealth=500_000.0,
+            traditional_balance=300_000.0,
+            taxable_balance=150_000.0,
+            roth_balance=50_000.0,
             target_annual_spending=52_000.0,
             ss_annual_real=28_000.0,
             ss_start_age=65,
@@ -91,7 +93,6 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=125_000.0,
             planning_age=95,
-            account_type="traditional_ira",
             marginal_tax_rate=0.22,
             embedded_gain_share=0.40,
         ),
@@ -112,19 +113,21 @@ PRESETS: tuple[SpiaPreset, ...] = (
         name="Early Retiree (Age 50, SS at 70)",
         short_name="Early retiree 50",
         tagline=(
-            "Skip a life annuity at 50 (0%): tiny mortality credits plus 6% taxable gain "
-            "realization leave liquid equities and a TIPS bridge far ahead."
+            "Skip a life annuity at 50: tiny early-retirement mortality credits leave a Treasury "
+            "bridge plus invested accounts far ahead."
         ),
         summary=(
-            "Retiring at 50 with $2.2M in a taxable brokerage (40% gains), $88k/yr after-tax budget, "
-            "and $32k/yr Social Security at 70 creates a 20-year gap. Period-certain SPIAs have zero "
-            "mortality credits, temp-life credits (+20 bps) lose to load, and 6% upfront LTCG tax "
-            "cuts after-tax MWR to 0.793—making 0% annuity optimal."
+            "Retiring at 50 with $2.2M across accounts ($800k Traditional, $1.1M Taxable brokerage, "
+            "$300k Roth), $88k/yr after-tax budget, and $32k/yr Social Security at 70 creates a 20-year "
+            "gap. Period-certain SPIAs have zero mortality credits and temporary life credits (+20 bps) "
+            "lose to insurer load, making $0 annuity optimal."
         ),
         parameters=SpiaParams(
             purchase_age=50,
             sex="unisex",
-            wealth=2_200_000.0,
+            traditional_balance=800_000.0,
+            taxable_balance=1_100_000.0,
+            roth_balance=300_000.0,
             target_annual_spending=88_000.0,
             ss_annual_real=32_000.0,
             ss_start_age=70,
@@ -139,7 +142,6 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=150_000.0,
             planning_age=95,
-            account_type="taxable",
             marginal_tax_rate=0.22,
             embedded_gain_share=0.40,
         ),
@@ -160,15 +162,17 @@ PRESETS: tuple[SpiaPreset, ...] = (
         short_name="SS Bridge",
         tagline="Delaying Social Security to 70 buys +8%/yr real CPI-indexed income at an 8.24% bridge yield.",
         summary=(
-            "Bridging ages 67–69 via a TIPS ladder (~2.91x PIA) permanently raises real Social "
-            "Security by +24% ($37.2k/yr on a $30k PIA)—an 8.24% implied real bridge yield vs. "
-            "6.39% from a private age-70 real SPIA. That public floor cuts private annuity demand "
-            "under 5% beside a 59/41 stock-bond portfolio."
+            "Bridging ages 67–69 via Treasuries permanently raises real Social Security by +24% "
+            "($37.2k/yr on a $30k PIA)—an 8.24% implied real bridge yield vs. 6.39% from a private "
+            "age-70 real SPIA. Across $320k Traditional, $120k Taxable, and $60k Roth, that public "
+            "floor cuts private annuity demand sharply."
         ),
         parameters=SpiaParams(
             purchase_age=67,
             sex="unisex",
-            wealth=500_000.0,
+            traditional_balance=320_000.0,
+            taxable_balance=120_000.0,
+            roth_balance=60_000.0,
             target_annual_spending=56_000.0,
             ss_annual_real=37_200.0,
             ss_start_age=70,
@@ -183,7 +187,6 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=125_000.0,
             planning_age=95,
-            account_type="traditional_ira",
             marginal_tax_rate=0.22,
             embedded_gain_share=0.40,
         ),
@@ -199,16 +202,18 @@ PRESETS: tuple[SpiaPreset, ...] = (
         id="adverse_selection_avg",
         name="Average-Health Male Facing Adverse Selection",
         short_name="Adverse Selection",
-        tagline="SOA annuitant pricing plus 5% load cuts MWR to 0.83, making 0% annuity optimal.",
+        tagline="SOA annuitant pricing plus 5% load cuts MWR to 0.83, making $0 annuity optimal.",
         summary=(
             "Voluntary annuity buyers live ~3.3 years longer than the average 65-year-old U.S. man "
             "(SOA e_65 = 21.45 vs. SSA 18.11). That -10.8 pt adverse-selection wedge plus a 5% load "
-            "drops nominal MWR to 0.830—making 0% annuity optimal while a liquid portfolio wins."
+            "drops nominal MWR to 0.830—keeping $350k Traditional and $150k Taxable invested wins."
         ),
         parameters=SpiaParams(
             purchase_age=65,
             sex="male",
-            wealth=500_000.0,
+            traditional_balance=350_000.0,
+            taxable_balance=150_000.0,
+            roth_balance=0.0,
             target_annual_spending=50_000.0,
             ss_annual_real=28_000.0,
             ss_start_age=65,
@@ -223,7 +228,6 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=125_000.0,
             planning_age=95,
-            account_type="traditional_ira",
             marginal_tax_rate=0.22,
             embedded_gain_share=0.40,
         ),
@@ -241,18 +245,21 @@ PRESETS: tuple[SpiaPreset, ...] = (
         name="High-Longevity Female Retiree",
         short_name="High Longevity",
         tagline=(
-            "Nearly half of healthy 65-year-old women reach age 90, making a 51% partial "
-            "annuity worth +3.5% over staying invested while keeping 49% liquid."
+            "Nearly half of healthy 65-year-old women reach age 90, making a partial Traditional IRA "
+            "annuity strongly positive while keeping Taxable and Roth liquid."
         ),
         summary=(
             "Healthy 65-year-old woman (0.70x female mortality, ~48% chance to reach 90) with $600k "
-            "in a Traditional IRA. A 5.23% real SPIA (+110 bps vs. TIPS ladder) achieves 0.951 "
-            "after-tax MWR—making a 51% slice ($306k) worth +3.5% beside 29% invested and 20% care cash."
+            "across $380k Traditional IRA, $140k Taxable brokerage, and $80k Roth IRA. Funding a real "
+            "annuity from Traditional pre-tax savings captures 0.951 after-tax MWR while leaving Taxable "
+            "and Roth untouched for growth, care bills, and heirs."
         ),
         parameters=SpiaParams(
             purchase_age=65,
             sex="female",
-            wealth=600_000.0,
+            traditional_balance=380_000.0,
+            taxable_balance=140_000.0,
+            roth_balance=80_000.0,
             target_annual_spending=52_000.0,
             ss_annual_real=24_000.0,
             ss_start_age=65,
@@ -267,7 +274,6 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.60,
             ltc_shock_cost=140_000.0,
             planning_age=98,
-            account_type="traditional_ira",
             marginal_tax_rate=0.22,
             embedded_gain_share=0.40,
         ),
@@ -284,16 +290,18 @@ PRESETS: tuple[SpiaPreset, ...] = (
         id="inflation_shock",
         name="Nominal SPIA Under 4.5% Inflation Regime",
         short_name="Inflation Risk",
-        tagline="Fixed nominal checks lose 59% of real buying power by age 85, cutting optimal share to ~3%.",
+        tagline="Fixed nominal checks lose 59% of real buying power by age 85, pushing optimal share near 0%.",
         summary=(
             "Most U.S. retail SPIAs pay fixed nominal dollars. Under 4.5% inflation with ongoing "
             "uncertainty, an 8.30% upfront payout loses over half its buying power by age 85 and "
-            "73% by 95—cutting optimal share to ~3% (+0.02% edge) while real assets dominate."
+            "73% by 95, leaving invested real assets far ahead."
         ),
         parameters=SpiaParams(
             purchase_age=65,
             sex="unisex",
-            wealth=500_000.0,
+            traditional_balance=350_000.0,
+            taxable_balance=150_000.0,
+            roth_balance=0.0,
             target_annual_spending=50_000.0,
             ss_annual_real=28_000.0,
             ss_start_age=65,
@@ -308,7 +316,6 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=125_000.0,
             planning_age=95,
-            account_type="traditional_ira",
             marginal_tax_rate=0.22,
             embedded_gain_share=0.40,
         ),
@@ -319,17 +326,19 @@ PRESETS: tuple[SpiaPreset, ...] = (
         name="Bequest Motive & Uninsured Care-Shock Buffer",
         short_name="Bequest & LTC",
         tagline=(
-            "Estate goals, a 65% risk of a $250k care bill, and taxable step-up in basis make 0% annuity optimal."
+            "Estate goals, a 65% risk of a $250k care bill, and heavy taxable holdings make $0 annuity optimal."
         ),
         summary=(
-            "With $800k in an appreciated taxable brokerage (40% gains), strong estate goals, and "
-            "a 65% risk of a $250k care shock, buying a SPIA triggers 6% upfront LTCG tax (0.765 "
-            "after-tax MWR) and forfeits §1014 basis step-up—making 0% annuity optimal."
+            "With $800k across $150k Traditional, $550k appreciated Taxable brokerage, and $100k Roth, "
+            "strong estate goals and a 65% risk of a $250k late-life care bill favor keeping assets liquid "
+            "and preserving §1014 basis step-up."
         ),
         parameters=SpiaParams(
             purchase_age=65,
             sex="unisex",
-            wealth=800_000.0,
+            traditional_balance=150_000.0,
+            taxable_balance=550_000.0,
+            roth_balance=100_000.0,
             target_annual_spending=65_000.0,
             ss_annual_real=34_000.0,
             ss_start_age=65,
@@ -344,7 +353,6 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.65,
             ltc_shock_cost=250_000.0,
             planning_age=95,
-            account_type="taxable",
             marginal_tax_rate=0.22,
             embedded_gain_share=0.40,
         ),

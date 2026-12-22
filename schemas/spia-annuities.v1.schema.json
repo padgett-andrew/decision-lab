@@ -944,6 +944,26 @@
           "title": "Optimal Drawdown Share",
           "type": "number"
         },
+        "annuity_traditional_dollars": {
+          "minimum": 0.0,
+          "title": "Annuity Traditional Dollars",
+          "type": "number"
+        },
+        "annuity_taxable_dollars": {
+          "minimum": 0.0,
+          "title": "Annuity Taxable Dollars",
+          "type": "number"
+        },
+        "annuity_roth_dollars": {
+          "minimum": 0.0,
+          "title": "Annuity Roth Dollars",
+          "type": "number"
+        },
+        "effective_after_tax_mwr": {
+          "exclusiveMinimum": 0.0,
+          "title": "Effective After Tax Mwr",
+          "type": "number"
+        },
         "liquid_equity_weight": {
           "maximum": 1.0,
           "minimum": 0.0,
@@ -995,6 +1015,10 @@
         "optimal_annuity_share",
         "optimal_reserve_share",
         "optimal_drawdown_share",
+        "annuity_traditional_dollars",
+        "annuity_taxable_dollars",
+        "annuity_roth_dollars",
+        "effective_after_tax_mwr",
         "liquid_equity_weight",
         "liquid_ce_real_return",
         "upfront_tax_cost_dollars",
@@ -1784,6 +1808,24 @@
           "title": "Wealth",
           "type": "number"
         },
+        "traditional_balance": {
+          "maximum": 10000000.0,
+          "minimum": 0.0,
+          "title": "Traditional Balance",
+          "type": "number"
+        },
+        "taxable_balance": {
+          "maximum": 10000000.0,
+          "minimum": 0.0,
+          "title": "Taxable Balance",
+          "type": "number"
+        },
+        "roth_balance": {
+          "maximum": 10000000.0,
+          "minimum": 0.0,
+          "title": "Roth Balance",
+          "type": "number"
+        },
         "target_annual_spending": {
           "maximum": 300000.0,
           "minimum": 25000.0,
@@ -1871,16 +1913,6 @@
           "title": "Planning Age",
           "type": "integer"
         },
-        "account_type": {
-          "default": "traditional_ira",
-          "enum": [
-            "traditional_ira",
-            "taxable",
-            "roth_ira"
-          ],
-          "title": "Account Type",
-          "type": "string"
-        },
         "marginal_tax_rate": {
           "default": 0.22,
           "maximum": 0.37,
@@ -1900,6 +1932,9 @@
         "purchase_age",
         "sex",
         "wealth",
+        "traditional_balance",
+        "taxable_balance",
+        "roth_balance",
         "target_annual_spending",
         "ss_annual_real",
         "ss_start_age",

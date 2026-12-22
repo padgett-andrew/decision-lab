@@ -39,6 +39,7 @@ from decision_lab.studies.spia_annuities.tax import (
     merton_after_tax_ce_return,
     portfolio_tax_drag,
 )
+from decision_lab.studies.spia_annuities.utility import PathScoreInput
 
 StrategyName = Literal[
     "equities_100",
@@ -95,11 +96,12 @@ def _simulate_target_portfolio(
     volatility: float,
     equity_weight: float,
 ) -> PathResult:
-    """Simulate a risky portfolio funding `target_annual_spending - ss_flows[t]` after taxes."""
-    p, w_net = ctx.params, ctx.tax.withdrawal_net_factor
+    """Simulate a risky multi-account portfolio funding `target_annual_spending - ss_flows[t]` after taxes."""
+    p, base_liq = ctx.params, ctx.portfolio_tax.base_liquid
+    w_net = base_liq.withdrawal_net_factor
     n = len(ctx.curve.mid_year_survival)
-    drag = portfolio_tax_drag(
-        account_type=p.account_type,
+    drag = base_liq.taxable_after_tax_weight * portfolio_tax_drag(
+        account_type="taxable",
         equity_weight=equity_weight,
         real_rate=p.real_rate,
         marginal_tax_rate=p.marginal_tax_rate,
@@ -131,7 +133,7 @@ def _simulate_target_portfolio(
             shortfall_age = p.purchase_age + t
         cons.append(ctx.ss_flows[t] + draw_net)
 
-    utility, exp_beq = score_lifecycle_path(ctx, cons, liq, 0.0, (0.0,) * n)
+    utility, exp_beq = score_lifecycle_path(ctx, PathScoreInput(cons, liq, 0.0, (0.0,) * n, base_liq))
     return PathResult(
         utility=utility,
         consumption=tuple(cons),
@@ -143,7 +145,8 @@ def _simulate_target_portfolio(
 
 def _simulate_tips_ladder(ctx: LifecycleContext) -> PathResult:
     """Simulate a level-after-tax-income riskless TIPS ladder spanning `[purchase_age, planning_age)`."""
-    p, w_net, r_res = ctx.params, ctx.tax.withdrawal_net_factor, ctx.tax.reserve_real_return
+    p, base_liq = ctx.params, ctx.portfolio_tax.base_liquid
+    w_net, r_res = base_liq.withdrawal_net_factor, base_liq.reserve_real_return
     n = len(ctx.curve.mid_year_survival)
     tips_years = p.planning_age - p.purchase_age
     bridge_years = max(0, min(tips_years, p.ss_start_age - p.purchase_age))
@@ -177,7 +180,7 @@ def _simulate_tips_ladder(ctx: LifecycleContext) -> PathResult:
                 shortfall_age = p.purchase_age + t
         cons.append(ctx.ss_flows[t] + draw_gross * w_net)
 
-    utility, exp_beq = score_lifecycle_path(ctx, cons, liq, 0.0, (0.0,) * n)
+    utility, exp_beq = score_lifecycle_path(ctx, PathScoreInput(cons, liq, 0.0, (0.0,) * n, base_liq))
     return PathResult(
         utility=utility,
         consumption=tuple(cons),
@@ -189,7 +192,8 @@ def _simulate_tips_ladder(ctx: LifecycleContext) -> PathResult:
 
 def _simulate_pre_ss_bridge(ctx: LifecycleContext) -> PathResult:
     """Simulate a dedicated TIPS bridge covering pre-SS years plus an 80/20 growth sleeve after taxes."""
-    p, w_net, r_res = ctx.params, ctx.tax.withdrawal_net_factor, ctx.tax.reserve_real_return
+    p, base_liq = ctx.params, ctx.portfolio_tax.base_liquid
+    w_net, r_res = base_liq.withdrawal_net_factor, base_liq.reserve_real_return
     n = len(ctx.curve.mid_year_survival)
     bridge_years = max(1, p.ss_start_age - p.purchase_age)
     pv_bridge = tips_ladder_pv_factor(bridge_years, r_res)
@@ -200,8 +204,8 @@ def _simulate_pre_ss_bridge(ctx: LifecycleContext) -> PathResult:
     bridge_pay_gross = bridge_bal / pv_bridge
     growth_bal = max(0.0, p.wealth - bridge_bal)
 
-    growth_drag = portfolio_tax_drag(
-        account_type=p.account_type,
+    growth_drag = base_liq.taxable_after_tax_weight * portfolio_tax_drag(
+        account_type="taxable",
         equity_weight=BRIDGE_GROWTH_EQUITY_WEIGHT,
         real_rate=p.real_rate,
         marginal_tax_rate=p.marginal_tax_rate,
@@ -244,7 +248,7 @@ def _simulate_pre_ss_bridge(ctx: LifecycleContext) -> PathResult:
             shortfall_age = p.purchase_age + t
         cons.append(total_inc)
 
-    utility, exp_beq = score_lifecycle_path(ctx, cons, liq, 0.0, (0.0,) * n)
+    utility, exp_beq = score_lifecycle_path(ctx, PathScoreInput(cons, liq, 0.0, (0.0,) * n, base_liq))
     return PathResult(
         utility=utility,
         consumption=tuple(cons),
