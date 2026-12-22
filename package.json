@@ -1,0 +1,41 @@
+{
+  "name": "@apadgett/decision-engine",
+  "version": "1.0.0",
+  "description": "Multi-runtime Rust/WASM quantitative financial decision engine (SPIA annuities, Social Security, Federal/State Tax & Roth conversions, 1928-2025 Monte Carlo & Guardrails, Joint Optimizer).",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/padgett-andrew/decision-lab.git"
+  },
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "workerd": "./dist/workerd.js",
+      "node": "./dist/node.js",
+      "browser": "./dist/browser.js",
+      "default": "./dist/browser.js"
+    },
+    "./workerd": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/workerd.js"
+    },
+    "./node": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./browser": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/browser.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
