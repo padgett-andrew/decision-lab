@@ -42,7 +42,13 @@ from decision_lab.studies.spia_annuities.mortality import (
     MortalityTableAnchors,
     survival_curve,
 )
-from decision_lab.studies.spia_annuities.tax import RISK_NEUTRAL_EPS, portfolio_tax_drag
+from decision_lab.studies.spia_annuities.tax import (
+    RISK_NEUTRAL_EPS,
+    AccountBalances,
+    build_funding_split,
+    liquid_profile_for_balances,
+    portfolio_tax_drag,
+)
 
 MC_N_DRAWS, MC_SEED, COHORT_SIZE_SCORING, SHORTFALL_SPLIT_N = 2_000, 202603, 5_000, 2_000
 EQUITY_REAL_MEAN, EQUITY_REAL_SD, BOND_REAL_MEAN, BOND_REAL_SD = 0.064, 0.185, 0.020, 0.065
@@ -220,21 +226,47 @@ def _run_mc_strategies(
     spia_gross = _cumulative_real_spia_factors(
         infl_paths, cola_mode=params.cola_mode, market_payout_rate=pr.market_payout_rate
     )
-    shared = _McSharedPaths(
+    ptax = ctx.portfolio_tax
+    base_liq = ptax.base_liquid
+    opt_split = build_funding_split(ptax, opt.optimal_annuity_share * params.wealth)
+    opt_rem = AccountBalances(opt_split.liquid_traditional, opt_split.liquid_taxable, opt_split.liquid_roth)
+    opt_liq = liquid_profile_for_balances(ptax, opt_rem)
+    trad_f = np.asarray(ptax.trad_spia_net_factors, dtype=float)
+    tax_f = np.asarray(ptax.taxable_spia_net_factors, dtype=float)
+    roth_f = np.asarray(ptax.roth_spia_net_factors, dtype=float)
+    opt_ann_w = max(opt.optimal_annuity_share * params.wealth, 1e-9)
+    opt_unit_factors = (
+        opt_split.traditional * trad_f + opt_split.taxable * tax_f + opt_split.roth * roth_f
+    ) / opt_ann_w
+    full_unit_factors = (
+        params.traditional_balance * trad_f + params.taxable_balance * tax_f + params.roth_balance * roth_f
+    ) / params.wealth
+    shared_base = _McSharedPaths(
         death_offsets=rng.choice(n_years, size=cfg.n_draws, p=death_probs),
         shock_hits=rng.random(cfg.n_draws) < (params.ltc_shock_prob if has_ltc else 0.0),
-        spia_unit_net=spia_gross * np.asarray(ctx.tax.spia_payout_net_factors, dtype=float)[None, :],
+        spia_unit_net=spia_gross * full_unit_factors[None, :],
         ss_flows=ss_arr,
-        w_net=ctx.tax.withdrawal_net_factor,
-        beq_net=ctx.tax.bequest_net_factor,
+        w_net=base_liq.withdrawal_net_factor,
+        beq_net=base_liq.bequest_net_factor,
         shock_idx=ctx.shock_idx,
         shock_cost=params.ltc_shock_cost if has_ltc else 0.0,
         essential_floor=SHORTFALL_INCOME_RATIO * params.target_annual_spending,
     )
+    shared_opt = _McSharedPaths(
+        death_offsets=shared_base.death_offsets,
+        shock_hits=shared_base.shock_hits,
+        spia_unit_net=spia_gross * opt_unit_factors[None, :],
+        ss_flows=ss_arr,
+        w_net=opt_liq.withdrawal_net_factor,
+        beq_net=opt_liq.bequest_net_factor,
+        shock_idx=ctx.shock_idx,
+        shock_cost=shared_base.shock_cost,
+        essential_floor=shared_base.essential_floor,
+    )
 
-    def _net_ret(raw: np.ndarray, eq_w: float) -> np.ndarray:
-        drag = portfolio_tax_drag(
-            account_type=params.account_type,
+    def _net_ret(raw: np.ndarray, eq_w: float, tax_weight: float) -> np.ndarray:
+        drag = tax_weight * portfolio_tax_drag(
+            account_type="taxable",
             equity_weight=eq_w,
             real_rate=params.real_rate,
             marginal_tax_rate=params.marginal_tax_rate,
@@ -243,34 +275,45 @@ def _run_mc_strategies(
 
     non_ann = max(1e-9, 1.0 - opt.optimal_annuity_share)
     opt_eq_w = (opt.optimal_drawdown_share / non_ann) * opt.liquid_equity_weight
-    opt_ret = _net_ret(opt_eq_w * eq_ret + (1.0 - opt_eq_w) * bd_ret, opt_eq_w)
+    opt_ret = _net_ret(opt_eq_w * eq_ret + (1.0 - opt_eq_w) * bd_ret, opt_eq_w, opt_liq.taxable_after_tax_weight)
     tips_years = params.planning_age - params.purchase_age
-    opt_spia_det = opt.optimal_annuity_share * params.wealth * np.asarray(ctx.unit_spia_net, dtype=float)
+    opt_spia_det = (
+        opt.optimal_annuity_share * params.wealth * np.asarray(ctx.unit_spia, dtype=float) * opt_unit_factors
+    )
     w_opt = np.maximum(0.0, np.asarray(opt_path.consumption, dtype=float) - ss_arr - opt_spia_det)
     w_gap = np.maximum(0.0, params.target_annual_spending - ss_arr)
-    r_res = ctx.tax.reserve_real_return
-    tips_draw = (params.wealth * ctx.tax.withdrawal_net_factor) / tips_ladder_pv_factor(tips_years, r_res)
+    r_res = base_liq.reserve_real_return
+    tips_draw = (params.wealth * base_liq.withdrawal_net_factor) / tips_ladder_pv_factor(tips_years, r_res)
     w_tips = np.full(n_years, tips_draw)
     opt_lbl = f"Optimal Partial Annuity ({round(opt.optimal_annuity_share * 100):.0f}%)"
     tips_lbl = f"Safe TIPS Ladder (to Age {params.planning_age})"
-    sim_args: list[tuple[str, str, float, np.ndarray | float, np.ndarray, int | None]] = [
-        ("equities_100", "100% Equities", 0.0, _net_ret(eq_ret, 1.0), w_gap, None),
-        ("self_insure_60_40", "60/40 Portfolio", 0.0, _net_ret(port_ret, EQUITY_WEIGHT_60_40), w_gap, None),
-        ("tips_ladder", tips_lbl, 0.0, r_res, w_tips, tips_years),
-        ("optimal_partial_spia", opt_lbl, opt.optimal_annuity_share, opt_ret, w_opt, None),
-        ("full_spia", "Full Annuity (100% SPIA)", 1.0, r_res, np.zeros(n_years), None),
+    base_tw = base_liq.taxable_after_tax_weight
+    sim_args: list[tuple[str, str, _McSharedPaths, float, np.ndarray | float, np.ndarray, int | None]] = [
+        ("equities_100", "100% Equities", shared_base, 0.0, _net_ret(eq_ret, 1.0, base_tw), w_gap, None),
+        (
+            "self_insure_60_40",
+            "60/40 Portfolio",
+            shared_base,
+            0.0,
+            _net_ret(port_ret, EQUITY_WEIGHT_60_40, base_tw),
+            w_gap,
+            None,
+        ),
+        ("tips_ladder", tips_lbl, shared_base, 0.0, r_res, w_tips, tips_years),
+        ("optimal_partial_spia", opt_lbl, shared_opt, opt.optimal_annuity_share, opt_ret, w_opt, None),
+        ("full_spia", "Full Annuity (100% SPIA)", shared_base, 1.0, r_res, np.zeros(n_years), None),
     ]
     specs = [
         (
             sid,
             lbl,
-            _simulate_strategy_draws(params, shared, alpha=a, bal_return=r, target_withdrawals=w, max_w_years=m),
+            _simulate_strategy_draws(params, sh, alpha=a, bal_return=r, target_withdrawals=w, max_w_years=m),
         )
-        for sid, lbl, a, r, w, m in sim_args
+        for sid, lbl, sh, a, r, w, m in sim_args
     ]
     beta_pows = np.asarray(ctx.beta_pows, dtype=float)
     ce_map = {
-        sid: _realized_ce_consumption(c, e, shared.death_offsets, beta_pows, params, ctx.bequest_ref)
+        sid: _realized_ce_consumption(c, e, shared_base.death_offsets, beta_pows, params, ctx.bequest_ref)
         for sid, _, (c, e, _) in specs
     }
 
@@ -282,7 +325,7 @@ def _run_mc_strategies(
 
     pct_tips, pct_60 = _pct_vs("tips_ladder"), _pct_vs("self_insure_60_40")
     idx_90 = max(0, min(n_years - 1, AGE_90 - params.purchase_age))
-    mask_90 = shared.death_offsets >= idx_90
+    mask_90 = shared_base.death_offsets >= idx_90
     return [
         {
             "strategy_id": sid,

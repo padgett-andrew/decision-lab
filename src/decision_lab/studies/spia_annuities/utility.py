@@ -1,4 +1,4 @@
-"""Pure target-anchored CRRA & risk-neutral utility, lifecycle context, and after-tax path scoring."""
+"""Pure target-anchored CRRA & risk-neutral utility, multi-account lifecycle context, and path scoring."""
 
 from __future__ import annotations
 
@@ -22,10 +22,10 @@ from decision_lab.studies.spia_annuities.mortality import (
 )
 from decision_lab.studies.spia_annuities.tax import (
     RISK_NEUTRAL_EPS,
+    LiquidBucketProfile,
+    PortfolioTaxContext,
     SpiaContractTaxInput,
-    TaxAccountSpec,
-    TaxProfile,
-    evaluate_spia_tax_profile,
+    build_portfolio_tax_context,
 )
 
 CRRA_SCALE_DOLLARS, LOG_GAMMA_EPS = 50_000.0, 1e-6
@@ -49,27 +49,34 @@ class PathResult:
 
 
 @dataclass(frozen=True)
+class EulerVectors:
+    """Discount and survival-tilt vectors for a specific liquid certainty-equivalent real return."""
+
+    disc_liq: float
+    liq_disc_factors: tuple[float, ...]
+    s_tilt: tuple[float, ...]
+    tilts_up: tuple[float, ...]
+    tilts_down: tuple[float, ...]
+    df_sum: float
+
+
+@dataclass(frozen=True)
 class LifecycleContext:
-    """Precomputed time vectors for fast, exact after-tax lifecycle evaluation and AEW bisection."""
+    """Precomputed time vectors for fast, exact multi-account after-tax lifecycle evaluation."""
 
     params: SpiaParams
     pricing: SpiaPricingResult
     curve: SurvivalCurve
-    tax: TaxProfile
+    portfolio_tax: PortfolioTaxContext
     ss_flows: tuple[float, ...]
     disc_factors: tuple[float, ...]
-    liq_disc_factors: tuple[float, ...]
     beta_pows: tuple[float, ...]
     s_eff: tuple[float, ...]
-    s_tilt: tuple[float, ...]
-    tilts_up: tuple[float, ...]
-    tilts_down: tuple[float, ...]
     inv_g_up: float
     inv_g_down: float
-    df_sum: float
+    base_euler: EulerVectors
     unit_spia: tuple[float, ...]
-    unit_spia_net: tuple[float, ...]
-    unit_spia_infl_regimes_net: tuple[tuple[float, ...], ...]
+    unit_spia_infl_regimes: tuple[tuple[float, ...], ...]
     bequest_ref: float
     shock_idx: int
 
@@ -93,6 +100,31 @@ def spending_utility(amount: float, target_spending: float, gamma: float) -> flo
     return crra_utility(amount, g_eff, scale=target)
 
 
+def build_euler_vectors(
+    *,
+    s_eff: tuple[float, ...],
+    real_rate: float,
+    liquid_ce_return: float,
+    target_spending: float,
+    inv_g_up: float,
+    inv_g_down: float,
+) -> EulerVectors:
+    """Build exact Merton-Yaari Euler consumption tilt vectors for a liquid certainty-equivalent return."""
+    n = len(s_eff)
+    beta = 1.0 / (1.0 + real_rate)
+    disc_liq = 1.0 + liquid_ce_return
+    s_tilt = tuple(s_eff[t] * ((beta * disc_liq) ** t) for t in range(n))
+    liq_df = tuple(disc_liq ** -(t + HALF_YEAR) for t in range(n))
+    return EulerVectors(
+        disc_liq=disc_liq,
+        liq_disc_factors=liq_df,
+        s_tilt=s_tilt,
+        tilts_up=tuple(target_spending * (s**inv_g_up) if s > EULER_ZERO_EPS else 0.0 for s in s_tilt),
+        tilts_down=tuple(target_spending * (s**inv_g_down) if s > EULER_ZERO_EPS else 0.0 for s in s_tilt),
+        df_sum=sum(liq_df[t] * s_eff[t] for t in range(n)),
+    )
+
+
 def build_lifecycle_context(
     params: SpiaParams,
     *,
@@ -100,7 +132,7 @@ def build_lifecycle_context(
     anchors: MortalityTableAnchors = DEFAULT_MORTALITY_ANCHORS,
     allow_liquid_equities: bool = True,
 ) -> LifecycleContext:
-    """Precompute discount, Merton-Euler tilt, tax profile, Social Security, and unit-SPIA vectors."""
+    """Precompute discount, survival, 3-bucket tax factors, Social Security, and unit-SPIA vectors."""
     pr = price_spia(params, anchors=anchors) if pricing is None else pricing
     curve = survival_curve(
         params.purchase_age,
@@ -116,8 +148,10 @@ def build_lifecycle_context(
         cola_mode=params.cola_mode,
         inflation_rate=params.inflation_rate,
     )
-    tax = evaluate_spia_tax_profile(
-        TaxAccountSpec(params.account_type, params.marginal_tax_rate, params.embedded_gain_share),
+    portfolio_tax = build_portfolio_tax_context(
+        params.balances,
+        params.marginal_tax_rate,
+        params.embedded_gain_share,
         SpiaContractTaxInput(
             real_rate=params.real_rate,
             risk_aversion=params.risk_aversion,
@@ -129,17 +163,20 @@ def build_lifecycle_context(
         ),
         allow_liquid_equities=allow_liquid_equities,
     )
-    unit_spia_net = tuple(unit_spia[t] * tax.spia_payout_net_factors[t] for t in range(n))
     infl_gross = build_infl_regime_spia_paths(params, pr.market_payout_rate, n)
-    infl_net = tuple(tuple(reg[t] * tax.spia_payout_net_factors[t] for t in range(n)) for reg in infl_gross)
-
-    disc_real, disc_liq = 1.0 + params.real_rate, 1.0 + tax.liquid_ce_real_return
-    beta, eff_g = 1.0 / disc_real, max(params.risk_aversion, MIN_EULER_GAMMA)
+    disc_real = 1.0 + params.real_rate
+    beta = 1.0 / disc_real
+    eff_g = max(params.risk_aversion, MIN_EULER_GAMMA)
     inv_up, inv_down = 1.0 / (eff_g * SURPLUS_GAMMA_MULT), 1.0 / (eff_g * SHORTFALL_GAMMA_MULT)
     s_eff = tuple(max(s, 0.0) for s in curve.mid_year_survival)
-    s_tilt = tuple(s_eff[t] * ((beta * disc_liq) ** t) for t in range(n))
-    disc_factors = tuple(disc_real ** -(t + HALF_YEAR) for t in range(n))
-    liq_disc_factors = tuple(disc_liq ** -(t + HALF_YEAR) for t in range(n))
+    base_euler = build_euler_vectors(
+        s_eff=s_eff,
+        real_rate=params.real_rate,
+        liquid_ce_return=portfolio_tax.base_liquid.liquid_ce_real_return,
+        target_spending=params.target_annual_spending,
+        inv_g_up=inv_up,
+        inv_g_down=inv_down,
+    )
     ss_flows = ss_flow_schedule(
         purchase_age=params.purchase_age,
         ss_start_age=params.ss_start_age,
@@ -152,21 +189,16 @@ def build_lifecycle_context(
         params=params,
         pricing=pr,
         curve=curve,
-        tax=tax,
+        portfolio_tax=portfolio_tax,
         ss_flows=ss_flows,
-        disc_factors=disc_factors,
-        liq_disc_factors=liq_disc_factors,
+        disc_factors=tuple(disc_real ** -(t + HALF_YEAR) for t in range(n)),
         beta_pows=tuple(beta**t for t in range(n)),
         s_eff=s_eff,
-        s_tilt=s_tilt,
-        tilts_up=tuple(target * (s**inv_up) if s > EULER_ZERO_EPS else 0.0 for s in s_tilt),
-        tilts_down=tuple(target * (s**inv_down) if s > EULER_ZERO_EPS else 0.0 for s in s_tilt),
         inv_g_up=inv_up,
         inv_g_down=inv_down,
-        df_sum=sum(liq_disc_factors[t] * s_eff[t] for t in range(n)),
+        base_euler=base_euler,
         unit_spia=unit_spia,
-        unit_spia_net=unit_spia_net,
-        unit_spia_infl_regimes_net=infl_net,
+        unit_spia_infl_regimes=infl_gross,
         bequest_ref=max(BEQUEST_FLOOR_MIN, BEQUEST_FLOOR_SHARE * target),
         shock_idx=max(0, min(n - 1, shock_age - params.purchase_age)),
     )
@@ -177,7 +209,11 @@ def _crra_scalar(scaled: float, one_minus_g: float) -> float:
 
 
 def _branch_expected_utility(
-    ctx: LifecycleContext, c_arr: list[float], b_gross_arr: list[float], guar_pvs: tuple[float, ...]
+    ctx: LifecycleContext,
+    c_arr: list[float],
+    b_gross_arr: list[float],
+    guar_pvs: tuple[float, ...],
+    beq_net: float,
 ) -> tuple[float, float]:
     """Evaluate discounted after-tax lifecycle utility and after-tax expected bequest."""
     gamma, kappa, target = ctx.params.risk_aversion, ctx.params.bequest_strength, ctx.params.target_annual_spending
@@ -188,7 +224,7 @@ def _branch_expected_utility(
         ctx.disc_factors,
         ctx.bequest_ref,
     )
-    beq_net, inv_t = ctx.tax.bequest_net_factor, 1.0 / max(target, 1.0)
+    inv_t = 1.0 / max(target, 1.0)
     u_tot, exp_beq = 0.0, 0.0
     if gamma < RISK_NEUTRAL_EPS:
         est_w = 1.0 + RISK_NEUTRAL_BEQUEST_SCALE * kappa
@@ -209,38 +245,44 @@ def _branch_expected_utility(
     return u_tot, exp_beq
 
 
-def score_lifecycle_path(
-    ctx: LifecycleContext,
-    cons: list[float],
-    b_draw_gross: list[float],
-    reserve_wealth_gross: float,
-    guar_pvs: tuple[float, ...],
-    spia_flows_net: tuple[float, ...] | None = None,
-) -> tuple[float, float]:
+@dataclass(frozen=True)
+class PathScoreInput:
+    """Bundled path arrays for clean, low-arity after-tax lifecycle scoring."""
+
+    cons: list[float]
+    b_draw_gross: list[float]
+    reserve_wealth_gross: float
+    guar_pvs: tuple[float, ...]
+    liquid_profile: LiquidBucketProfile
+    spia_flows_net: tuple[float, ...] | None = None
+
+
+def score_lifecycle_path(ctx: LifecycleContext, inp: PathScoreInput) -> tuple[float, float]:
     """Compute expected lifetime utility (including after-tax LTC care bill) and after-tax E[bequest]."""
-    base_b = [reserve_wealth_gross + val for val in b_draw_gross]
-    u_base, beq_base = _branch_expected_utility(ctx, cons, base_b, guar_pvs)
+    liq = inp.liquid_profile
+    base_b = [inp.reserve_wealth_gross + val for val in inp.b_draw_gross]
+    u_base, beq_base = _branch_expected_utility(ctx, inp.cons, base_b, inp.guar_pvs, liq.bequest_net_factor)
     ltc_prob, shock_cost = ctx.params.ltc_shock_prob, ctx.params.ltc_shock_cost
     if ltc_prob <= 0.0 or shock_cost <= 0.0:
         return u_base, beq_base
-    n, t_s, w_net, r_res = len(cons), ctx.shock_idx, ctx.tax.withdrawal_net_factor, ctx.tax.reserve_real_return
+    n, t_s, w_net, r_res = len(inp.cons), ctx.shock_idx, liq.withdrawal_net_factor, liq.reserve_real_return
     gross_shock = shock_cost / w_net
-    c_shock, b_shock, avail_gross = list(cons), list(base_b), base_b[t_s]
-    spia_arr = (0.0,) * n if spia_flows_net is None else spia_flows_net
-    res_inc_net = r_res * reserve_wealth_gross * w_net
+    c_shock, b_shock, avail_gross = list(inp.cons), list(base_b), base_b[t_s]
+    spia_arr = (0.0,) * n if inp.spia_flows_net is None else inp.spia_flows_net
+    res_inc_net = r_res * inp.reserve_wealth_gross * w_net
     if avail_gross >= gross_shock:
-        rem_res = max(0.0, reserve_wealth_gross - gross_shock)
-        res_used = reserve_wealth_gross - rem_res
+        rem_res = max(0.0, inp.reserve_wealth_gross - gross_shock)
+        res_used = inp.reserve_wealth_gross - rem_res
         draw_scale = (
-            max(0.0, (b_draw_gross[t_s] - (gross_shock - res_used)) / b_draw_gross[t_s])
-            if b_draw_gross[t_s] > 1.0
+            max(0.0, (inp.b_draw_gross[t_s] - (gross_shock - res_used)) / inp.b_draw_gross[t_s])
+            if inp.b_draw_gross[t_s] > 1.0
             else 1.0
         )
         for t in range(t_s, n):
             guar_t = ctx.ss_flows[t] + spia_arr[t]
             c_min = max(SUBSISTENCE_MIN, SUBSISTENCE_SS_SHARE * ctx.ss_flows[t])
-            draw_t = max(0.0, cons[t] - (guar_t + res_inc_net))
-            b_shock[t] = rem_res + b_draw_gross[t] * draw_scale
+            draw_t = max(0.0, inp.cons[t] - (guar_t + res_inc_net))
+            b_shock[t] = rem_res + inp.b_draw_gross[t] * draw_scale
             c_shock[t] = max(c_min, guar_t + r_res * rem_res * w_net + draw_scale * draw_t)
     else:
         annual_hit = (shock_cost - avail_gross * w_net) / float(LTC_SHORTFALL_SPREAD_YEARS)
@@ -249,5 +291,5 @@ def score_lifecycle_path(
             b_shock[t] = 0.0
             extra = annual_hit if t < t_s + LTC_SHORTFALL_SPREAD_YEARS else 0.0
             c_shock[t] = max(c_min, ctx.ss_flows[t] + spia_arr[t] - extra)
-    u_shock, beq_shock = _branch_expected_utility(ctx, c_shock, b_shock, guar_pvs)
+    u_shock, beq_shock = _branch_expected_utility(ctx, c_shock, b_shock, inp.guar_pvs, liq.bequest_net_factor)
     return (1.0 - ltc_prob) * u_base + ltc_prob * u_shock, (1.0 - ltc_prob) * beq_base + ltc_prob * beq_shock

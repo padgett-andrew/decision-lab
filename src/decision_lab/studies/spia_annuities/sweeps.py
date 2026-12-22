@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 
 from decision_lab.studies.spia_annuities.citations import ASSET_LOCATION_CITATIONS
 from decision_lab.studies.spia_annuities.lifecycle import optimize_annuitization
-from decision_lab.studies.spia_annuities.models import SpiaParams, price_spia
+from decision_lab.studies.spia_annuities.models import SpiaParams, price_spia, with_single_account
 from decision_lab.studies.spia_annuities.mortality import (
     DEFAULT_MORTALITY_ANCHORS,
     MortalityTableAnchors,
@@ -116,7 +116,9 @@ def build_puzzle_waterfall(
     base_yaari = SpiaParams(
         purchase_age=65,
         sex="unisex",
-        wealth=500_000.0,
+        traditional_balance=500_000.0,
+        taxable_balance=0.0,
+        roth_balance=0.0,
         target_annual_spending=52_000.0,
         ss_annual_real=0.0,
         ss_start_age=65,
@@ -131,7 +133,6 @@ def build_puzzle_waterfall(
         ltc_shock_prob=0.0,
         ltc_shock_cost=0.0,
         planning_age=95,
-        account_type="traditional_ira",
         marginal_tax_rate=0.22,
     )
 
@@ -305,7 +306,7 @@ def build_asset_location_comparison(
     )
     rows: list[AssetLocationAccountResult] = []
     for acct, label, rank, verdict, note in account_specs:
-        p_acct = replace(base_params, account_type=acct)
+        p_acct = with_single_account(base_params, acct)
         pr = price_spia(p_acct, anchors=anchors)
         opt, opt_path, _, _ = optimize_annuitization(p_acct, pricing=pr, anchors=anchors)
         rows.append(

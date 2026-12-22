@@ -7,10 +7,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from decision_lab.schemas.base import StrictSchemaModel
-from decision_lab.schemas.spia_asset_location import (
-    AccountTypeId,
-    AssetLocationComparisonSection,
-)
+from decision_lab.schemas.spia_asset_location import AssetLocationComparisonSection
 from decision_lab.schemas.spia_product_landscape import ProductLandscapeSection
 from decision_lab.schemas.spia_validation import SpiaValidationSection, StrategyId
 
@@ -83,6 +80,9 @@ class SpiaPresetParameters(StrictSchemaModel):
     purchase_age: int = Field(ge=40, le=80)
     sex: SexId
     wealth: float = Field(ge=100_000.0, le=10_000_000.0)
+    traditional_balance: float = Field(ge=0.0, le=10_000_000.0)
+    taxable_balance: float = Field(ge=0.0, le=10_000_000.0)
+    roth_balance: float = Field(ge=0.0, le=10_000_000.0)
     target_annual_spending: float = Field(ge=25_000.0, le=300_000.0)
     ss_annual_real: float = Field(ge=0.0, le=100_000.0)
     ss_start_age: int = Field(ge=62, le=70)
@@ -97,7 +97,6 @@ class SpiaPresetParameters(StrictSchemaModel):
     ltc_shock_prob: float = Field(ge=0.0, le=0.80)
     ltc_shock_cost: float = Field(ge=0.0, le=500_000.0)
     planning_age: int = Field(ge=80, le=110)
-    account_type: AccountTypeId = "traditional_ira"
     marginal_tax_rate: float = Field(default=0.22, ge=0.10, le=0.37)
     embedded_gain_share: float = Field(default=0.40, ge=0.0, le=0.80)
 
@@ -105,6 +104,9 @@ class SpiaPresetParameters(StrictSchemaModel):
     def _validate_planning_horizon(self) -> SpiaPresetParameters:
         if self.planning_age <= self.purchase_age:
             raise ValueError(f"planning_age ({self.planning_age}) must exceed purchase_age ({self.purchase_age})")
+        bucket_sum = self.traditional_balance + self.taxable_balance + self.roth_balance
+        if abs(bucket_sum - self.wealth) > 1.0:
+            raise ValueError(f"Account balance sum ({bucket_sum}) must match wealth ({self.wealth})")
         return self
 
 
@@ -144,6 +146,10 @@ class OptimalAnnuitizationSummary(StrictSchemaModel):
     optimal_annuity_share: float = Field(ge=0.0, le=1.0)
     optimal_reserve_share: float = Field(ge=0.0, le=1.0)
     optimal_drawdown_share: float = Field(ge=0.0, le=1.0)
+    annuity_traditional_dollars: float = Field(ge=0.0)
+    annuity_taxable_dollars: float = Field(ge=0.0)
+    annuity_roth_dollars: float = Field(ge=0.0)
+    effective_after_tax_mwr: float = Field(gt=0.0)
     liquid_equity_weight: float = Field(ge=0.0, le=1.0)
     liquid_ce_real_return: float
     upfront_tax_cost_dollars: float = Field(ge=0.0)
