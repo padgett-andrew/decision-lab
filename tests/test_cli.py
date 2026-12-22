@@ -76,7 +76,7 @@ def test_cli_spia_export_and_presets(tmp_path: Path, capsys: pytest.CaptureFixtu
     out_file = tmp_path / "spia.json"
     main(["spia", "export", "--out", str(out_file)])
     assert out_file.exists()
-    assert out_file.stat().st_size < 73_728
+    assert out_file.stat().st_size < 77_824
 
 
 def test_cli_export_schemas_writes_versioned_contracts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

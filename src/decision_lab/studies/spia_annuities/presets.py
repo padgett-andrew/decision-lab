@@ -1,4 +1,4 @@
-"""Seven canonical empirical benchmark presets for Study 03 (SPIAs & The Annuity Puzzle)."""
+"""Seven canonical empirical benchmark presets for Study 03 (SPIAs, Equity Blend, & Asset Location)."""
 
 from __future__ import annotations
 
@@ -11,11 +11,17 @@ from decision_lab.studies.spia_annuities.citations import (
     BROWN_2007,
     CARESCOUT_COST_OF_CARE_2025,
     DAVIDOFF_BROWN_DIAMOND_2005,
+    ECFR_RMD_ANNUITIES,
     FINKELSTEIN_POTERBA_2002,
     FINKELSTEIN_POTERBA_2004,
     GRUBER_MIT_14_41,
     HHS_ASPE_LTSS_2022,
+    HORNEFF_MAURER_MITCHELL_DUS_2008,
+    INKMANN_LOPES_MICHAELIDES_2011,
+    IRC_SECTION_1014,
+    IRS_PUB_590B,
     IRS_PUB_939,
+    IRS_TOPIC_409,
     METHODOLOGY_CITATIONS,
     MITCHELL_ET_AL_1999,
     POTERBA_SOLOMON_2025,
@@ -58,16 +64,14 @@ PRESETS: tuple[SpiaPreset, ...] = (
         name="Healthy 65-Year-Old Retiree (Baseline)",
         short_name="Healthy 65",
         tagline=(
-            "Above-average longevity neutralizes adverse selection, making a 79% partial "
-            "annuity worth +16.3% wealth while reserving a $125k care buffer."
+            "A 34% Traditional IRA annuity pairs a $35k/yr after-tax lifetime floor with "
+            "53% invested in stocks and bonds and a 13% care reserve."
         ),
         summary=(
-            "A healthy 65-year-old retiree (0.72x general-population mortality, matching voluntary "
-            "annuitant longevity) with $500,000 in savings, $52,000/yr projected spending, and a "
-            "$28,000/yr real Social Security floor faces an inflation-indexed SPIA paying 5.42% real "
-            "vs. 4.42% from a 30-year TIPS ladder (+100 bps mortality credit). Private health lifts "
-            "personal Money's Worth Ratio from 0.840 to 0.931, making a 79% partial annuity optimal "
-            "while keeping liquid savings ready for a 56% late-life care shock ($125,000)."
+            "Healthy 65-year-old (0.72x mortality) with $500k in a Traditional IRA (22% bracket), "
+            "$52k/yr after-tax budget, and $28k/yr Social Security. A 5.42% real SPIA (+100 bps over "
+            "a 30-yr TIPS ladder) reaches 0.931 after-tax MWR with $0 upfront tax, making a 34% "
+            "annuity ($170k) optimal beside 53% in a 59/41 portfolio and 13% care cash."
         ),
         parameters=SpiaParams(
             purchase_age=65,
@@ -87,14 +91,20 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=125_000.0,
             planning_age=95,
+            account_type="traditional_ira",
+            marginal_tax_rate=0.22,
+            embedded_gain_share=0.40,
         ),
         citations=(
             YAARI_1965,
             MITCHELL_ET_AL_1999,
+            INKMANN_LOPES_MICHAELIDES_2011,
             POTERBA_SOLOMON_2025,
             SSA_LIFE_TABLE_2023,
             SOA_2012_IAM,
             HHS_ASPE_LTSS_2022,
+            IRS_PUB_590B,
+            ECFR_RMD_ANNUITIES,
         ),
     ),
     SpiaPreset(
@@ -102,16 +112,14 @@ PRESETS: tuple[SpiaPreset, ...] = (
         name="Early Retiree (Age 50, SS at 70)",
         short_name="Early retiree 50",
         tagline=(
-            "Bridging ages 50–70 with a $528k TIPS ladder plus equities beats buying an "
-            "irreversible age-50 annuity (+22.8% vs. +7.8% wealth-equivalent)."
+            "Skip a life annuity at 50 (0%): tiny mortality credits plus 6% taxable gain "
+            "realization leave liquid equities and a TIPS bridge far ahead."
         ),
         summary=(
-            "Retiring at 50 with $2.2M net worth, $88,000/yr target spending (4.0% initial draw), "
-            "and $32,000/yr Social Security starting at 70 creates a 20-year pre-SS income gap. "
-            "A period-certain bridge SPIA carries zero mortality credits, and even a hypothetical "
-            "temporary life annuity from 50 to 70 adds only +20 bps of gross mortality credit "
-            "(wiped out by a 5% load). Setting aside $528k in a flexible TIPS bridge while letting "
-            "$1.67M compound in equities beats locking capital into an age-50 SPIA."
+            "Retiring at 50 with $2.2M in a taxable brokerage (40% gains), $88k/yr after-tax budget, "
+            "and $32k/yr Social Security at 70 creates a 20-year gap. Period-certain SPIAs have zero "
+            "mortality credits, temp-life credits (+20 bps) lose to load, and 6% upfront LTCG tax "
+            "cuts after-tax MWR to 0.793—making 0% annuity optimal."
         ),
         parameters=SpiaParams(
             purchase_age=50,
@@ -131,11 +139,16 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=150_000.0,
             planning_age=95,
+            account_type="taxable",
+            marginal_tax_rate=0.22,
+            embedded_gain_share=0.40,
         ),
         citations=(
+            HORNEFF_MAURER_MITCHELL_DUS_2008,
             SSA_LIFE_TABLE_2023,
             SOA_2012_IAM,
             IRS_PUB_939,
+            IRS_TOPIC_409,
             HHS_ASPE_LTSS_2022,
             BLANCHETT_FINKE_2024,
             AGARWAL_ET_AL_2009,
@@ -147,12 +160,10 @@ PRESETS: tuple[SpiaPreset, ...] = (
         short_name="SS Bridge",
         tagline="Delaying Social Security to 70 buys +8%/yr real CPI-indexed income at an 8.24% bridge yield.",
         summary=(
-            "For retirees born in 1960 or later (FRA 67), bridging three years of foregone benefits "
-            "(ages 67–69) via a TIPS ladder costs ~2.91x PIA and permanently raises real CPI-indexed "
-            "Social Security by +24% ($37,200/yr on a $30,000 PIA)—an implied 8.24% real payout on "
-            "age-67 bridge capital (7.76% immediate at 70) vs. 6.39% from a private age-70 real SPIA. "
-            "With a $56,000/yr spending target and SS starting at 70, mandatory universal pooling "
-            "crowds out part of the need for private annuitization."
+            "Bridging ages 67–69 via a TIPS ladder (~2.91x PIA) permanently raises real Social "
+            "Security by +24% ($37.2k/yr on a $30k PIA)—an 8.24% implied real bridge yield vs. "
+            "6.39% from a private age-70 real SPIA. That public floor cuts private annuity demand "
+            "under 5% beside a 59/41 stock-bond portfolio."
         ),
         parameters=SpiaParams(
             purchase_age=67,
@@ -172,6 +183,9 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=125_000.0,
             planning_age=95,
+            account_type="traditional_ira",
+            marginal_tax_rate=0.22,
+            embedded_gain_share=0.40,
         ),
         citations=(
             SSA_DRC_RULES,
@@ -185,14 +199,11 @@ PRESETS: tuple[SpiaPreset, ...] = (
         id="adverse_selection_avg",
         name="Average-Health Male Facing Adverse Selection",
         short_name="Adverse Selection",
-        tagline="SOA annuitant pricing plus 5% load cuts an average buyer's Money's Worth Ratio to 0.83.",
+        tagline="SOA annuitant pricing plus 5% load cuts MWR to 0.83, making 0% annuity optimal.",
         summary=(
-            "Because voluntary annuity buyers live ~3.3 years longer than the average 65-year-old "
-            "American man (SOA 2012 IAM Basic e_65 = 21.45 vs. SSA 2023 e_65 = 18.11), insurers must "
-            "price for the healthier pool. That adverse-selection wedge (-10.8 percentage points) plus "
-            "a 5% insurer load drops a typical male retiree's nominal SPIA Money's Worth Ratio to "
-            "0.830—leaving a liquid 60/40 portfolio ahead of annuitization while making 100% SPIA "
-            "severely value-destructive under a 56% late-life care shock."
+            "Voluntary annuity buyers live ~3.3 years longer than the average 65-year-old U.S. man "
+            "(SOA e_65 = 21.45 vs. SSA 18.11). That -10.8 pt adverse-selection wedge plus a 5% load "
+            "drops nominal MWR to 0.830—making 0% annuity optimal while a liquid portfolio wins."
         ),
         parameters=SpiaParams(
             purchase_age=65,
@@ -212,10 +223,14 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=125_000.0,
             planning_age=95,
+            account_type="traditional_ira",
+            marginal_tax_rate=0.22,
+            embedded_gain_share=0.40,
         ),
         citations=(
             FINKELSTEIN_POTERBA_2002,
             FINKELSTEIN_POTERBA_2004,
+            INKMANN_LOPES_MICHAELIDES_2011,
             GRUBER_MIT_14_41,
             SOA_2012_IAM,
             SSA_LIFE_TABLE_2023,
@@ -225,14 +240,14 @@ PRESETS: tuple[SpiaPreset, ...] = (
         id="high_longevity_female",
         name="High-Longevity Female Retiree",
         short_name="High Longevity",
-        tagline="Nearly half of healthy 65-year-old women reach age 90, amplifying lifetime mortality credits.",
+        tagline=(
+            "Nearly half of healthy 65-year-old women reach age 90, making a 51% partial "
+            "annuity worth +3.5% over staying invested while keeping 49% liquid."
+        ),
         summary=(
-            "A healthy 65-year-old woman (0.70x SSA female mortality) has a remaining life expectancy "
-            "over 23 years and a ~48% probability of reaching age 90 (~26% to age 95). Self-insuring "
-            "$52,000/yr spending with a TIPS ladder to age 98 leaves substantial idle wealth on early "
-            "death, whereas an inflation-indexed SPIA delivers a 5.23% real payout (vs. 4.13% TIPS "
-            "ladder, +110 bps) at a 0.951 personal MWR—yielding a large welfare gain (+18.6% AEW) "
-            "while reserving $140,000 for elevated female care risk (60%)."
+            "Healthy 65-year-old woman (0.70x female mortality, ~48% chance to reach 90) with $600k "
+            "in a Traditional IRA. A 5.23% real SPIA (+110 bps vs. TIPS ladder) achieves 0.951 "
+            "after-tax MWR—making a 51% slice ($306k) worth +3.5% beside 29% invested and 20% care cash."
         ),
         parameters=SpiaParams(
             purchase_age=65,
@@ -252,10 +267,14 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.60,
             ltc_shock_cost=140_000.0,
             planning_age=98,
+            account_type="traditional_ira",
+            marginal_tax_rate=0.22,
+            embedded_gain_share=0.40,
         ),
         citations=(
             DAVIDOFF_BROWN_DIAMOND_2005,
             MITCHELL_ET_AL_1999,
+            INKMANN_LOPES_MICHAELIDES_2011,
             SSA_LIFE_TABLE_2023,
             SOA_2012_IAM,
             HHS_ASPE_LTSS_2022,
@@ -265,13 +284,11 @@ PRESETS: tuple[SpiaPreset, ...] = (
         id="inflation_shock",
         name="Nominal SPIA Under 4.5% Inflation Regime",
         short_name="Inflation Risk",
-        tagline="Fixed nominal checks lose 59% of real purchasing power by age 85 under persistent 4.5% CPI.",
+        tagline="Fixed nominal checks lose 59% of real buying power by age 85, cutting optimal share to ~3%.",
         summary=(
-            "Almost all U.S. retail immediate annuities pay fixed nominal dollars because private "
-            "insurers rarely offer true CPI-indexed contracts. Under a 4.5% inflation regime with "
-            "ongoing inflation uncertainty, a nominal SPIA pays an eye-catching 8.30% upfront yet "
-            "loses over half its real buying power by age 85 and 73% by age 95—turning full "
-            "annuitization into a severe welfare loss and making real-asset liquidity essential."
+            "Most U.S. retail SPIAs pay fixed nominal dollars. Under 4.5% inflation with ongoing "
+            "uncertainty, an 8.30% upfront payout loses over half its buying power by age 85 and "
+            "73% by 95—cutting optimal share to ~3% (+0.02% edge) while real assets dominate."
         ),
         parameters=SpiaParams(
             purchase_age=65,
@@ -291,6 +308,9 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.56,
             ltc_shock_cost=125_000.0,
             planning_age=95,
+            account_type="traditional_ira",
+            marginal_tax_rate=0.22,
+            embedded_gain_share=0.40,
         ),
         citations=(BROWN_2007, DAVIDOFF_BROWN_DIAMOND_2005, POTERBA_SOLOMON_2025),
     ),
@@ -299,16 +319,12 @@ PRESETS: tuple[SpiaPreset, ...] = (
         name="Bequest Motive & Uninsured Care-Shock Buffer",
         short_name="Bequest & LTC",
         tagline=(
-            "Estate goals and a 65% chance of a $250k care bill keep half of savings liquid "
-            "and favor a 60/40 portfolio."
+            "Estate goals, a 65% risk of a $250k care bill, and taxable step-up in basis make 0% annuity optimal."
         ),
         summary=(
-            "Retirees who value leaving an estate to heirs and self-insuring a major late-life "
-            "long-term-care shock ($250,000, matching ~2 years of CareScout 2025 nursing-home medians) "
-            "face a sharp liquidity trade-off: an irreversible SPIA cannot be tapped for lump-sum "
-            "care bills. Adding a 10-year period-certain guarantee shrinks adverse selection "
-            "(Finkelstein & Poterba 2004), yet a liquid 60/40 portfolio still outperforms fixed "
-            "annuitization while full annuitization destroys wealth-equivalent utility."
+            "With $800k in an appreciated taxable brokerage (40% gains), strong estate goals, and "
+            "a 65% risk of a $250k care shock, buying a SPIA triggers 6% upfront LTCG tax (0.765 "
+            "after-tax MWR) and forfeits §1014 basis step-up—making 0% annuity optimal."
         ),
         parameters=SpiaParams(
             purchase_age=65,
@@ -328,6 +344,9 @@ PRESETS: tuple[SpiaPreset, ...] = (
             ltc_shock_prob=0.65,
             ltc_shock_cost=250_000.0,
             planning_age=95,
+            account_type="taxable",
+            marginal_tax_rate=0.22,
+            embedded_gain_share=0.40,
         ),
         citations=(
             BROWN_2007,
@@ -335,6 +354,8 @@ PRESETS: tuple[SpiaPreset, ...] = (
             HHS_ASPE_LTSS_2022,
             CARESCOUT_COST_OF_CARE_2025,
             POTERBA_SOLOMON_2025,
+            IRC_SECTION_1014,
+            IRS_TOPIC_409,
         ),
     ),
 )

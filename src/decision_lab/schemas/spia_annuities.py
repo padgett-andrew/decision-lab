@@ -7,7 +7,12 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from decision_lab.schemas.base import StrictSchemaModel
+from decision_lab.schemas.spia_asset_location import (
+    AccountTypeId,
+    AssetLocationComparisonSection,
+)
 from decision_lab.schemas.spia_product_landscape import ProductLandscapeSection
+from decision_lab.schemas.spia_validation import SpiaValidationSection, StrategyId
 
 SPIA_SCHEMA_VERSION: Literal["1.0.0"] = "1.0.0"
 SPIA_SCHEMA_ID = "https://apadgett.com/schemas/decision-lab/spia-annuities.v1.schema.json"
@@ -15,14 +20,6 @@ SPIA_SCHEMA_FILENAME = "spia-annuities.v1.schema.json"
 
 SexId = Literal["male", "female", "unisex"]
 ColaModeId = Literal["real_cpi", "nominal", "fixed_3pct"]
-StrategyId = Literal[
-    "equities_100",
-    "self_insure_60_40",
-    "pre_ss_bridge",
-    "tips_ladder",
-    "optimal_partial_spia",
-    "full_spia",
-]
 
 
 class SpiaCitationEntry(StrictSchemaModel):
@@ -38,6 +35,7 @@ class SpiaMethodology(StrictSchemaModel):
     mwr_decomposition: str
     social_security_model: str
     utility_model: str
+    tax_model: str
     validation_model: str
 
 
@@ -99,6 +97,9 @@ class SpiaPresetParameters(StrictSchemaModel):
     ltc_shock_prob: float = Field(ge=0.0, le=0.80)
     ltc_shock_cost: float = Field(ge=0.0, le=500_000.0)
     planning_age: int = Field(ge=80, le=110)
+    account_type: AccountTypeId = "traditional_ira"
+    marginal_tax_rate: float = Field(default=0.22, ge=0.10, le=0.37)
+    embedded_gain_share: float = Field(default=0.40, ge=0.0, le=0.80)
 
     @model_validator(mode="after")
     def _validate_planning_horizon(self) -> SpiaPresetParameters:
@@ -131,12 +132,23 @@ class SpiaPricingSummary(StrictSchemaModel):
     prob_survive_85: float = Field(ge=0.0, le=1.0)
     prob_survive_90: float = Field(ge=0.0, le=1.0)
     prob_survive_95: float = Field(ge=0.0, le=1.0)
+    after_tax_mwr_buyer: float = Field(gt=0.0)
+    exclusion_ratio: float = Field(ge=0.0, le=1.0)
+    basis_recovery_years: int = Field(ge=0, le=60)
+    upfront_tax_rate: float = Field(ge=0.0, le=0.50)
+    ltcg_rate: float = Field(ge=0.0, le=0.25)
+    tax_summary_note: str
 
 
 class OptimalAnnuitizationSummary(StrictSchemaModel):
     optimal_annuity_share: float = Field(ge=0.0, le=1.0)
     optimal_reserve_share: float = Field(ge=0.0, le=1.0)
     optimal_drawdown_share: float = Field(ge=0.0, le=1.0)
+    liquid_equity_weight: float = Field(ge=0.0, le=1.0)
+    liquid_ce_real_return: float
+    upfront_tax_cost_dollars: float = Field(ge=0.0)
+    initial_after_tax_spia_income: float = Field(ge=0.0)
+    initial_after_tax_guaranteed_income: float = Field(ge=0.0)
     aew_optimal: float = Field(ge=1.0)
     aew_full_spia: float = Field(gt=0.0)
     welfare_gain_dollars: float = Field(ge=0.0)
@@ -300,62 +312,6 @@ class HealthSweepSection(StrictSchemaModel):
         return self
 
 
-class SpiaDecisionSummaryEntry(StrictSchemaModel):
-    mean: float
-    median: float
-    ci_low: float
-    ci_high: float
-    prob_positive: float = Field(ge=0.0, le=1.0)
-    n_draws: int = Field(ge=1)
-
-    @model_validator(mode="after")
-    def _validate_ci_order(self) -> SpiaDecisionSummaryEntry:
-        if not (self.ci_low <= self.median <= self.ci_high):
-            raise ValueError(
-                f"Expected ci_low <= median <= ci_high, got ({self.ci_low}, {self.median}, {self.ci_high})"
-            )
-        return self
-
-
-class ValidationConfigSummary(StrictSchemaModel):
-    n_draws: int = Field(ge=100)
-    seed: int
-    equity_real_mean: float
-    equity_real_sd: float = Field(gt=0.0)
-    bond_real_mean: float
-    bond_real_sd: float = Field(gt=0.0)
-    inflation_mean: float
-    inflation_sd: float = Field(gt=0.0)
-    inflation_ar1: float = Field(ge=0.0, lt=1.0)
-    equity_bond_corr: float = Field(ge=-1.0, le=1.0)
-    cohort_size_scoring: int = Field(ge=500)
-
-
-class MonteCarloStrategyRow(StrictSchemaModel):
-    strategy_id: StrategyId
-    label: str
-    shortfall_prob: float = Field(ge=0.0, le=1.0)
-    real_income_at_90: SpiaDecisionSummaryEntry
-    realized_utility_gain_vs_tips_pct: SpiaDecisionSummaryEntry | None = None
-    realized_utility_gain_vs_60_40_pct: SpiaDecisionSummaryEntry | None = None
-
-
-class CalibrationScoreRow(StrictSchemaModel):
-    model: str
-    label: str
-    brier_score: float = Field(ge=0.0, le=1.0)
-    log_loss: float = Field(ge=0.0)
-    mean_predicted: float = Field(ge=0.0, le=1.0)
-    observed_rate: float = Field(ge=0.0, le=1.0)
-
-
-class SpiaValidationSection(StrictSchemaModel):
-    simulation_config: ValidationConfigSummary
-    strategy_outcomes: list[MonteCarloStrategyRow] = Field(min_length=5, max_length=5)
-    survival_calibration: list[CalibrationScoreRow] = Field(min_length=3)
-    shortfall_calibration: list[CalibrationScoreRow] = Field(min_length=3)
-
-
 class SpiaWebBundle(StrictSchemaModel):
     """Versioned contract for `apadgett-com/src/data/decision-lab-spia.json`."""
 
@@ -364,6 +320,7 @@ class SpiaWebBundle(StrictSchemaModel):
     puzzle_waterfall: list[PuzzleWaterfallStep] = Field(min_length=4)
     social_security_bridge: SocialSecurityBridgeSection
     early_retirement_bridge: EarlyRetirementBridgeSummary
+    asset_location_comparison: AssetLocationComparisonSection
     health_sweep: HealthSweepSection
     validation: SpiaValidationSection
     product_landscape: ProductLandscapeSection
@@ -377,6 +334,9 @@ class SpiaWebBundle(StrictSchemaModel):
     def _validate_referential_integrity(self) -> SpiaWebBundle:
         citation_ids = {c.id for c in self.meta.citations}
         self._check_citations("methodology", self.meta.methodology_citation_ids, citation_ids)
+        self._check_citations(
+            "asset_location_comparison", self.asset_location_comparison.citation_ids, citation_ids
+        )
         self._check_citations("product_landscape", self.product_landscape.citation_ids, citation_ids)
         self._check_citations(
             "product_landscape.market_sales_mix",
@@ -385,6 +345,11 @@ class SpiaWebBundle(StrictSchemaModel):
         )
         for product in self.product_landscape.products:
             self._check_citations(f"product {product.id!r}", product.citation_ids, citation_ids)
+        preset_ids = {p.id for p in self.presets}
+        if self.asset_location_comparison.preset_id not in preset_ids:
+            raise ValueError(
+                f"Unknown asset_location_comparison preset_id: {self.asset_location_comparison.preset_id!r}"
+            )
         for preset in self.presets:
             self._check_citations(f"preset {preset.id!r}", preset.citation_ids, citation_ids)
             if preset.id not in self.health_sweep.by_preset:

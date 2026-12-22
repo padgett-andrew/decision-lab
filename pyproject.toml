@@ -110,7 +110,7 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "SPIA study internal layers (cli -> export -> validation|presets|product_landscape -> strategies|sweeps -> lifecycle|social_security|bridge -> models -> mortality|citations)"
+name = "SPIA study internal layers (cli -> export -> validation|presets|product_landscape -> strategies|sweeps -> lifecycle|social_security|bridge -> utility -> models -> tax -> mortality|citations)"
 type = "layers"
 layers = [
     "decision_lab.studies.spia_annuities.cli",
@@ -118,7 +118,9 @@ layers = [
     "decision_lab.studies.spia_annuities.validation | decision_lab.studies.spia_annuities.presets | decision_lab.studies.spia_annuities.product_landscape",
     "decision_lab.studies.spia_annuities.strategies | decision_lab.studies.spia_annuities.sweeps",
     "decision_lab.studies.spia_annuities.lifecycle | decision_lab.studies.spia_annuities.social_security | decision_lab.studies.spia_annuities.bridge",
+    "decision_lab.studies.spia_annuities.utility",
     "decision_lab.studies.spia_annuities.models",
+    "decision_lab.studies.spia_annuities.tax",
     "decision_lab.studies.spia_annuities.mortality | decision_lab.studies.spia_annuities.citations",
 ]
 
@@ -131,7 +133,9 @@ source_modules = [
     "decision_lab.studies.screening_thresholds.models",
     "decision_lab.studies.screening_thresholds.calibration",
     "decision_lab.studies.spia_annuities.mortality",
+    "decision_lab.studies.spia_annuities.tax",
     "decision_lab.studies.spia_annuities.models",
+    "decision_lab.studies.spia_annuities.utility",
     "decision_lab.studies.spia_annuities.bridge",
     "decision_lab.studies.spia_annuities.social_security",
     "decision_lab.studies.spia_annuities.lifecycle",

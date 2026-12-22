@@ -1,4 +1,4 @@
-"""Pure 5-strategy counterfactual comparison and age trajectory for Study 03."""
+"""Pure 5-strategy after-tax counterfactual comparison and age trajectory for Study 03."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from decision_lab.studies.spia_annuities.bridge import (
     BRIDGE_GROWTH_VOL,
 )
 from decision_lab.studies.spia_annuities.lifecycle import (
-    RISK_NEUTRAL_EPS,
     LifecycleContext,
     OptimalAnnuitizationResult,
     PathResult,
@@ -31,6 +30,15 @@ from decision_lab.studies.spia_annuities.mortality import (
     MortalityTableAnchors,
     survival_curve,
 )
+from decision_lab.studies.spia_annuities.tax import (
+    EQUITY_100_PREMIUM,
+    EQUITY_100_VOL,
+    PORTFOLIO_60_40_EQUITY_PREMIUM,
+    PORTFOLIO_60_40_VOL,
+    RISK_NEUTRAL_EPS,
+    merton_after_tax_ce_return,
+    portfolio_tax_drag,
+)
 
 StrategyName = Literal[
     "equities_100",
@@ -41,10 +49,9 @@ StrategyName = Literal[
     "full_spia",
 ]
 
-EQUITY_100_PREMIUM = 0.045
-EQUITY_100_VOL = 0.16
-PORTFOLIO_60_40_EQUITY_PREMIUM = 0.027
-PORTFOLIO_60_40_VOL = 0.10
+EQUITY_WEIGHT_100 = 1.0
+EQUITY_WEIGHT_60_40 = 0.60
+BRIDGE_GROWTH_EQUITY_WEIGHT = 0.80
 MIN_AMORT_HORIZON = 10
 MIN_CE_RETURN = -0.90
 MIN_HALF_GROWTH = 0.30
@@ -53,7 +60,7 @@ AGE_80, AGE_85, AGE_95, TRAJECTORY_MAX_AGE = 80, 85, 95, 100
 
 @dataclass(frozen=True)
 class StrategyOutcome:
-    """Deterministic counterfactual comparison metrics for one retirement income strategy."""
+    """Deterministic after-tax counterfactual comparison metrics for one retirement income strategy."""
 
     strategy_id: StrategyName
     label: str
@@ -69,7 +76,7 @@ class StrategyOutcome:
 
 @dataclass(frozen=True)
 class AgeTrajectory:
-    """Annual real income and survival trajectory from `purchase_age` through age 100."""
+    """Annual after-tax real income and survival trajectory from `purchase_age` through age 100."""
 
     ages: tuple[int, ...]
     survival_buyer: tuple[float, ...]
@@ -81,20 +88,23 @@ class AgeTrajectory:
     income_ss_floor: tuple[float, ...]
 
 
-def _merton_ce_return(real_rate: float, risk_aversion: float, premium: float, vol: float) -> float:
-    return real_rate + premium - 0.5 * risk_aversion * (vol**2)
-
-
 def _simulate_target_portfolio(
     ctx: LifecycleContext,
     *,
     equity_premium: float,
     volatility: float,
+    equity_weight: float,
 ) -> PathResult:
-    """Simulate a risky portfolio funding `target_annual_spending - ss_flows[t]` at Merton CE return."""
-    p = ctx.params
+    """Simulate a risky portfolio funding `target_annual_spending - ss_flows[t]` after taxes."""
+    p, w_net = ctx.params, ctx.tax.withdrawal_net_factor
     n = len(ctx.curve.mid_year_survival)
-    r_ce = _merton_ce_return(p.real_rate, p.risk_aversion, equity_premium, volatility)
+    drag = portfolio_tax_drag(
+        account_type=p.account_type,
+        equity_weight=equity_weight,
+        real_rate=p.real_rate,
+        marginal_tax_rate=p.marginal_tax_rate,
+    )
+    r_ce = merton_after_tax_ce_return(p.real_rate, p.risk_aversion, equity_premium, volatility, tax_drag=drag)
     half_growth = (1.0 + r_ce) ** HALF_YEAR if r_ce > MIN_CE_RETURN else MIN_HALF_GROWTH
     bal = p.wealth
     cons: list[float] = []
@@ -103,21 +113,23 @@ def _simulate_target_portfolio(
 
     for t in range(n):
         liq.append(bal)
-        gap = max(0.0, p.target_annual_spending - ctx.ss_flows[t])
+        gap_net = max(0.0, p.target_annual_spending - ctx.ss_flows[t])
         if p.risk_aversion >= RISK_NEUTRAL_EPS:
             rem_years = max(MIN_AMORT_HORIZON, p.planning_age - (p.purchase_age + t))
-            want = max(gap, bal / tips_ladder_pv_factor(rem_years, max(0.0, r_ce)))
+            want_net = max(gap_net, (bal * w_net) / tips_ladder_pv_factor(rem_years, max(0.0, r_ce)))
         else:
-            want = gap
+            want_net = gap_net
+        want_gross = want_net / w_net
         if bal > 1.0:
             max_draw = bal * half_growth
-            draw = min(want, max_draw)
-            bal = max(0.0, (max_draw - draw) * half_growth)
+            draw_gross = min(want_gross, max_draw)
+            bal = max(0.0, (max_draw - draw_gross) * half_growth)
         else:
-            draw = 0.0
-        if draw < gap - 1.0 and shortfall_age is None:
+            draw_gross = 0.0
+        draw_net = draw_gross * w_net
+        if draw_net < gap_net - 1.0 and shortfall_age is None:
             shortfall_age = p.purchase_age + t
-        cons.append(ctx.ss_flows[t] + draw)
+        cons.append(ctx.ss_flows[t] + draw_net)
 
     utility, exp_beq = score_lifecycle_path(ctx, cons, liq, 0.0, (0.0,) * n)
     return PathResult(
@@ -130,38 +142,40 @@ def _simulate_target_portfolio(
 
 
 def _simulate_tips_ladder(ctx: LifecycleContext) -> PathResult:
-    """Simulate a level-total-income riskless TIPS ladder spanning `[purchase_age, planning_age)`."""
-    p = ctx.params
+    """Simulate a level-after-tax-income riskless TIPS ladder spanning `[purchase_age, planning_age)`."""
+    p, w_net, r_res = ctx.params, ctx.tax.withdrawal_net_factor, ctx.tax.reserve_real_return
     n = len(ctx.curve.mid_year_survival)
     tips_years = p.planning_age - p.purchase_age
     bridge_years = max(0, min(tips_years, p.ss_start_age - p.purchase_age))
-    pv_all = tips_ladder_pv_factor(tips_years, p.real_rate)
-    pv_bridge = tips_ladder_pv_factor(bridge_years, p.real_rate) if bridge_years > 0 else 0.0
-    c_level = (p.wealth + p.ss_annual_real * (pv_all - pv_bridge)) / pv_all
+    pv_all = tips_ladder_pv_factor(tips_years, r_res)
+    pv_bridge = tips_ladder_pv_factor(bridge_years, r_res) if bridge_years > 0 else 0.0
+    w_after = p.wealth * w_net
+    c_level = (w_after + p.ss_annual_real * (pv_all - pv_bridge)) / pv_all
 
     bal = p.wealth
     cons: list[float] = []
     liq: list[float] = []
     shortfall_age: int | None = None
-    half_growth = (1.0 + p.real_rate) ** HALF_YEAR
+    half_growth = (1.0 + r_res) ** HALF_YEAR
 
     for t in range(n):
         liq.append(bal)
         if t < tips_years and bal > 1.0:
             if c_level >= p.ss_annual_real or bridge_years == 0:
-                want = max(0.0, c_level - ctx.ss_flows[t])
+                want_net = max(0.0, c_level - ctx.ss_flows[t])
             else:
-                want = p.wealth / pv_bridge if t < bridge_years else 0.0
+                want_net = w_after / pv_bridge if t < bridge_years else 0.0
+            want_gross = want_net / w_net
             max_draw = bal * half_growth
-            draw = min(want, max_draw)
-            bal = max(0.0, (max_draw - draw) * half_growth)
-            if draw < want - 1.0 and shortfall_age is None:
+            draw_gross = min(want_gross, max_draw)
+            bal = max(0.0, (max_draw - draw_gross) * half_growth)
+            if draw_gross * w_net < want_net - 1.0 and shortfall_age is None:
                 shortfall_age = p.purchase_age + t
         else:
-            draw = 0.0
+            draw_gross = 0.0
             if shortfall_age is None and t >= tips_years:
                 shortfall_age = p.purchase_age + t
-        cons.append(ctx.ss_flows[t] + draw)
+        cons.append(ctx.ss_flows[t] + draw_gross * w_net)
 
     utility, exp_beq = score_lifecycle_path(ctx, cons, liq, 0.0, (0.0,) * n)
     return PathResult(
@@ -174,20 +188,28 @@ def _simulate_tips_ladder(ctx: LifecycleContext) -> PathResult:
 
 
 def _simulate_pre_ss_bridge(ctx: LifecycleContext) -> PathResult:
-    """Simulate a dedicated TIPS bridge covering pre-SS years plus an 80/20 growth sleeve."""
-    p = ctx.params
+    """Simulate a dedicated TIPS bridge covering pre-SS years plus an 80/20 growth sleeve after taxes."""
+    p, w_net, r_res = ctx.params, ctx.tax.withdrawal_net_factor, ctx.tax.reserve_real_return
     n = len(ctx.curve.mid_year_survival)
     bridge_years = max(1, p.ss_start_age - p.purchase_age)
-    pv_bridge = tips_ladder_pv_factor(bridge_years, p.real_rate)
-    bridge_annual = (
+    pv_bridge = tips_ladder_pv_factor(bridge_years, r_res)
+    bridge_annual_net = (
         min(p.target_annual_spending, p.ss_annual_real) if p.ss_annual_real > 0.0 else p.target_annual_spending
     )
-    bridge_bal = min(p.wealth, bridge_annual * pv_bridge)
-    bridge_pay = bridge_bal / pv_bridge
+    bridge_bal = min(p.wealth, (bridge_annual_net / w_net) * pv_bridge)
+    bridge_pay_gross = bridge_bal / pv_bridge
     growth_bal = max(0.0, p.wealth - bridge_bal)
 
-    r_ce_g = _merton_ce_return(p.real_rate, p.risk_aversion, BRIDGE_GROWTH_PREMIUM, BRIDGE_GROWTH_VOL)
-    hg_tips = (1.0 + p.real_rate) ** HALF_YEAR
+    growth_drag = portfolio_tax_drag(
+        account_type=p.account_type,
+        equity_weight=BRIDGE_GROWTH_EQUITY_WEIGHT,
+        real_rate=p.real_rate,
+        marginal_tax_rate=p.marginal_tax_rate,
+    )
+    r_ce_g = merton_after_tax_ce_return(
+        p.real_rate, p.risk_aversion, BRIDGE_GROWTH_PREMIUM, BRIDGE_GROWTH_VOL, tax_drag=growth_drag
+    )
+    hg_tips = (1.0 + r_res) ** HALF_YEAR
     hg_growth = (1.0 + r_ce_g) ** HALF_YEAR if r_ce_g > MIN_CE_RETURN else MIN_HALF_GROWTH
     cons: list[float] = []
     liq: list[float] = []
@@ -197,26 +219,27 @@ def _simulate_pre_ss_bridge(ctx: LifecycleContext) -> PathResult:
         liq.append(bridge_bal + growth_bal)
         if t < bridge_years and bridge_bal > 1.0:
             max_b = bridge_bal * hg_tips
-            draw_b = min(bridge_pay, max_b)
+            draw_b = min(bridge_pay_gross, max_b)
             bridge_bal = max(0.0, (max_b - draw_b) * hg_tips)
         else:
             draw_b = 0.0
 
-        gap_g = max(0.0, p.target_annual_spending - ctx.ss_flows[t] - draw_b)
+        gap_g_net = max(0.0, p.target_annual_spending - ctx.ss_flows[t] - draw_b * w_net)
         if p.risk_aversion >= RISK_NEUTRAL_EPS:
             rem_years = max(MIN_AMORT_HORIZON, p.planning_age - (p.purchase_age + t))
-            want_g = max(gap_g, growth_bal / tips_ladder_pv_factor(rem_years, max(0.0, r_ce_g)))
+            want_g_net = max(gap_g_net, (growth_bal * w_net) / tips_ladder_pv_factor(rem_years, max(0.0, r_ce_g)))
         else:
-            want_g = gap_g
+            want_g_net = gap_g_net
+        want_g_gross = want_g_net / w_net
 
         if growth_bal > 1.0:
             max_g = growth_bal * hg_growth
-            draw_g = min(want_g, max_g)
+            draw_g = min(want_g_gross, max_g)
             growth_bal = max(0.0, (max_g - draw_g) * hg_growth)
         else:
             draw_g = 0.0
 
-        total_inc = ctx.ss_flows[t] + draw_b + draw_g
+        total_inc = ctx.ss_flows[t] + (draw_b + draw_g) * w_net
         if total_inc < p.target_annual_spending - 1.0 and shortfall_age is None:
             shortfall_age = p.purchase_age + t
         cons.append(total_inc)
@@ -237,17 +260,22 @@ def evaluate_strategies(
     pricing: SpiaPricingResult | None = None,
     anchors: MortalityTableAnchors = DEFAULT_MORTALITY_ANCHORS,
 ) -> tuple[OptimalAnnuitizationResult, tuple[StrategyOutcome, ...], AgeTrajectory]:
-    """Evaluate all 5 canonical counterfactual strategies and age trajectory consistently."""
+    """Evaluate all 5 canonical after-tax counterfactual strategies and age trajectory consistently."""
     pr = price_spia(params, anchors=anchors) if pricing is None else pricing
     opt, opt_path, full_path, ctx = optimize_annuitization(params, pricing=pr, anchors=anchors)
     _, base_res = best_reserve_for_alpha(ctx, alpha=0.0)
     curve_pop = survival_curve(params.purchase_age, params.sex, basis="general_pop", anchors=anchors)
 
-    path_eq = _simulate_target_portfolio(ctx, equity_premium=EQUITY_100_PREMIUM, volatility=EQUITY_100_VOL)
+    path_eq = _simulate_target_portfolio(
+        ctx, equity_premium=EQUITY_100_PREMIUM, volatility=EQUITY_100_VOL, equity_weight=EQUITY_WEIGHT_100
+    )
     aew_eq = solve_aew(ctx, target_utility=path_eq.utility, baseline_utility=base_res.utility)
 
     path_60 = _simulate_target_portfolio(
-        ctx, equity_premium=PORTFOLIO_60_40_EQUITY_PREMIUM, volatility=PORTFOLIO_60_40_VOL
+        ctx,
+        equity_premium=PORTFOLIO_60_40_EQUITY_PREMIUM,
+        volatility=PORTFOLIO_60_40_VOL,
+        equity_weight=EQUITY_WEIGHT_60_40,
     )
     aew_60 = solve_aew(ctx, target_utility=path_60.utility, baseline_utility=base_res.utility)
 
