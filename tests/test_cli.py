@@ -27,9 +27,7 @@ def test_cli_list_prints_registered_studies(capsys: pytest.CaptureFixture[str]) 
     assert "Weather, Timeouts & NFL 4th-Down Decisions" in out
     assert "screening" in out
     assert "Why More Tests Is Bad, Actually" in out
-    assert "spia" in out
-    assert "Why Almost Nobody Buys Annuities" in out
-    assert len(STUDIES) >= 3
+    assert len(STUDIES) >= 2
 
 
 def test_cli_parses_nfl_export_default_path() -> None:
@@ -59,35 +57,13 @@ def test_cli_screening_export_and_presets(tmp_path: Path, capsys: pytest.Capture
     assert out_file.stat().st_size < 51_200
 
 
-def test_cli_spia_export_and_presets(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    parser = build_parser()
-    args = parser.parse_args(["spia", "export"])
-    assert args.command == "spia"
-    assert args.spia_cmd == "export"
-    assert args.out == DEFAULT_EXPORT_DIR / "decision-lab-spia.json"
-
-    main(["spia", "presets"])
-    presets_out = capsys.readouterr().out
-    assert "healthy_retiree_65" in presets_out
-    assert "early_retiree_50" in presets_out
-    assert "social_security_bridge" in presets_out
-    assert "bequest_and_liquidity" in presets_out
-
-    out_file = tmp_path / "spia.json"
-    main(["spia", "export", "--out", str(out_file)])
-    assert out_file.exists()
-    assert out_file.stat().st_size < 77_824
-
-
 def test_cli_export_schemas_writes_versioned_contracts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     main(["export-schemas", "--out-dir", str(tmp_path)])
     out = capsys.readouterr().out
     assert "nfl-fourth-down.v1.schema.json" in out
     assert "screening-thresholds.v1.schema.json" in out
-    assert "spia-annuities.v1.schema.json" in out
     assert (tmp_path / "nfl-fourth-down.v1.schema.json").is_file()
     assert (tmp_path / "screening-thresholds.v1.schema.json").is_file()
-    assert (tmp_path / "spia-annuities.v1.schema.json").is_file()
 
 
 def test_get_study_paths_defaults_overrides_and_ensure_dirs(tmp_path: Path) -> None:

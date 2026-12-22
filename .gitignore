@@ -9,3 +9,6 @@ exports/
 dist/
 *.egg-info/
 .DS_Store
+target/
+**/pkg/
+

@@ -1,0 +1,125 @@
+name: Release Decision Engine (WASM)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (format: engine-vX.Y.Z, e.g. engine-v1.0.0)"
+        required: true
+        type: string
+      dry_run:
+        description: "Build, verify, and stage orphan package without pushing the git tag"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-decision-engine
+  cancel-in-progress: false
+
+jobs:
+  release-engine:
+    name: Build, Verify & Tag @apadgett/decision-engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      WASM_BINDGEN_VERSION: "0.2.130"
+      BINARYEN_VERSION: "version_134"
+      TYPESCRIPT_VERSION: "5.8.3"
+
+    steps:
+      - name: Validate release tag input
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^engine-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid tag '$RELEASE_TAG'. Expected format: engine-vX.Y.Z (e.g. engine-v1.0.0)."
+            exit 1
+          fi
+          echo "RELEASE_VERSION=${RELEASE_TAG#engine-v}" >> "$GITHUB_ENV"
+
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag does not already exist on origin
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "::error::Tag '${RELEASE_TAG}' already exists on origin. Bump the semver version."
+            exit 1
+          fi
+
+      - name: Scan for tracked secrets
+        uses: padgett-andrew/workflows/.github/actions/gitleaks-scan@v2
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Rust WASM target, wasm-bindgen-cli, Binaryen wasm-opt, and TypeScript
+        run: |
+          set -euo pipefail
+          rustup target add wasm32-unknown-unknown
+          rustup component add clippy rustfmt
+
+          BIN_DIR="${RUNNER_TEMP}/wasm-tools"
+          mkdir -p "$BIN_DIR"
+
+          WB_URL="https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL "$WB_URL" | tar -xz -C "$BIN_DIR" --strip-components=1 --wildcards '*/wasm-bindgen'
+
+          BIN_URL="https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_VERSION}/binaryen-${BINARYEN_VERSION}-x86_64-linux.tar.gz"
+          curl -fsSL "$BIN_URL" | tar -xz -C "$BIN_DIR" --strip-components=2 --wildcards '*/bin/wasm-opt'
+
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          npm install --global "typescript@${TYPESCRIPT_VERSION}"
+
+      - name: Verify Rust formatting, Clippy, and unit/parity tests
+        run: |
+          set -euo pipefail
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --all-features -- -D warnings
+          cargo test --workspace --all-features
+
+      - name: Build multi-runtime WASM package, run Node smoke test, and stage orphan tree
+        run: |
+          set -euo pipefail
+          STAGE_DIR="${RUNNER_TEMP}/decision-engine-release"
+          node scripts/build-engine-pkg.mjs \
+            --stage-release "$STAGE_DIR" \
+            --version "$RELEASE_VERSION"
+          npm --prefix "$STAGE_DIR" pack --dry-run "$STAGE_DIR"
+          echo "STAGE_DIR=$STAGE_DIR" >> "$GITHUB_ENV"
+
+      - name: Create and push orphan release tag
+        run: |
+          set -euo pipefail
+          SOURCE_SHA="$(git rev-parse --short HEAD)"
+
+          git -C "$STAGE_DIR" init -q
+          git -C "$STAGE_DIR" config user.name "github-actions[bot]"
+          git -C "$STAGE_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$STAGE_DIR" add -A
+          git -C "$STAGE_DIR" commit -q -m "release: @apadgett/decision-engine@${RELEASE_VERSION} (from ${SOURCE_SHA})"
+          git -C "$STAGE_DIR" tag -a "$RELEASE_TAG" -m "@apadgett/decision-engine ${RELEASE_TAG} (source ${SOURCE_SHA})"
+
+          echo "Orphan release tree contents:"
+          git -C "$STAGE_DIR" ls-tree -r --name-only "$RELEASE_TAG"
+
+          if [[ "$DRY_RUN" == "true" ]]; then
+            echo "dry_run=true: verified orphan tag '${RELEASE_TAG}' without pushing."
+            exit 0
+          fi
+
+          git fetch "$STAGE_DIR" "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+          git push origin "refs/tags/${RELEASE_TAG}"
+          echo "Published ${RELEASE_TAG} successfully."

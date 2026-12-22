@@ -7,8 +7,10 @@ import json
 import tomllib
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
+
 from decision_lab.config import ROOT_DIR
-from decision_lab.schemas import SCHEMA_CONTRACTS, SCHEMAS_DIR, build_contract_json_schema
+from decision_lab.schemas import JSON_SCHEMA_DRAFT, SCHEMA_CONTRACTS, SCHEMAS_DIR, build_contract_json_schema
 from decision_lab.studies import STUDIES
 
 SRC_ROOT = ROOT_DIR / "src" / "decision_lab"
@@ -137,7 +139,7 @@ def test_zero_pytest_skip_in_test_suite() -> None:
 
 
 def test_committed_json_schemas_match_pydantic_models_without_drift() -> None:
-    """Committed `schemas/*.schema.json` files must exactly match Pydantic v2 model_json_schema()."""
+    """Committed `schemas/*.schema.json` files for Python studies must match Pydantic v2 output."""
     for contract in SCHEMA_CONTRACTS:
         schema_path = SCHEMAS_DIR / contract.filename
         assert schema_path.is_file(), (
@@ -149,6 +151,20 @@ def test_committed_json_schemas_match_pydantic_models_without_drift() -> None:
             f"Schema drift in {schema_path.relative_to(ROOT_DIR)}. "
             "Run `make export-schemas` and commit the updated schema."
         )
+
+
+def test_rust_owned_spia_schema_exists_and_is_valid_draft_2020_12() -> None:
+    """Rust-owned `schemas/spia-annuities.v1.schema.json` must remain committed and valid Draft 2020-12."""
+    schema_path = SCHEMAS_DIR / "spia-annuities.v1.schema.json"
+    assert schema_path.is_file(), (
+        f"Missing {schema_path}. Run `make export-schemas` (decision-engine-cli) to generate."
+    )
+    doc = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(doc)
+    assert doc["$schema"] == JSON_SCHEMA_DRAFT
+    assert doc["$id"] == "https://apadgett.com/schemas/decision-lab/spia-annuities.v1.schema.json"
+    assert doc["x-schema-version"] == "1.0.0"
+    assert doc["x-study-slug"] == "spia_annuities"
 
 
 def test_study_tests_have_zero_cross_study_imports() -> None:
