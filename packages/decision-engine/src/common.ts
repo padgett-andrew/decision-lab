@@ -24,6 +24,8 @@ import type {
   MonteCarloResult,
   MortalityAnchors,
   MortalityBasis,
+  RetirementAgeSolverInput,
+  RetirementAgeSolverResult,
   RothConversionLabInput,
   RothConversionLabResult,
   Sex,
@@ -34,6 +36,7 @@ import type {
   SpiaEvaluation,
   SpiaParams,
   SpiaPricing,
+  StateTaxSummary,
   SurvivalCurve,
   TaxConfig,
 } from "./types.js";
@@ -181,8 +184,10 @@ export interface DecisionEngineApi {
   readonly ssBenefitFactor: (claimAge: number) => number;
   readonly inferPiaFromBenefit: (monthlyEst: number, claimAge: number) => number;
   readonly computeAnnualTax: (input: AnnualTaxInput, config?: TaxConfig) => AnnualTaxBreakdown;
+  readonly listStateTaxSchedules: () => readonly StateTaxSummary[];
   readonly evaluateRothConversionLab: (input: RothConversionLabInput) => RothConversionLabResult;
   readonly runMonteCarloRetirement: (input: MonteCarloInput) => MonteCarloResult;
+  readonly solveRetirementAge: (input: RetirementAgeSolverInput) => RetirementAgeSolverResult;
   readonly projectPreRetirementBuckets: (input: BucketProjectionInput) => BucketProjectionResult;
   readonly computePortfolioHistoricalReturns: (
     weights: HistoricalPortfolioWeights
@@ -192,7 +197,7 @@ export interface DecisionEngineApi {
   readonly optimizeJointStrategy: (input: JointOptimizerInput) => JointOptimizerResult;
 }
 
-/** Bind all 25 typed engine functions to a specific runtime's WASM initialization hooks. */
+/** Bind all 27 typed engine functions to a specific runtime's WASM initialization hooks. */
 export function createEngineApi(hooks: EngineRuntimeHooks): DecisionEngineApi {
   return {
     initDecisionEngine: () => hooks.init(),
@@ -261,10 +266,21 @@ export function createEngineApi(hooks: EngineRuntimeHooks): DecisionEngineApi {
         input,
         ...(config ? { config } : {}),
       }),
+    listStateTaxSchedules: () =>
+      callWasm<StateTaxSummary[]>(hooks, "list_state_tax_schedules"),
     evaluateRothConversionLab: (input) =>
       callWasm<RothConversionLabResult>(hooks, "evaluate_roth_conversion_lab", input),
     runMonteCarloRetirement: (input) =>
       callWasm<MonteCarloResult>(hooks, "run_monte_carlo_retirement", withDefaultYear(input)),
+    solveRetirementAge: (input) => {
+      const base =
+        "monteCarloBase" in input && input.monteCarloBase ? input.monteCarloBase : input.baseline;
+      const { baseline: _omitBase, monteCarloBase: _omitMc, ...rest } = input;
+      return callWasm<RetirementAgeSolverResult>(hooks, "solve_retirement_age", {
+        ...rest,
+        monteCarloBase: withDefaultYear(base),
+      });
+    },
     projectPreRetirementBuckets: (input) =>
       callWasm<BucketProjectionResult>(hooks, "project_pre_retirement_buckets", input),
     computePortfolioHistoricalReturns: (weights) =>

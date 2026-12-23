@@ -244,6 +244,7 @@ fn single_input(claim_age: u16) -> SocialSecurityLabInput {
         other_taxable_income: 40_000.0,
         benefit_cut_rate: 0.0,
         benefit_cut_start_age: None,
+        tax_config: None,
     }
 }
 
@@ -600,6 +601,7 @@ fn couples_spousal_top_up_survivor_step_up_split_strategy_and_symmetry() {
         other_taxable_income: 40_000.0,
         benefit_cut_rate: 0.0,
         benefit_cut_start_age: None,
+        tax_config: None,
     };
 
     // Both claim 62: Partner excess = (1750 - 1000) * 0.65 = 487.50 -> Partner = 700 + 487.50 = 1187.50
@@ -741,6 +743,7 @@ fn couples_spousal_top_up_survivor_step_up_split_strategy_and_symmetry() {
         other_taxable_income: 50_000.0,
         benefit_cut_rate: 0.0,
         benefit_cut_start_age: None,
+        tax_config: None,
     };
     let res_a = evaluate_social_security_lab(&asym_a, None).unwrap();
     let asym_b = SocialSecurityLabInput {
@@ -976,6 +979,7 @@ fn couples_split_bridge_and_last_survivor_breakeven_probability() {
         other_taxable_income: 40_000.0,
         benefit_cut_rate: 0.0,
         benefit_cut_start_age: None,
+        tax_config: None,
     };
 
     let split = evaluate_social_security_lab(&inp, None).unwrap();

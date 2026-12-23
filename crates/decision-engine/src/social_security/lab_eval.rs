@@ -5,7 +5,8 @@ use super::{
     spousal_benefit_factor, ss_benefit_factor, taxable_social_security_amount, HALF_YEAR,
     MONTHS_PER_YEAR, SS_EARLY_AGE, SS_FRA_AGE,
 };
-use crate::types::{FilingStatus, JointSurvivalCurve, SurvivalCurve};
+use crate::tax::solver::{compute_annual_tax_core, AnnualTaxInput};
+use crate::types::{FilingStatus, JointSurvivalCurve, SurvivalCurve, TaxRegimeMode};
 
 pub(super) fn cut_multiplier(primary_age: u16, cut_rate: f64, cut_start_age: Option<u16>) -> f64 {
     if cut_rate <= 0.0 {
@@ -21,9 +22,49 @@ pub(super) fn after_tax_ss(
     gross: f64,
     input: &SocialSecurityLabInput,
     filing: FilingStatus,
+    primary_age: u16,
+    partner_age: Option<u16>,
 ) -> f64 {
     if gross <= 0.0 {
         return 0.0;
+    }
+    if let Some(cfg) = input
+        .tax_config
+        .as_ref()
+        .filter(|c| c.regime_mode == TaxRegimeMode::Progressive)
+    {
+        let mut year_cfg = cfg.clone();
+        year_cfg.filing_status = filing;
+        year_cfg.include_irmaa = false;
+        let other = input.other_taxable_income.max(0.0);
+        let base_tax = compute_annual_tax_core(
+            &AnnualTaxInput {
+                ordinary_income: other,
+                ltcg_income: 0.0,
+                ss_gross: 0.0,
+                other_net_investment_income: 0.0,
+                primary_age,
+                partner_age,
+                irmaa_lookback_magi: None,
+                retirement_ordinary_income: None,
+            },
+            &year_cfg,
+        );
+        let with_ss = compute_annual_tax_core(
+            &AnnualTaxInput {
+                ordinary_income: other,
+                ltcg_income: 0.0,
+                ss_gross: gross,
+                other_net_investment_income: 0.0,
+                primary_age,
+                partner_age,
+                irmaa_lookback_magi: None,
+                retirement_ordinary_income: None,
+            },
+            &year_cfg,
+        );
+        let incremental_tax = (with_ss.total_tax - base_tax.total_tax).max(0.0);
+        return (gross - incremental_tax).max(0.0);
     }
     let taxable = taxable_social_security_amount(gross, input.other_taxable_income, filing);
     let fed = taxable * input.marginal_tax_rate;
@@ -114,7 +155,7 @@ impl MortalityCtx {
                     let cut =
                         cut_multiplier(p_age, input.benefit_cut_rate, input.benefit_cut_start_age);
                     let gross = MONTHS_PER_YEAR * p_own * cut;
-                    let net = after_tax_ss(gross, input, filing);
+                    let net = after_tax_ss(gross, input, filing, p_age, None);
                     let disc = disc_base.powf(-(t as f64 + HALF_YEAR));
                     pv_gross += s_mid * gross * disc;
                     pv_net += s_mid * net * disc;
@@ -193,9 +234,9 @@ impl MortalityCtx {
 
                     let g_only_p = MONTHS_PER_YEAR * only_p_mo * cut;
                     let g_only_s = MONTHS_PER_YEAR * only_s_mo * cut;
-                    let n_both = after_tax_ss(g_both, input, filing);
-                    let n_only_p = after_tax_ss(g_only_p, input, FilingStatus::Single);
-                    let n_only_s = after_tax_ss(g_only_s, input, FilingStatus::Single);
+                    let n_both = after_tax_ss(g_both, input, filing, p_age, Some(s_age));
+                    let n_only_p = after_tax_ss(g_only_p, input, FilingStatus::Single, p_age, None);
+                    let n_only_s = after_tax_ss(g_only_s, input, FilingStatus::Single, s_age, None);
 
                     let disc = disc_base.powf(-(t as f64 + HALF_YEAR));
                     pv_gross += (joint.mid_year_joint_first[t] * g_both
@@ -230,13 +271,14 @@ impl MortalityCtx {
     ) -> f64 {
         let cut = cut_multiplier(p_age, input.benefit_cut_rate, input.benefit_cut_start_age);
         let p_own = input.primary_pia_monthly * ss_benefit_factor(u32::from(c1));
-        let gross = match self {
+        let (gross, partner_age) = match self {
             Self::Single(_) => {
-                if p_age >= c1 {
+                let g = if p_age >= c1 {
                     MONTHS_PER_YEAR * p_own * cut
                 } else {
                     0.0
-                }
+                };
+                (g, None)
             }
             Self::Couple {
                 partner_pia,
@@ -261,10 +303,10 @@ impl MortalityCtx {
                 } else {
                     0.0
                 };
-                MONTHS_PER_YEAR * (p_mo + s_mo) * cut
+                (MONTHS_PER_YEAR * (p_mo + s_mo) * cut, Some(s_age))
             }
         };
-        after_tax_ss(gross, input, filing)
+        after_tax_ss(gross, input, filing, p_age, partner_age)
     }
 
     pub(super) fn survival_at_primary_age(&self, target_age: f64) -> f64 {

@@ -109,6 +109,7 @@ pub fn build_puzzle_waterfall(
         planning_age: 95,
         marginal_tax_rate: 0.22,
         embedded_gain_share: 0.40,
+        tax_config: None,
     };
 
     let specs: [(&str, &str, &str, SpiaParams, &MortalityAnchors, bool); 6] = [

@@ -1,4 +1,4 @@
-//! Leave-one-out 3-lever incremental attribution and baseline-vs-combined comparison series.
+//! Leave-one-out 3- or 4-lever incremental attribution and baseline-vs-combined comparison series.
 
 use crate::monte_carlo::{run_monte_carlo_retirement, MonteCarloResult};
 
@@ -38,7 +38,7 @@ fn format_primary_impact(
         }
     };
     match lever {
-        JointLeverId::RothConversion => {
+        JointLeverId::RothConversion | JointLeverId::ContributionMix => {
             if tax_saved.abs() >= 1_000.0 {
                 if tax_saved > 0.0 {
                     format!("-{} tax", fmt_compact_dollars(tax_saved))
@@ -201,9 +201,14 @@ pub(super) fn build_lever_breakdown(
     // 3. Lifetime Annuity lever
     let spia_included = input.include_spia && ctx.max_annuity_share > 1e-6;
     let spia_active = spia_included && opt_key.spia_share_bps > 0;
+    let spia_purchase_age = if opt_key.spia_purchase_age > 0 {
+        opt_key.spia_purchase_age
+    } else {
+        ctx.default_spia_purchase_age
+    };
     let spia_setting = if spia_active {
         let pct = (opt_key.spia_share() * 100.0).round() as u32;
-        format!("{pct}% at age {}", ctx.spia_purchase_age)
+        format!("{pct}% at age {spia_purchase_age}")
     } else if spia_included {
         "Skip annuity".to_string()
     } else {
@@ -211,6 +216,7 @@ pub(super) fn build_lever_breakdown(
     };
     let wo_spia = CandidateKey {
         spia_share_bps: 0,
+        spia_purchase_age: 0,
         ..opt_key
     };
     let spia_row = make_row(
@@ -227,7 +233,39 @@ pub(super) fn build_lever_breakdown(
         },
     );
 
-    vec![ss_row, roth_row, spia_row]
+    let mut rows = vec![ss_row, roth_row, spia_row];
+
+    // 4. Optional Workplace 401(k) Contribution Mix lever (appended when enabled by caller)
+    if input.include_contribution_mix {
+        let mix_included = ctx.contribution_mix_eligible;
+        let mix_active = mix_included && opt_key.roth_401k_share_pct.is_some();
+        let mix_setting = match opt_key.roth_401k_share_pct {
+            Some(pct) if mix_included => {
+                format!("{pct}% Roth / {}% Pre-Tax", 100u16.saturating_sub(pct))
+            }
+            _ if mix_included => "Keep current mix".to_string(),
+            _ => "Not eligible".to_string(),
+        };
+        let wo_mix = CandidateKey {
+            roth_401k_share_pct: None,
+            ..opt_key
+        };
+        rows.push(make_row(
+            JointLeverId::ContributionMix,
+            "401(k) Contribution Mix",
+            mix_included,
+            mix_active,
+            mix_setting,
+            wo_mix,
+            if mix_included {
+                "Keep current mix"
+            } else {
+                "Not included"
+            },
+        ));
+    }
+
+    rows
 }
 
 pub(super) fn build_comparison_series(

@@ -77,6 +77,7 @@ pub(crate) fn execute_year_conversion(
                 primary_age: ctx.age,
                 partner_age: ctx.partner_age,
                 irmaa_lookback_magi: Some(ctx.lookback_magi),
+                ..AnnualTaxInput::default()
             },
             cfg,
         );
@@ -98,6 +99,7 @@ pub(crate) fn execute_year_conversion(
                         primary_age: ctx.age,
                         partner_age: ctx.partner_age,
                         irmaa_lookback_magi: Some(ctx.lookback_magi),
+                        ..AnnualTaxInput::default()
                     },
                     cfg,
                 );
@@ -200,19 +202,41 @@ pub(crate) fn estimate_after_tax_terminal_wealth(
                 primary_age: age,
                 partner_age,
                 irmaa_lookback_magi: Some(0.0),
+                ..AnnualTaxInput::default()
             },
             &liq_cfg,
         );
         (trad - 5.0 * chunk_tax.total_tax).max(0.0)
     };
 
-    let state_rate = if cfg.state_tax_rate.is_finite() {
-        cfg.state_tax_rate.clamp(0.0, 0.50)
-    } else {
-        0.0
-    };
     let ltcg_rate = adjusted_ltcg_rate(0.15, cfg);
     let unrealized_gain = (taxable - clean_non_neg(taxable_basis).min(taxable)).max(0.0);
-    let taxable_tax = unrealized_gain * (ltcg_rate + state_rate).clamp(0.0, 0.50);
+    let taxable_tax = if let Some(state_code) = cfg.state_code {
+        let st = crate::tax::state_taxes::compute_state_tax_detailed(
+            &crate::tax::state_taxes::StateTaxEvalInput {
+                state_code,
+                filing_status: cfg.filing_status,
+                ordinary_income: 0.0,
+                retirement_ordinary_income: 0.0,
+                ltcg_income: unrealized_gain,
+                ss_gross: 0.0,
+                federal_taxable_ss: 0.0,
+                federal_agi: unrealized_gain,
+                primary_age: age,
+                partner_age,
+                local_tax_rate: cfg.local_tax_rate,
+                next_dollar_is_retirement: Some(true),
+            },
+        );
+        (unrealized_gain * ltcg_rate + st.total_state_and_local_tax).min(unrealized_gain * 0.50)
+    } else {
+        let state_rate = if cfg.state_tax_rate.is_finite() {
+            cfg.state_tax_rate.clamp(0.0, 0.50)
+        } else {
+            0.0
+        };
+        let local_rate = clean_non_neg(cfg.local_tax_rate).min(0.20);
+        unrealized_gain * (ltcg_rate + state_rate + local_rate).clamp(0.0, 0.50)
+    };
     after_tax_trad + (taxable - taxable_tax).max(0.0) + roth
 }

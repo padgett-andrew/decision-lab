@@ -5,6 +5,7 @@
 pub mod engine;
 pub mod guardrails;
 pub mod historical;
+pub mod retire_age;
 mod strategies;
 mod types;
 
@@ -31,5 +32,9 @@ pub use historical::{
     HistoricalDataSpan, HistoricalPortfolioWeights, HistoricalStatsSummary,
     DEFAULT_BLOCK_SIZE_YEARS, HISTORICAL_ANNUAL_REAL_RETURNS, HISTORICAL_END_YEAR,
     HISTORICAL_START_YEAR, HISTORICAL_YEARS, LEVERAGE_SPREAD_REAL,
+};
+pub use retire_age::{
+    solve_retirement_age, RetirementAgeLevers, RetirementAgePoint, RetirementAgeSolverInput,
+    RetirementAgeSolverResult, DEFAULT_RETIRE_AGE_SIMULATIONS,
 };
 pub use strategies::{DefaultSpiaPricer, FlatTaxSolver, ProgressiveTaxSolver};

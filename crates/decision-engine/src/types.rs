@@ -357,6 +357,13 @@ pub struct TaxConfig {
     /// Optional flat state income tax rate (decimal, e.g. `0.05` for 5%).
     pub state_tax_rate: f64,
     pub state_taxes_social_security: bool,
+    /// Optional 2-letter U.S. state/DC code for 2026 progressive/flat state income tax modeling.
+    /// When `None`, falls back to legacy flat `state_tax_rate` + `state_taxes_social_security`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state_code: Option<crate::tax::StateCode>,
+    /// Optional additive local/municipal income tax rate (decimal, e.g. `0.03876` for NYC).
+    #[serde(default)]
+    pub local_tax_rate: f64,
     #[serde(alias = "enableNiit")]
     pub include_niit: bool,
     #[serde(alias = "enableIrmaa")]
@@ -382,6 +389,8 @@ impl Default for TaxConfig {
             flat_effective_rate: 0.15,
             state_tax_rate: 0.0,
             state_taxes_social_security: false,
+            state_code: None,
+            local_tax_rate: 0.0,
             include_niit: true,
             include_irmaa: true,
             include_rmd: true,
@@ -442,6 +451,18 @@ pub struct AdoptedRothConversionStrategy {
     pub avoid_irmaa_cliff: bool,
 }
 
+/// Adopted workplace 401(k)/403(b) Pre-Tax vs. Roth contribution mix overlay stored in
+/// `planning_profiles.adopted_strategies`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct AdoptedContributionMixStrategy {
+    pub enabled: bool,
+    pub roth_401k_share_pct: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partner_roth_401k_share_pct: Option<f64>,
+}
+
 /// Composable household strategy overlay executed natively inside Monte Carlo and Decision Labs.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -453,4 +474,6 @@ pub struct AdoptedStrategies {
     pub social_security: Option<AdoptedSocialSecurityStrategy>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub roth_conversion: Option<AdoptedRothConversionStrategy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contribution_mix: Option<AdoptedContributionMixStrategy>,
 }

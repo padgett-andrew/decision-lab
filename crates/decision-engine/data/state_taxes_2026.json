@@ -1,0 +1,3294 @@
+{
+  "schemaVersion": "1.0.0",
+  "taxYear": 2026,
+  "sourceUrl": "https://taxfoundation.org/data/all/state/state-income-tax-rates-2026/",
+  "sources": [
+    "Tax Foundation, State Individual Income Tax Rates and Brackets, 2026 (Feb 2026)",
+    "Tax Foundation, State Tax Rates on Long-Term Capital Gains, 2026 (Nov 2026)",
+    "State revenue department statutes and 2026 inflation adjustments (Social Security & retirement exclusions)"
+  ],
+  "states": [
+    {
+      "code": "AL",
+      "name": "Alabama",
+      "regime": "progressive",
+      "topMarginalRate": 0.05,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 500.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 3000.0,
+          "rate": 0.05
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 1000.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 6000.0,
+          "rate": 0.05
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 3000.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 8500.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 1500.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 3000.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 65,
+        "single_cap": 6000.0,
+        "mfj_cap": 12000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "$6k/person retirement exclusion at 65+ (DB pensions exempt)"
+    },
+    {
+      "code": "AK",
+      "name": "Alaska",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no state income tax)",
+      "retirementIncomeNote": "Exempt (no state income tax)"
+    },
+    {
+      "code": "AZ",
+      "name": "Arizona",
+      "regime": "flat",
+      "topMarginalRate": 0.025,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.025
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.025
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 8350.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 16700.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "partial_exclusion",
+        "exclusion_pct": 0.25
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k)/IRA taxed as ordinary income (25% LTCG exclusion)"
+    },
+    {
+      "code": "AR",
+      "name": "Arkansas",
+      "regime": "progressive",
+      "topMarginalRate": 0.039,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 4600.0,
+          "rate": 0.039
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 4600.0,
+          "rate": 0.039
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 2470.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 4940.0
+      },
+      "personalExemptionSingle": {
+        "kind": "credit",
+        "amount": 29.0
+      },
+      "personalExemptionMfj": {
+        "kind": "credit",
+        "amount": 58.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 60,
+        "single_cap": 6000.0,
+        "mfj_cap": 12000.0
+      },
+      "ltcgRule": {
+        "type": "partial_exclusion",
+        "exclusion_pct": 0.5
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "$6k/person retirement exclusion (59.5+); 50% LTCG exclusion"
+    },
+    {
+      "code": "CA",
+      "name": "California",
+      "regime": "progressive",
+      "topMarginalRate": 0.133,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.01
+        },
+        {
+          "floor": 11079.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 26264.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 41452.0,
+          "rate": 0.06
+        },
+        {
+          "floor": 57542.0,
+          "rate": 0.08
+        },
+        {
+          "floor": 72724.0,
+          "rate": 0.093
+        },
+        {
+          "floor": 371479.0,
+          "rate": 0.103
+        },
+        {
+          "floor": 445771.0,
+          "rate": 0.113
+        },
+        {
+          "floor": 742953.0,
+          "rate": 0.123
+        },
+        {
+          "floor": 1000000.0,
+          "rate": 0.133
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.01
+        },
+        {
+          "floor": 22158.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 52528.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 82904.0,
+          "rate": 0.06
+        },
+        {
+          "floor": 115084.0,
+          "rate": 0.08
+        },
+        {
+          "floor": 145448.0,
+          "rate": 0.093
+        },
+        {
+          "floor": 742958.0,
+          "rate": 0.103
+        },
+        {
+          "floor": 891542.0,
+          "rate": 0.113
+        },
+        {
+          "floor": 1000000.0,
+          "rate": 0.123
+        },
+        {
+          "floor": 1485906.0,
+          "rate": 0.133
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 5540.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 11080.0
+      },
+      "personalExemptionSingle": {
+        "kind": "credit",
+        "amount": 153.0
+      },
+      "personalExemptionMfj": {
+        "kind": "credit",
+        "amount": 306.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k), IRA, pensions, and LTCG taxed at ordinary rates (up to 13.3%)"
+    },
+    {
+      "code": "CO",
+      "name": "Colorado",
+      "regime": "flat",
+      "topMarginalRate": 0.044,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.044
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.044
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 16100.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 32200.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "agi_phaseout",
+        "single_threshold": 75000.0,
+        "mfj_threshold": 95000.0,
+        "phaseout_width": 0.0,
+        "full_exempt_age": 65,
+        "min_age_for_exemption": 55,
+        "above_threshold_cap": 20000.0
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 55,
+        "single_cap": 20000.0,
+        "mfj_cap": 40000.0,
+        "senior_age": 65,
+        "senior_single_cap": 24000.0,
+        "senior_mfj_cap": 48000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt at 65+; ages 55\u201364 exempt up to $75k/$95k AGI",
+      "retirementIncomeNote": "$20k/person (55\u201364) or $24k/person (65+) retirement exclusion"
+    },
+    {
+      "code": "CT",
+      "name": "Connecticut",
+      "regime": "progressive",
+      "topMarginalRate": 0.0699,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.045
+        },
+        {
+          "floor": 50000.0,
+          "rate": 0.055
+        },
+        {
+          "floor": 100000.0,
+          "rate": 0.06
+        },
+        {
+          "floor": 200000.0,
+          "rate": 0.065
+        },
+        {
+          "floor": 250000.0,
+          "rate": 0.069
+        },
+        {
+          "floor": 500000.0,
+          "rate": 0.0699
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 20000.0,
+          "rate": 0.045
+        },
+        {
+          "floor": 100000.0,
+          "rate": 0.055
+        },
+        {
+          "floor": 200000.0,
+          "rate": 0.06
+        },
+        {
+          "floor": 400000.0,
+          "rate": 0.065
+        },
+        {
+          "floor": 500000.0,
+          "rate": 0.069
+        },
+        {
+          "floor": 1000000.0,
+          "rate": 0.0699
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 15000.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 24000.0
+      },
+      "socialSecurityRule": {
+        "type": "agi_phaseout",
+        "single_threshold": 75000.0,
+        "mfj_threshold": 100000.0,
+        "phaseout_width": 0.0,
+        "max_taxable_gross_share": 0.25
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 75000.0,
+        "mfj_cap": 100000.0,
+        "agi_limit_single": 75000.0,
+        "agi_limit_mfj": 100000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt below $75k/$100k AGI; capped at 25% of gross SS above",
+      "retirementIncomeNote": "Pensions & IRAs exempt below $75k/$100k AGI",
+      "personalExemptionPhaseout": {
+        "single_start": 30000.0,
+        "mfj_start": 48000.0,
+        "rate": 1.0
+      }
+    },
+    {
+      "code": "DE",
+      "name": "Delaware",
+      "regime": "progressive",
+      "topMarginalRate": 0.066,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 2000.0,
+          "rate": 0.022
+        },
+        {
+          "floor": 5000.0,
+          "rate": 0.039
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.048
+        },
+        {
+          "floor": 20000.0,
+          "rate": 0.052
+        },
+        {
+          "floor": 25000.0,
+          "rate": 0.0555
+        },
+        {
+          "floor": 60000.0,
+          "rate": 0.066
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 2000.0,
+          "rate": 0.022
+        },
+        {
+          "floor": 5000.0,
+          "rate": 0.039
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.048
+        },
+        {
+          "floor": 20000.0,
+          "rate": 0.052
+        },
+        {
+          "floor": 25000.0,
+          "rate": 0.0555
+        },
+        {
+          "floor": 60000.0,
+          "rate": 0.066
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 3250.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 6500.0
+      },
+      "personalExemptionSingle": {
+        "kind": "credit",
+        "amount": 110.0
+      },
+      "personalExemptionMfj": {
+        "kind": "credit",
+        "amount": 220.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 60,
+        "single_cap": 12500.0,
+        "mfj_cap": 25000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "$12,500/person pension & IRA exclusion (age 60+)"
+    },
+    {
+      "code": "DC",
+      "name": "District of Columbia",
+      "regime": "progressive",
+      "topMarginalRate": 0.1075,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.06
+        },
+        {
+          "floor": 40000.0,
+          "rate": 0.065
+        },
+        {
+          "floor": 60000.0,
+          "rate": 0.085
+        },
+        {
+          "floor": 250000.0,
+          "rate": 0.0925
+        },
+        {
+          "floor": 500000.0,
+          "rate": 0.0975
+        },
+        {
+          "floor": 1000000.0,
+          "rate": 0.1075
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.06
+        },
+        {
+          "floor": 40000.0,
+          "rate": 0.065
+        },
+        {
+          "floor": 60000.0,
+          "rate": 0.085
+        },
+        {
+          "floor": 250000.0,
+          "rate": 0.0925
+        },
+        {
+          "floor": 500000.0,
+          "rate": 0.0975
+        },
+        {
+          "floor": 1000000.0,
+          "rate": 0.1075
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 16100.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 32200.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k), IRA, and pensions taxed as ordinary income"
+    },
+    {
+      "code": "FL",
+      "name": "Florida",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no state income tax)",
+      "retirementIncomeNote": "Exempt (no state income tax)"
+    },
+    {
+      "code": "GA",
+      "name": "Georgia",
+      "regime": "flat",
+      "topMarginalRate": 0.0519,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0519
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0519
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 12000.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 24000.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 62,
+        "single_cap": 35000.0,
+        "mfj_cap": 70000.0,
+        "senior_age": 65,
+        "senior_single_cap": 65000.0,
+        "senior_mfj_cap": 130000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "$35k/person (62\u201364) or $65k/person (65+) retirement exclusion"
+    },
+    {
+      "code": "HI",
+      "name": "Hawaii",
+      "regime": "progressive",
+      "topMarginalRate": 0.11,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.014
+        },
+        {
+          "floor": 9600.0,
+          "rate": 0.032
+        },
+        {
+          "floor": 14400.0,
+          "rate": 0.055
+        },
+        {
+          "floor": 19200.0,
+          "rate": 0.064
+        },
+        {
+          "floor": 24000.0,
+          "rate": 0.068
+        },
+        {
+          "floor": 36000.0,
+          "rate": 0.072
+        },
+        {
+          "floor": 48000.0,
+          "rate": 0.076
+        },
+        {
+          "floor": 125000.0,
+          "rate": 0.079
+        },
+        {
+          "floor": 175000.0,
+          "rate": 0.0825
+        },
+        {
+          "floor": 225000.0,
+          "rate": 0.09
+        },
+        {
+          "floor": 275000.0,
+          "rate": 0.1
+        },
+        {
+          "floor": 325000.0,
+          "rate": 0.11
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.014
+        },
+        {
+          "floor": 19200.0,
+          "rate": 0.032
+        },
+        {
+          "floor": 28800.0,
+          "rate": 0.055
+        },
+        {
+          "floor": 38400.0,
+          "rate": 0.064
+        },
+        {
+          "floor": 48000.0,
+          "rate": 0.068
+        },
+        {
+          "floor": 72000.0,
+          "rate": 0.072
+        },
+        {
+          "floor": 96000.0,
+          "rate": 0.076
+        },
+        {
+          "floor": 250000.0,
+          "rate": 0.079
+        },
+        {
+          "floor": 350000.0,
+          "rate": 0.0825
+        },
+        {
+          "floor": 450000.0,
+          "rate": 0.09
+        },
+        {
+          "floor": 550000.0,
+          "rate": 0.1
+        },
+        {
+          "floor": 650000.0,
+          "rate": 0.11
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 4400.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 8800.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 1144.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 2288.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "preferential_schedule",
+        "single_brackets": [
+          {
+            "floor": 0.0,
+            "rate": 0.014
+          },
+          {
+            "floor": 9600.0,
+            "rate": 0.032
+          },
+          {
+            "floor": 14400.0,
+            "rate": 0.055
+          },
+          {
+            "floor": 19200.0,
+            "rate": 0.064
+          },
+          {
+            "floor": 24000.0,
+            "rate": 0.068
+          },
+          {
+            "floor": 36000.0,
+            "rate": 0.072
+          },
+          {
+            "floor": 48000.0,
+            "rate": 0.0725
+          }
+        ],
+        "mfj_brackets": [
+          {
+            "floor": 0.0,
+            "rate": 0.014
+          },
+          {
+            "floor": 19200.0,
+            "rate": 0.032
+          },
+          {
+            "floor": 28800.0,
+            "rate": 0.055
+          },
+          {
+            "floor": 38400.0,
+            "rate": 0.064
+          },
+          {
+            "floor": 48000.0,
+            "rate": 0.068
+          },
+          {
+            "floor": 72000.0,
+            "rate": 0.072
+          },
+          {
+            "floor": 96000.0,
+            "rate": 0.0725
+          }
+        ]
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k)/IRA taxed as ordinary income (LTCG capped at 7.25%)"
+    },
+    {
+      "code": "ID",
+      "name": "Idaho",
+      "regime": "flat",
+      "topMarginalRate": 0.053,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 4811.0,
+          "rate": 0.053
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 9622.0,
+          "rate": 0.053
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 16100.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 32200.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k) and IRA distributions taxed at 5.3% flat rate"
+    },
+    {
+      "code": "IL",
+      "name": "Illinois",
+      "regime": "flat",
+      "topMarginalRate": 0.0495,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0495
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0495
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 2925.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 5850.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k), IRA, and qualified pensions 100% exempt"
+    },
+    {
+      "code": "IN",
+      "name": "Indiana",
+      "regime": "flat",
+      "topMarginalRate": 0.0295,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0295
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0295
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 1000.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 2000.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k) and IRA distributions taxed at 2.95% flat rate"
+    },
+    {
+      "code": "IA",
+      "name": "Iowa",
+      "regime": "flat",
+      "topMarginalRate": 0.038,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.038
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.038
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 16100.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 32200.0
+      },
+      "personalExemptionSingle": {
+        "kind": "credit",
+        "amount": 40.0
+      },
+      "personalExemptionMfj": {
+        "kind": "credit",
+        "amount": 80.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "exempt_at_age",
+        "min_age": 55
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k), IRA, and pensions 100% exempt at age 55+"
+    },
+    {
+      "code": "KS",
+      "name": "Kansas",
+      "regime": "progressive",
+      "topMarginalRate": 0.0558,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.052
+        },
+        {
+          "floor": 23000.0,
+          "rate": 0.0558
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.052
+        },
+        {
+          "floor": 46000.0,
+          "rate": 0.0558
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 3605.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 8240.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 9160.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 18320.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "Private 401(k)/IRA taxed as ordinary income"
+    },
+    {
+      "code": "KY",
+      "name": "Kentucky",
+      "regime": "flat",
+      "topMarginalRate": 0.035,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.035
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.035
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 3360.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 3360.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 31110.0,
+        "mfj_cap": 62220.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "$31,110/person pension, 401(k), and IRA exclusion"
+    },
+    {
+      "code": "LA",
+      "name": "Louisiana",
+      "regime": "flat",
+      "topMarginalRate": 0.03,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.03
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.03
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 12875.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 25750.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 65,
+        "single_cap": 12000.0,
+        "mfj_cap": 24000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "$12,000/person retirement exclusion at age 65+"
+    },
+    {
+      "code": "ME",
+      "name": "Maine",
+      "regime": "progressive",
+      "topMarginalRate": 0.0715,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.058
+        },
+        {
+          "floor": 27399.0,
+          "rate": 0.0675
+        },
+        {
+          "floor": 64849.0,
+          "rate": 0.0715
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.058
+        },
+        {
+          "floor": 54849.0,
+          "rate": 0.0675
+        },
+        {
+          "floor": 129749.0,
+          "rate": 0.0715
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 8350.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 16700.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 5300.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 10600.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "IRA withdrawals taxed as ordinary income (employer pension deduction available)"
+    },
+    {
+      "code": "MD",
+      "name": "Maryland",
+      "regime": "progressive",
+      "topMarginalRate": 0.065,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 1000.0,
+          "rate": 0.03
+        },
+        {
+          "floor": 2000.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 3000.0,
+          "rate": 0.0475
+        },
+        {
+          "floor": 100000.0,
+          "rate": 0.05
+        },
+        {
+          "floor": 125000.0,
+          "rate": 0.0525
+        },
+        {
+          "floor": 150000.0,
+          "rate": 0.055
+        },
+        {
+          "floor": 250000.0,
+          "rate": 0.0575
+        },
+        {
+          "floor": 500000.0,
+          "rate": 0.0625
+        },
+        {
+          "floor": 1000000.0,
+          "rate": 0.065
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 1000.0,
+          "rate": 0.03
+        },
+        {
+          "floor": 2000.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 3000.0,
+          "rate": 0.0475
+        },
+        {
+          "floor": 150000.0,
+          "rate": 0.05
+        },
+        {
+          "floor": 175000.0,
+          "rate": 0.0525
+        },
+        {
+          "floor": 225000.0,
+          "rate": 0.055
+        },
+        {
+          "floor": 300000.0,
+          "rate": 0.0575
+        },
+        {
+          "floor": 600000.0,
+          "rate": 0.0625
+        },
+        {
+          "floor": 1200000.0,
+          "rate": 0.065
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 3350.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 6700.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 3200.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 6400.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 65,
+        "single_cap": 40600.0,
+        "mfj_cap": 81200.0
+      },
+      "ltcgRule": {
+        "type": "ordinary_with_surtax",
+        "surtax_rate": 0.02,
+        "single_threshold": 350000.0,
+        "mfj_threshold": 350000.0,
+        "threshold_on_agi": true
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "Up to $40,600/person 401(k)/pension exclusion (65+); +2% LTCG surtax >$350k AGI"
+    },
+    {
+      "code": "MA",
+      "name": "Massachusetts",
+      "regime": "progressive",
+      "topMarginalRate": 0.09,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.05
+        },
+        {
+          "floor": 1083150.0,
+          "rate": 0.09
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.05
+        },
+        {
+          "floor": 1083150.0,
+          "rate": 0.09
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 4400.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 8800.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k)/IRA taxed at 5% (+4% surtax above $1,083,150)"
+    },
+    {
+      "code": "MI",
+      "name": "Michigan",
+      "regime": "flat",
+      "topMarginalRate": 0.0425,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0425
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0425
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 5900.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 11800.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 67610.0,
+        "mfj_cap": 135220.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "Up to $67,610 single / $135,220 MFJ retirement exclusion (2026)"
+    },
+    {
+      "code": "MN",
+      "name": "Minnesota",
+      "regime": "progressive",
+      "topMarginalRate": 0.0985,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0535
+        },
+        {
+          "floor": 33310.0,
+          "rate": 0.068
+        },
+        {
+          "floor": 109430.0,
+          "rate": 0.0785
+        },
+        {
+          "floor": 203150.0,
+          "rate": 0.0985
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0535
+        },
+        {
+          "floor": 48700.0,
+          "rate": 0.068
+        },
+        {
+          "floor": 193480.0,
+          "rate": 0.0785
+        },
+        {
+          "floor": 337930.0,
+          "rate": 0.0985
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 15300.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 30600.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "agi_phaseout",
+        "single_threshold": 86410.0,
+        "mfj_threshold": 110780.0,
+        "phaseout_width": 40000.0
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "ordinary_with_surtax",
+        "surtax_rate": 0.01,
+        "single_threshold": 1000000.0,
+        "mfj_threshold": 1000000.0,
+        "threshold_on_agi": false
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt up to $86,410/$110,780 AGI; phases out over $40k",
+      "retirementIncomeNote": "401(k)/IRA taxed as ordinary income (+1% NII surtax >$1M)"
+    },
+    {
+      "code": "MS",
+      "name": "Mississippi",
+      "regime": "flat",
+      "topMarginalRate": 0.04,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.04
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.04
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 2300.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 4600.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 6000.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 12000.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "Qualified 401(k), IRA, and pensions 100% exempt"
+    },
+    {
+      "code": "MO",
+      "name": "Missouri",
+      "regime": "progressive",
+      "topMarginalRate": 0.047,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 1348.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 2696.0,
+          "rate": 0.025
+        },
+        {
+          "floor": 4044.0,
+          "rate": 0.03
+        },
+        {
+          "floor": 5392.0,
+          "rate": 0.035
+        },
+        {
+          "floor": 6740.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 8088.0,
+          "rate": 0.045
+        },
+        {
+          "floor": 9436.0,
+          "rate": 0.047
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 1348.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 2696.0,
+          "rate": 0.025
+        },
+        {
+          "floor": 4044.0,
+          "rate": 0.03
+        },
+        {
+          "floor": 5392.0,
+          "rate": 0.035
+        },
+        {
+          "floor": 6740.0,
+          "rate": 0.04
+        },
+        {
+          "floor": 8088.0,
+          "rate": 0.045
+        },
+        {
+          "floor": 9436.0,
+          "rate": 0.047
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 16100.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 32200.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k)/IRA taxed as ordinary income; capital gains 100% exempt"
+    },
+    {
+      "code": "MT",
+      "name": "Montana",
+      "regime": "progressive",
+      "topMarginalRate": 0.0565,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.047
+        },
+        {
+          "floor": 47500.0,
+          "rate": 0.0565
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.047
+        },
+        {
+          "floor": 95000.0,
+          "rate": 0.0565
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 16100.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 32200.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "taxed_federal"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "preferential_schedule",
+        "single_brackets": [
+          {
+            "floor": 0.0,
+            "rate": 0.03
+          },
+          {
+            "floor": 21100.0,
+            "rate": 0.041
+          }
+        ],
+        "mfj_brackets": [
+          {
+            "floor": 0.0,
+            "rate": 0.03
+          },
+          {
+            "floor": 42200.0,
+            "rate": 0.041
+          }
+        ]
+      },
+      "seniorDeductionPer65Plus": 5660.0,
+      "taxesSocialSecurityNote": "Taxed up to federal 85% inclusion ($5,660/person 65+ deduction)",
+      "retirementIncomeNote": "401(k)/IRA taxed as ordinary income; LTCG capped at 3.0%/4.1%"
+    },
+    {
+      "code": "NE",
+      "name": "Nebraska",
+      "regime": "progressive",
+      "topMarginalRate": 0.0455,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0246
+        },
+        {
+          "floor": 4130.0,
+          "rate": 0.0351
+        },
+        {
+          "floor": 24760.0,
+          "rate": 0.0455
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0246
+        },
+        {
+          "floor": 8250.0,
+          "rate": 0.0351
+        },
+        {
+          "floor": 49530.0,
+          "rate": 0.0455
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 8850.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 17700.0
+      },
+      "personalExemptionSingle": {
+        "kind": "credit",
+        "amount": 176.0
+      },
+      "personalExemptionMfj": {
+        "kind": "credit",
+        "amount": 352.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k) and IRA distributions taxed as ordinary income"
+    },
+    {
+      "code": "NV",
+      "name": "Nevada",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no state income tax)",
+      "retirementIncomeNote": "Exempt (no state income tax)"
+    },
+    {
+      "code": "NH",
+      "name": "New Hampshire",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no state income tax)",
+      "retirementIncomeNote": "Exempt (no state income tax)"
+    },
+    {
+      "code": "NJ",
+      "name": "New Jersey",
+      "regime": "progressive",
+      "topMarginalRate": 0.1075,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.014
+        },
+        {
+          "floor": 20000.0,
+          "rate": 0.0175
+        },
+        {
+          "floor": 35000.0,
+          "rate": 0.035
+        },
+        {
+          "floor": 40000.0,
+          "rate": 0.05525
+        },
+        {
+          "floor": 75000.0,
+          "rate": 0.0637
+        },
+        {
+          "floor": 500000.0,
+          "rate": 0.0897
+        },
+        {
+          "floor": 1000000.0,
+          "rate": 0.1075
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.014
+        },
+        {
+          "floor": 20000.0,
+          "rate": 0.0175
+        },
+        {
+          "floor": 50000.0,
+          "rate": 0.0245
+        },
+        {
+          "floor": 70000.0,
+          "rate": 0.035
+        },
+        {
+          "floor": 80000.0,
+          "rate": 0.05525
+        },
+        {
+          "floor": 150000.0,
+          "rate": 0.0637
+        },
+        {
+          "floor": 500000.0,
+          "rate": 0.0897
+        },
+        {
+          "floor": 1000000.0,
+          "rate": 0.1075
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 1000.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 2000.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 62,
+        "single_cap": 75000.0,
+        "mfj_cap": 100000.0,
+        "agi_limit_single": 150000.0,
+        "agi_limit_mfj": 150000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "Up to $75k single / $100k MFJ exclusion (age 62+, AGI <=$150k)"
+    },
+    {
+      "code": "NM",
+      "name": "New Mexico",
+      "regime": "progressive",
+      "topMarginalRate": 0.059,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.015
+        },
+        {
+          "floor": 5500.0,
+          "rate": 0.032
+        },
+        {
+          "floor": 16500.0,
+          "rate": 0.043
+        },
+        {
+          "floor": 33500.0,
+          "rate": 0.047
+        },
+        {
+          "floor": 66500.0,
+          "rate": 0.049
+        },
+        {
+          "floor": 210000.0,
+          "rate": 0.059
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.015
+        },
+        {
+          "floor": 8000.0,
+          "rate": 0.032
+        },
+        {
+          "floor": 25000.0,
+          "rate": 0.043
+        },
+        {
+          "floor": 50000.0,
+          "rate": 0.047
+        },
+        {
+          "floor": 100000.0,
+          "rate": 0.049
+        },
+        {
+          "floor": 315000.0,
+          "rate": 0.059
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 16100.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 32200.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "agi_phaseout",
+        "single_threshold": 100000.0,
+        "mfj_threshold": 150000.0,
+        "phaseout_width": 0.0
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "partial_exclusion",
+        "exclusion_pct": 0.4
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt up to $100k/$150k AGI; federally taxable share taxed above",
+      "retirementIncomeNote": "401(k)/IRA taxed as ordinary income (40% LTCG exclusion)"
+    },
+    {
+      "code": "NY",
+      "name": "New York",
+      "regime": "progressive",
+      "topMarginalRate": 0.109,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.039
+        },
+        {
+          "floor": 8500.0,
+          "rate": 0.044
+        },
+        {
+          "floor": 11700.0,
+          "rate": 0.0515
+        },
+        {
+          "floor": 13900.0,
+          "rate": 0.054
+        },
+        {
+          "floor": 80650.0,
+          "rate": 0.059
+        },
+        {
+          "floor": 215400.0,
+          "rate": 0.0685
+        },
+        {
+          "floor": 1077550.0,
+          "rate": 0.0965
+        },
+        {
+          "floor": 5000000.0,
+          "rate": 0.103
+        },
+        {
+          "floor": 25000000.0,
+          "rate": 0.109
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.039
+        },
+        {
+          "floor": 17150.0,
+          "rate": 0.044
+        },
+        {
+          "floor": 23600.0,
+          "rate": 0.0515
+        },
+        {
+          "floor": 27900.0,
+          "rate": 0.054
+        },
+        {
+          "floor": 161550.0,
+          "rate": 0.059
+        },
+        {
+          "floor": 323200.0,
+          "rate": 0.0685
+        },
+        {
+          "floor": 2155350.0,
+          "rate": 0.0965
+        },
+        {
+          "floor": 5000000.0,
+          "rate": 0.103
+        },
+        {
+          "floor": 25000000.0,
+          "rate": 0.109
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 8000.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 16050.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 60,
+        "single_cap": 20000.0,
+        "mfj_cap": 40000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "$20,000/person private pension & IRA exclusion (age 59.5+)"
+    },
+    {
+      "code": "NC",
+      "name": "North Carolina",
+      "regime": "flat",
+      "topMarginalRate": 0.0399,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0399
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0399
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 12750.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 25500.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k) and IRA distributions taxed at 3.99% flat rate"
+    },
+    {
+      "code": "ND",
+      "name": "North Dakota",
+      "regime": "progressive",
+      "topMarginalRate": 0.025,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 48475.0,
+          "rate": 0.0195
+        },
+        {
+          "floor": 244825.0,
+          "rate": 0.025
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 80975.0,
+          "rate": 0.0195
+        },
+        {
+          "floor": 298075.0,
+          "rate": 0.025
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 16100.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 32200.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "partial_exclusion",
+        "exclusion_pct": 0.4
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k)/IRA taxed at low rates (0% up to $48.5k/$81k); 40% LTCG exclusion"
+    },
+    {
+      "code": "OH",
+      "name": "Ohio",
+      "regime": "flat",
+      "topMarginalRate": 0.0275,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 26050.0,
+          "rate": 0.0275
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 26050.0,
+          "rate": 0.0275
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 2400.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 4800.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k)/IRA taxed at 2.75% above $26,050"
+    },
+    {
+      "code": "OK",
+      "name": "Oklahoma",
+      "regime": "progressive",
+      "topMarginalRate": 0.045,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 3750.0,
+          "rate": 0.025
+        },
+        {
+          "floor": 4900.0,
+          "rate": 0.035
+        },
+        {
+          "floor": 7200.0,
+          "rate": 0.045
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 7500.0,
+          "rate": 0.025
+        },
+        {
+          "floor": 9800.0,
+          "rate": 0.035
+        },
+        {
+          "floor": 14400.0,
+          "rate": 0.045
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 6350.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 12700.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 1000.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 2000.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 10000.0,
+        "mfj_cap": 20000.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "Up to $10,000/person retirement income exclusion"
+    },
+    {
+      "code": "OR",
+      "name": "Oregon",
+      "regime": "progressive",
+      "topMarginalRate": 0.099,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0475
+        },
+        {
+          "floor": 4550.0,
+          "rate": 0.0675
+        },
+        {
+          "floor": 11400.0,
+          "rate": 0.0875
+        },
+        {
+          "floor": 125000.0,
+          "rate": 0.099
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0475
+        },
+        {
+          "floor": 9100.0,
+          "rate": 0.0675
+        },
+        {
+          "floor": 22800.0,
+          "rate": 0.0875
+        },
+        {
+          "floor": 250000.0,
+          "rate": 0.099
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 2910.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 5820.0
+      },
+      "personalExemptionSingle": {
+        "kind": "credit",
+        "amount": 256.0
+      },
+      "personalExemptionMfj": {
+        "kind": "credit",
+        "amount": 512.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k), IRA, and LTCG taxed at ordinary rates (up to 9.9%)"
+    },
+    {
+      "code": "PA",
+      "name": "Pennsylvania",
+      "regime": "flat",
+      "topMarginalRate": 0.0307,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0307
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0307
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "Qualified 401(k), IRA, and pensions 100% exempt"
+    },
+    {
+      "code": "RI",
+      "name": "Rhode Island",
+      "regime": "progressive",
+      "topMarginalRate": 0.0599,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0375
+        },
+        {
+          "floor": 82050.0,
+          "rate": 0.0475
+        },
+        {
+          "floor": 186450.0,
+          "rate": 0.0599
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0375
+        },
+        {
+          "floor": 82050.0,
+          "rate": 0.0475
+        },
+        {
+          "floor": 186450.0,
+          "rate": 0.0599
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 11200.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 22400.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 5250.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 10500.0
+      },
+      "socialSecurityRule": {
+        "type": "agi_phaseout",
+        "single_threshold": 110500.0,
+        "mfj_threshold": 138100.0,
+        "phaseout_width": 0.0,
+        "min_age_for_exemption": 67
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 67,
+        "single_cap": 50000.0,
+        "mfj_cap": 100000.0,
+        "agi_limit_single": 110500.0,
+        "agi_limit_mfj": 138100.0
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt at FRA (67+) below $110.5k/$138.1k AGI",
+      "retirementIncomeNote": "Up to $50k/person 401(k)/pension exclusion at FRA below AGI limit"
+    },
+    {
+      "code": "SC",
+      "name": "South Carolina",
+      "regime": "progressive",
+      "topMarginalRate": 0.06,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 3640.0,
+          "rate": 0.03
+        },
+        {
+          "floor": 18230.0,
+          "rate": 0.06
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0
+        },
+        {
+          "floor": 3640.0,
+          "rate": 0.03
+        },
+        {
+          "floor": 18230.0,
+          "rate": 0.06
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 8350.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 16700.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 3000.0,
+        "mfj_cap": 6000.0,
+        "senior_age": 65,
+        "senior_single_cap": 10000.0,
+        "senior_mfj_cap": 20000.0
+      },
+      "ltcgRule": {
+        "type": "partial_exclusion",
+        "exclusion_pct": 0.44
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "$3k/person (<65) or $10k/person (65+) exclusion; 44% LTCG exclusion"
+    },
+    {
+      "code": "SD",
+      "name": "South Dakota",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no state income tax)",
+      "retirementIncomeNote": "Exempt (no state income tax)"
+    },
+    {
+      "code": "TN",
+      "name": "Tennessee",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no state income tax)",
+      "retirementIncomeNote": "Exempt (no state income tax)"
+    },
+    {
+      "code": "TX",
+      "name": "Texas",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no state income tax)",
+      "retirementIncomeNote": "Exempt (no state income tax)"
+    },
+    {
+      "code": "UT",
+      "name": "Utah",
+      "regime": "flat",
+      "topMarginalRate": 0.045,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.045
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.045
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "credit",
+        "amount": 966.0
+      },
+      "standardDeductionMfj": {
+        "kind": "credit",
+        "amount": 1932.0
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "utah_credit",
+        "single_threshold": 54000.0,
+        "mfj_threshold": 90000.0,
+        "phaseout_rate": 0.025
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Taxed with credit phasing out at 2.5% above $54k/$90k AGI",
+      "retirementIncomeNote": "401(k) and IRA distributions taxed at 4.5% flat rate",
+      "standardDeductionPhaseout": {
+        "single_start": 18213.0,
+        "mfj_start": 36426.0,
+        "rate": 0.013
+      }
+    },
+    {
+      "code": "VT",
+      "name": "Vermont",
+      "regime": "progressive",
+      "topMarginalRate": 0.0875,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0335
+        },
+        {
+          "floor": 49400.0,
+          "rate": 0.066
+        },
+        {
+          "floor": 119700.0,
+          "rate": 0.076
+        },
+        {
+          "floor": 249700.0,
+          "rate": 0.0875
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0335
+        },
+        {
+          "floor": 82500.0,
+          "rate": 0.066
+        },
+        {
+          "floor": 199450.0,
+          "rate": 0.076
+        },
+        {
+          "floor": 304000.0,
+          "rate": 0.0875
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 7650.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 15300.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 5300.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 10600.0
+      },
+      "socialSecurityRule": {
+        "type": "agi_phaseout",
+        "single_threshold": 55000.0,
+        "mfj_threshold": 70000.0,
+        "phaseout_width": 10000.0
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt up to $55k/$70k AGI; phases out over $10k",
+      "retirementIncomeNote": "401(k) and IRA distributions taxed as ordinary income"
+    },
+    {
+      "code": "VA",
+      "name": "Virginia",
+      "regime": "progressive",
+      "topMarginalRate": 0.0575,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 3000.0,
+          "rate": 0.03
+        },
+        {
+          "floor": 5000.0,
+          "rate": 0.05
+        },
+        {
+          "floor": 17000.0,
+          "rate": 0.0575
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.02
+        },
+        {
+          "floor": 3000.0,
+          "rate": 0.03
+        },
+        {
+          "floor": 5000.0,
+          "rate": 0.05
+        },
+        {
+          "floor": 17000.0,
+          "rate": 0.0575
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 8750.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 17500.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 930.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 1860.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "401(k) and IRA distributions taxed as ordinary income"
+    },
+    {
+      "code": "WA",
+      "name": "Washington",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "wa_capital_gains_surtax",
+        "standard_deduction": 278000.0,
+        "base_rate": 0.07,
+        "high_threshold": 1000000.0,
+        "high_rate": 0.09
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no wage income tax)",
+      "retirementIncomeNote": "Exempt (no wage/retirement tax; 7% LTCG >$278k, 9% >$1M)"
+    },
+    {
+      "code": "WV",
+      "name": "West Virginia",
+      "regime": "progressive",
+      "topMarginalRate": 0.0482,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0222
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.0296
+        },
+        {
+          "floor": 25000.0,
+          "rate": 0.0333
+        },
+        {
+          "floor": 40000.0,
+          "rate": 0.0444
+        },
+        {
+          "floor": 60000.0,
+          "rate": 0.0482
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.0222
+        },
+        {
+          "floor": 10000.0,
+          "rate": 0.0296
+        },
+        {
+          "floor": 25000.0,
+          "rate": 0.0333
+        },
+        {
+          "floor": 40000.0,
+          "rate": 0.0444
+        },
+        {
+          "floor": 60000.0,
+          "rate": 0.0482
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 2000.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 4000.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "taxed_ordinary"
+      },
+      "ltcgRule": {
+        "type": "taxed_ordinary"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (100% exempt starting 2026)",
+      "retirementIncomeNote": "401(k) and IRA distributions taxed as ordinary income"
+    },
+    {
+      "code": "WI",
+      "name": "Wisconsin",
+      "regime": "progressive",
+      "topMarginalRate": 0.0765,
+      "singleBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.035
+        },
+        {
+          "floor": 15110.0,
+          "rate": 0.044
+        },
+        {
+          "floor": 51950.0,
+          "rate": 0.053
+        },
+        {
+          "floor": 332720.0,
+          "rate": 0.0765
+        }
+      ],
+      "mfjBrackets": [
+        {
+          "floor": 0.0,
+          "rate": 0.035
+        },
+        {
+          "floor": 20150.0,
+          "rate": 0.044
+        },
+        {
+          "floor": 69260.0,
+          "rate": 0.053
+        },
+        {
+          "floor": 443630.0,
+          "rate": 0.0765
+        }
+      ],
+      "standardDeductionSingle": {
+        "kind": "deduction",
+        "amount": 13960.0
+      },
+      "standardDeductionMfj": {
+        "kind": "deduction",
+        "amount": 25840.0
+      },
+      "personalExemptionSingle": {
+        "kind": "deduction",
+        "amount": 700.0
+      },
+      "personalExemptionMfj": {
+        "kind": "deduction",
+        "amount": 1400.0
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "capped_exclusion",
+        "min_age": 67,
+        "single_cap": 24000.0,
+        "mfj_cap": 48000.0
+      },
+      "ltcgRule": {
+        "type": "partial_exclusion",
+        "exclusion_pct": 0.3
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt",
+      "retirementIncomeNote": "Up to $24k/$48k retirement subtraction (age 67+); 30% LTCG exclusion"
+    },
+    {
+      "code": "WY",
+      "name": "Wyoming",
+      "regime": "none",
+      "topMarginalRate": 0.0,
+      "singleBrackets": [],
+      "mfjBrackets": [],
+      "standardDeductionSingle": {
+        "kind": "none"
+      },
+      "standardDeductionMfj": {
+        "kind": "none"
+      },
+      "personalExemptionSingle": {
+        "kind": "none"
+      },
+      "personalExemptionMfj": {
+        "kind": "none"
+      },
+      "socialSecurityRule": {
+        "type": "exempt"
+      },
+      "retirementIncomeRule": {
+        "type": "fully_exempt"
+      },
+      "ltcgRule": {
+        "type": "exempt"
+      },
+      "seniorDeductionPer65Plus": 0.0,
+      "taxesSocialSecurityNote": "Exempt (no state income tax)",
+      "retirementIncomeNote": "Exempt (no state income tax)"
+    }
+  ]
+}

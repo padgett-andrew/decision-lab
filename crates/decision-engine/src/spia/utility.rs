@@ -168,22 +168,26 @@ pub fn build_lifecycle_context(
         Some(p) => p.clone(),
         None => price_spia_with_anchors(params, anchors)?,
     };
+    let mut resolved_params = params.clone();
+    if resolved_params.tax_config.is_some() {
+        resolved_params.marginal_tax_rate = resolved_params.resolved_marginal_tax_rate(None, 0.0);
+    }
     let curve = survival_curve_with_anchors(
-        params.purchase_age,
-        params.sex,
+        resolved_params.purchase_age,
+        resolved_params.sex,
         MortalityBasis::GeneralPop,
-        params.health_multiplier,
+        resolved_params.health_multiplier,
         anchors,
     )?;
     let n = curve.mid_year_survival.len();
     let ss_flows = ss_flow_schedule(
-        params.purchase_age,
-        params.ss_start_age,
-        params.ss_annual_real,
+        resolved_params.purchase_age,
+        resolved_params.ss_start_age,
+        resolved_params.ss_annual_real,
         n,
     );
     Ok(build_lifecycle_context_custom(
-        params,
+        &resolved_params,
         pr,
         curve.clone(),
         curve.mid_year_survival,

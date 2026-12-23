@@ -30,6 +30,11 @@ pub struct AnnualTaxInput {
     /// When `None`, steady-state current-year MAGI is used for single-year queries.
     #[serde(alias = "priorMagiForIrmaa")]
     pub irmaa_lookback_magi: Option<f64>,
+    /// Portion of `ordinary_income` coming from qualified retirement distributions
+    /// (401k/IRA/pension/taxable SPIA). When `None`, retirement evaluations treat all
+    /// `ordinary_income` as retirement distributions; working-age wage evaluations pass `Some(0.0)`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retirement_ordinary_income: Option<f64>,
 }
 
 /// Zero-allocation annual tax summary used inside Monte Carlo and root-finding loops.

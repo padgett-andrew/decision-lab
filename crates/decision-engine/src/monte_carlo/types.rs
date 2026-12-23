@@ -122,6 +122,9 @@ pub struct MonteCarloInput {
     /// Optional explicit annual pre-retirement Taxable brokerage contribution ($/yr).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub annual_taxable_contribution: Option<f64>,
+    /// Optional annual gross earned household income ($/yr) for working-age marginal tax calculations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annual_income_gross: Option<f64>,
 }
 
 impl Default for MonteCarloInput {
@@ -163,6 +166,7 @@ impl Default for MonteCarloInput {
             annual_pre_tax_contribution: None,
             annual_roth_contribution: None,
             annual_taxable_contribution: None,
+            annual_income_gross: None,
         }
     }
 }

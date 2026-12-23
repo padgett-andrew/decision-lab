@@ -39,6 +39,7 @@ export type {
 } from "./types-spia.js";
 
 export type {
+  AdoptedContributionMixStrategy,
   AdoptedRothConversionStrategy,
   AdoptedSocialSecurityStrategy,
   AdoptedSpiaStrategy,
@@ -76,11 +77,19 @@ export type {
   MonteCarloYearPoint,
   PlanningLifeEvent,
   ProjectedBucketPercentiles,
+  RetirementAgeLevers,
+  RetirementAgePoint,
+  RetirementAgeSolverInput,
+  RetirementAgeSolverInputBase,
+  RetirementAgeSolverResult,
   ReturnModelMode,
   RothBracketSweepPoint,
   RothConversionLabInput,
   RothConversionLabResult,
   RothConversionYearRow,
+  StateCode,
+  StateTaxRegime,
+  StateTaxSummary,
   TaxConfig,
   TaxRegimeMode,
   WithdrawalStrategyMode,

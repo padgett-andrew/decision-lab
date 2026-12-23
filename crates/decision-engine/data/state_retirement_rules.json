@@ -1,0 +1,561 @@
+{
+  "tax_year": 2026,
+  "sources": [
+    "Tax Foundation, State Individual Income Tax Rates and Brackets, 2026 (Feb 2026)",
+    "Tax Foundation, State Tax Rates on Long-Term Capital Gains, 2026 (Nov 2026)",
+    "State revenue department statutes and 2026 inflation adjustments (Social Security & retirement exclusions)"
+  ],
+  "states": {
+    "AL": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 65,
+        "single_cap": 6000.0,
+        "mfj_cap": 12000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "$6k/person retirement exclusion at 65+ (DB pensions exempt)"
+    },
+    "AK": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt (no state income tax)",
+      "retirement_income_note": "Exempt (no state income tax)"
+    },
+    "AZ": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "partial_exclusion", "exclusion_pct": 0.25 },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k)/IRA taxed as ordinary income (25% LTCG exclusion)"
+    },
+    "AR": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 60,
+        "single_cap": 6000.0,
+        "mfj_cap": 12000.0
+      },
+      "ltcg": { "type": "partial_exclusion", "exclusion_pct": 0.5 },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "$6k/person retirement exclusion (59.5+); 50% LTCG exclusion"
+    },
+    "CA": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k), IRA, pensions, and LTCG taxed at ordinary rates (up to 13.3%)"
+    },
+    "CO": {
+      "social_security": {
+        "type": "agi_phaseout",
+        "single_threshold": 75000.0,
+        "mfj_threshold": 95000.0,
+        "phaseout_width": 0.0,
+        "full_exempt_age": 65,
+        "min_age_for_exemption": 55,
+        "above_threshold_cap": 20000.0
+      },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 55,
+        "single_cap": 20000.0,
+        "mfj_cap": 40000.0,
+        "senior_age": 65,
+        "senior_single_cap": 24000.0,
+        "senior_mfj_cap": 48000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt at 65+; ages 55–64 exempt up to $75k/$95k AGI",
+      "retirement_income_note": "$20k/person (55–64) or $24k/person (65+) retirement exclusion"
+    },
+    "CT": {
+      "social_security": {
+        "type": "agi_phaseout",
+        "single_threshold": 75000.0,
+        "mfj_threshold": 100000.0,
+        "phaseout_width": 0.0,
+        "max_taxable_gross_share": 0.25
+      },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 75000.0,
+        "mfj_cap": 100000.0,
+        "agi_limit_single": 75000.0,
+        "agi_limit_mfj": 100000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "personal_exemption_phaseout": {
+        "single_start": 30000.0,
+        "mfj_start": 48000.0,
+        "rate": 1.0
+      },
+      "taxes_social_security_note": "Exempt below $75k/$100k AGI; capped at 25% of gross SS above",
+      "retirement_income_note": "Pensions & IRAs exempt below $75k/$100k AGI"
+    },
+    "DE": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 60,
+        "single_cap": 12500.0,
+        "mfj_cap": 25000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "$12,500/person pension & IRA exclusion (age 60+)"
+    },
+    "DC": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k), IRA, and pensions taxed as ordinary income"
+    },
+    "FL": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt (no state income tax)",
+      "retirement_income_note": "Exempt (no state income tax)"
+    },
+    "GA": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 62,
+        "single_cap": 35000.0,
+        "mfj_cap": 70000.0,
+        "senior_age": 65,
+        "senior_single_cap": 65000.0,
+        "senior_mfj_cap": 130000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "$35k/person (62–64) or $65k/person (65+) retirement exclusion"
+    },
+    "HI": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": {
+        "type": "preferential_schedule",
+        "single_brackets": [
+          { "floor": 0.0, "rate": 0.014 },
+          { "floor": 9600.0, "rate": 0.032 },
+          { "floor": 14400.0, "rate": 0.055 },
+          { "floor": 19200.0, "rate": 0.064 },
+          { "floor": 24000.0, "rate": 0.068 },
+          { "floor": 36000.0, "rate": 0.072 },
+          { "floor": 48000.0, "rate": 0.0725 }
+        ],
+        "mfj_brackets": [
+          { "floor": 0.0, "rate": 0.014 },
+          { "floor": 19200.0, "rate": 0.032 },
+          { "floor": 28800.0, "rate": 0.055 },
+          { "floor": 38400.0, "rate": 0.064 },
+          { "floor": 48000.0, "rate": 0.068 },
+          { "floor": 72000.0, "rate": 0.072 },
+          { "floor": 96000.0, "rate": 0.0725 }
+        ]
+      },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k)/IRA taxed as ordinary income (LTCG capped at 7.25%)"
+    },
+    "ID": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k) and IRA distributions taxed at 5.3% flat rate"
+    },
+    "IL": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k), IRA, and qualified pensions 100% exempt"
+    },
+    "IN": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k) and IRA distributions taxed at 2.95% flat rate"
+    },
+    "IA": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "exempt_at_age", "min_age": 55 },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k), IRA, and pensions 100% exempt at age 55+"
+    },
+    "KS": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "Private 401(k)/IRA taxed as ordinary income"
+    },
+    "KY": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 31110.0,
+        "mfj_cap": 62220.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "$31,110/person pension, 401(k), and IRA exclusion"
+    },
+    "LA": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 65,
+        "single_cap": 12000.0,
+        "mfj_cap": 24000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "$12,000/person retirement exclusion at age 65+"
+    },
+    "ME": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "IRA withdrawals taxed as ordinary income (employer pension deduction available)"
+    },
+    "MD": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 65,
+        "single_cap": 40600.0,
+        "mfj_cap": 81200.0
+      },
+      "ltcg": {
+        "type": "ordinary_with_surtax",
+        "surtax_rate": 0.02,
+        "single_threshold": 350000.0,
+        "mfj_threshold": 350000.0,
+        "threshold_on_agi": true
+      },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "Up to $40,600/person 401(k)/pension exclusion (65+); +2% LTCG surtax >$350k AGI"
+    },
+    "MA": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k)/IRA taxed at 5% (+4% surtax above $1,083,150)"
+    },
+    "MI": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 67610.0,
+        "mfj_cap": 135220.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "Up to $67,610 single / $135,220 MFJ retirement exclusion (2026)"
+    },
+    "MN": {
+      "social_security": {
+        "type": "agi_phaseout",
+        "single_threshold": 86410.0,
+        "mfj_threshold": 110780.0,
+        "phaseout_width": 40000.0
+      },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": {
+        "type": "ordinary_with_surtax",
+        "surtax_rate": 0.01,
+        "single_threshold": 1000000.0,
+        "mfj_threshold": 1000000.0,
+        "threshold_on_agi": false
+      },
+      "taxes_social_security_note": "Exempt up to $86,410/$110,780 AGI; phases out over $40k",
+      "retirement_income_note": "401(k)/IRA taxed as ordinary income (+1% NII surtax >$1M)"
+    },
+    "MS": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "Qualified 401(k), IRA, and pensions 100% exempt"
+    },
+    "MO": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k)/IRA taxed as ordinary income; capital gains 100% exempt"
+    },
+    "MT": {
+      "social_security": { "type": "taxed_federal" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": {
+        "type": "preferential_schedule",
+        "single_brackets": [
+          { "floor": 0.0, "rate": 0.03 },
+          { "floor": 21100.0, "rate": 0.041 }
+        ],
+        "mfj_brackets": [
+          { "floor": 0.0, "rate": 0.03 },
+          { "floor": 42200.0, "rate": 0.041 }
+        ]
+      },
+      "senior_deduction_per_65_plus": 5660.0,
+      "taxes_social_security_note": "Taxed up to federal 85% inclusion ($5,660/person 65+ deduction)",
+      "retirement_income_note": "401(k)/IRA taxed as ordinary income; LTCG capped at 3.0%/4.1%"
+    },
+    "NE": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k) and IRA distributions taxed as ordinary income"
+    },
+    "NV": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt (no state income tax)",
+      "retirement_income_note": "Exempt (no state income tax)"
+    },
+    "NH": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt (no state income tax)",
+      "retirement_income_note": "Exempt (no state income tax)"
+    },
+    "NJ": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 62,
+        "single_cap": 75000.0,
+        "mfj_cap": 100000.0,
+        "agi_limit_single": 150000.0,
+        "agi_limit_mfj": 150000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "Up to $75k single / $100k MFJ exclusion (age 62+, AGI <=$150k)"
+    },
+    "NM": {
+      "social_security": {
+        "type": "agi_phaseout",
+        "single_threshold": 100000.0,
+        "mfj_threshold": 150000.0,
+        "phaseout_width": 0.0
+      },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "partial_exclusion", "exclusion_pct": 0.4 },
+      "taxes_social_security_note": "Exempt up to $100k/$150k AGI; federally taxable share taxed above",
+      "retirement_income_note": "401(k)/IRA taxed as ordinary income (40% LTCG exclusion)"
+    },
+    "NY": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 60,
+        "single_cap": 20000.0,
+        "mfj_cap": 40000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "$20,000/person private pension & IRA exclusion (age 59.5+)"
+    },
+    "NC": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k) and IRA distributions taxed at 3.99% flat rate"
+    },
+    "ND": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "partial_exclusion", "exclusion_pct": 0.4 },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k)/IRA taxed at low rates (0% up to $48.5k/$81k); 40% LTCG exclusion"
+    },
+    "OH": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k)/IRA taxed at 2.75% above $26,050"
+    },
+    "OK": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 10000.0,
+        "mfj_cap": 20000.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "Up to $10,000/person retirement income exclusion"
+    },
+    "OR": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k), IRA, and LTCG taxed at ordinary rates (up to 9.9%)"
+    },
+    "PA": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "Qualified 401(k), IRA, and pensions 100% exempt"
+    },
+    "RI": {
+      "social_security": {
+        "type": "agi_phaseout",
+        "single_threshold": 110500.0,
+        "mfj_threshold": 138100.0,
+        "phaseout_width": 0.0,
+        "min_age_for_exemption": 67
+      },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 67,
+        "single_cap": 50000.0,
+        "mfj_cap": 100000.0,
+        "agi_limit_single": 110500.0,
+        "agi_limit_mfj": 138100.0
+      },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt at FRA (67+) below $110.5k/$138.1k AGI",
+      "retirement_income_note": "Up to $50k/person 401(k)/pension exclusion at FRA below AGI limit"
+    },
+    "SC": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 0,
+        "single_cap": 3000.0,
+        "mfj_cap": 6000.0,
+        "senior_age": 65,
+        "senior_single_cap": 10000.0,
+        "senior_mfj_cap": 20000.0
+      },
+      "ltcg": { "type": "partial_exclusion", "exclusion_pct": 0.44 },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "$3k/person (<65) or $10k/person (65+) exclusion; 44% LTCG exclusion"
+    },
+    "SD": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt (no state income tax)",
+      "retirement_income_note": "Exempt (no state income tax)"
+    },
+    "TN": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt (no state income tax)",
+      "retirement_income_note": "Exempt (no state income tax)"
+    },
+    "TX": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt (no state income tax)",
+      "retirement_income_note": "Exempt (no state income tax)"
+    },
+    "UT": {
+      "social_security": {
+        "type": "utah_credit",
+        "single_threshold": 54000.0,
+        "mfj_threshold": 90000.0,
+        "phaseout_rate": 0.025
+      },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "standard_deduction_phaseout": {
+        "single_start": 18213.0,
+        "mfj_start": 36426.0,
+        "rate": 0.013
+      },
+      "taxes_social_security_note": "Taxed with credit phasing out at 2.5% above $54k/$90k AGI",
+      "retirement_income_note": "401(k) and IRA distributions taxed at 4.5% flat rate"
+    },
+    "VT": {
+      "social_security": {
+        "type": "agi_phaseout",
+        "single_threshold": 55000.0,
+        "mfj_threshold": 70000.0,
+        "phaseout_width": 10000.0
+      },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt up to $55k/$70k AGI; phases out over $10k",
+      "retirement_income_note": "401(k) and IRA distributions taxed as ordinary income"
+    },
+    "VA": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "401(k) and IRA distributions taxed as ordinary income"
+    },
+    "WA": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": {
+        "type": "wa_capital_gains_surtax",
+        "standard_deduction": 278000.0,
+        "base_rate": 0.07,
+        "high_threshold": 1000000.0,
+        "high_rate": 0.09
+      },
+      "taxes_social_security_note": "Exempt (no wage income tax)",
+      "retirement_income_note": "Exempt (no wage/retirement tax; 7% LTCG >$278k, 9% >$1M)"
+    },
+    "WV": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "taxed_ordinary" },
+      "ltcg": { "type": "taxed_ordinary" },
+      "taxes_social_security_note": "Exempt (100% exempt starting 2026)",
+      "retirement_income_note": "401(k) and IRA distributions taxed as ordinary income"
+    },
+    "WI": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": {
+        "type": "capped_exclusion",
+        "min_age": 67,
+        "single_cap": 24000.0,
+        "mfj_cap": 48000.0
+      },
+      "ltcg": { "type": "partial_exclusion", "exclusion_pct": 0.3 },
+      "taxes_social_security_note": "Exempt",
+      "retirement_income_note": "Up to $24k/$48k retirement subtraction (age 67+); 30% LTCG exclusion"
+    },
+    "WY": {
+      "social_security": { "type": "exempt" },
+      "retirement_income": { "type": "fully_exempt" },
+      "ltcg": { "type": "exempt" },
+      "taxes_social_security_note": "Exempt (no state income tax)",
+      "retirement_income_note": "Exempt (no state income tax)"
+    }
+  }
+}

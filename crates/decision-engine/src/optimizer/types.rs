@@ -17,6 +17,8 @@ pub const DEFAULT_MAX_ANNUITY_SHARE: f64 = 0.40;
 pub const HARD_MAX_ANNUITY_SHARE: f64 = 0.60;
 /// Candidate federal ordinary tax bracket ceilings (%) swept for Roth conversion ladders.
 pub const ROTH_BRACKET_CANDIDATES: [u16; 5] = [0, 12, 22, 24, 32];
+/// Candidate workplace 401(k) Roth share percentages swept for the ContributionMix lever.
+pub const CONTRIBUTION_MIX_ROTH_CANDIDATES: [u16; 5] = [0, 25, 50, 75, 100];
 
 fn default_true() -> bool {
     true
@@ -42,10 +44,12 @@ pub enum JointOptimizationGoal {
     HighestOdds,
     #[default]
     Balanced,
+    TaxEfficiency,
+    EarlyRetirement,
     MaxLegacy,
 }
 
-/// Strategy lever identifier for incremental 3-row attribution.
+/// Strategy lever identifier for incremental leave-one-out attribution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -53,6 +57,7 @@ pub enum JointLeverId {
     SocialSecurity,
     RothConversion,
     Spia,
+    ContributionMix,
 }
 
 /// Input specification for [`super::optimize_joint_strategy`].
@@ -70,6 +75,16 @@ pub struct JointOptimizerInput {
     pub include_roth_conversion: bool,
     #[serde(default = "default_true")]
     pub include_spia: bool,
+    /// Enable the 4th lever sweeping workplace 401(k) Pre-Tax vs. Roth contribution share
+    /// with after-tax contribution parity (default `false` for backward compatibility).
+    #[serde(default)]
+    pub include_contribution_mix: bool,
+    #[serde(default)]
+    pub annual_workplace_401k_total: f64,
+    #[serde(default)]
+    pub annual_income_gross: f64,
+    #[serde(default)]
+    pub current_401k_roth_share_pct: f64,
     #[serde(default = "default_max_annuity_share", alias = "maxSpiaShare")]
     pub max_annuity_share: f64,
     #[serde(default = "default_true")]
@@ -147,7 +162,7 @@ pub struct JointOptimizerCandidate {
     pub deltas: JointOptimizerDeltas,
 }
 
-/// Incremental attribution row for one lever (`Social Security`, `Roth Ladder`, `Lifetime Annuity`).
+/// Incremental attribution row for one lever (`Social Security`, `Roth Ladder`, `Lifetime Annuity`, `401(k) Contribution Mix`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -190,6 +205,18 @@ pub struct JointOptimizerResult {
     pub lever_breakdown: Vec<JointLeverAttribution>,
     pub deltas: JointOptimizerDeltas,
     pub comparison_series: Vec<JointComparisonPoint>,
+    /// True when the top candidate separates from the runner-up by less than a practical hurdle.
+    #[serde(default)]
+    pub is_close_call: bool,
+    /// Relative score separation (%) between the #1 winner and #2 runner-up candidate.
+    #[serde(default)]
+    pub runner_up_gap_pct: f64,
+    /// Earliest retirement age reaching 90% full-lifecycle odds under the baseline plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub earliest_retirement_age_baseline: Option<u16>,
+    /// Earliest retirement age reaching 90% full-lifecycle odds under the optimal combined plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub earliest_retirement_age_optimal: Option<u16>,
 }
 
 fn check_bound(name: &'static str, val: f64, min: f64, max: f64) -> Result<(), EngineError> {
@@ -220,6 +247,24 @@ pub(super) fn validate_optimizer_input(input: &JointOptimizerInput) -> Result<()
         ));
     }
     check_bound("max_annuity_share", input.max_annuity_share, 0.0, 1.0)?;
+    check_bound(
+        "annual_workplace_401k_total",
+        input.annual_workplace_401k_total,
+        0.0,
+        500_000.0,
+    )?;
+    check_bound(
+        "annual_income_gross",
+        input.annual_income_gross,
+        0.0,
+        20_000_000.0,
+    )?;
+    check_bound(
+        "current_401k_roth_share_pct",
+        input.current_401k_roth_share_pct,
+        0.0,
+        100.0,
+    )?;
     check_bound(
         "primary_pia_monthly",
         input.primary_pia_monthly,

@@ -153,7 +153,15 @@ pub(crate) struct CouplesSpiaWasmRequest {
 
 impl CouplesSpiaWasmRequest {
     pub(crate) fn into_core(self) -> (CouplesSpiaInput, Option<MortalityAnchors>) {
-        let primary = self.primary.unwrap_or(self.flat_primary);
+        let primary = match self.primary {
+            Some(mut p) => {
+                if p.tax_config.is_none() {
+                    p.tax_config = self.flat_primary.tax_config;
+                }
+                p
+            }
+            None => self.flat_primary,
+        };
         let partner = self.partner.map(|mut p| {
             if let Some(sp) = self.survivor_pct {
                 p.survivor_pct = sp;
@@ -427,5 +435,143 @@ mod tests {
             serde_json::from_str(json).expect("JointOptimizerInput TS aliases must deserialize");
         assert!((req.max_annuity_share - 0.35).abs() < 1e-12);
         assert_eq!(req.simulations, Some(100));
+    }
+
+    #[test]
+    fn v1_1_camel_case_wire_contracts_round_trip_cleanly() {
+        // 1. list_state_tax_summaries camelCase fields
+        let states = decision_engine::tax::list_state_tax_summaries();
+        assert_eq!(states.len(), 51);
+        let states_json = serde_json::to_value(&states).expect("serialize states");
+        let mn = states_json
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["code"] == "MN")
+            .expect("MN present");
+        assert_eq!(mn["regime"], "progressive");
+        assert!(mn["topMarginalRate"].as_f64().unwrap() > 0.09);
+        assert!(mn["taxesSocialSecurityNote"].is_string());
+        assert!(mn["retirementIncomeNote"].is_string());
+
+        // 2. RetirementAgeSolverInput + Result exact camelCase fields
+        let retire_json = r#"{
+            "baseline": {
+                "currentInvestedAssets": 450000,
+                "currentAge": 34,
+                "targetRetirementAge": 56,
+                "lifeExpectancyAge": 92,
+                "monthlySavingsContribution": 4500,
+                "annualRetirementSpend": 90000,
+                "socialSecurityMonthlyEst": 2500,
+                "socialSecurityStartAge": 67,
+                "expectedRealReturnPct": 5.5,
+                "returnVolatilityPct": 12.0,
+                "safeWithdrawalRatePct": 4.0,
+                "annualIncomeGross": 240000,
+                "taxConfig": {
+                    "filingStatus": "mfj",
+                    "regimeMode": "progressive",
+                    "stateCode": "MN",
+                    "localTaxRate": 0.0
+                },
+                "adoptedStrategies": {
+                    "contributionMix": {
+                        "enabled": true,
+                        "roth401kSharePct": 50,
+                        "partnerRoth401kSharePct": 50
+                    }
+                }
+            },
+            "minAge": 52,
+            "maxAge": 58,
+            "simulations": 60,
+            "computeLevers": true
+        }"#;
+        let retire_req: decision_engine::RetirementAgeSolverInput =
+            serde_json::from_str(retire_json).expect("RetirementAgeSolverInput must deserialize");
+        assert_eq!(
+            retire_req.monte_carlo_base.annual_income_gross,
+            Some(240_000.0)
+        );
+        assert_eq!(
+            retire_req
+                .monte_carlo_base
+                .tax_config
+                .as_ref()
+                .unwrap()
+                .state_code,
+            Some(decision_engine::tax::StateCode::MN)
+        );
+        let retire_out =
+            decision_engine::solve_retirement_age(&retire_req).expect("solve_retirement_age");
+        let retire_val = serde_json::to_value(&retire_out).expect("serialize result");
+        assert!(retire_val["curve"][0]["retirementAge"].is_number());
+        assert!(retire_val["curve"][0]["calendarYear"].is_number());
+        assert!(retire_val["curve"][0]["pre59BridgeYearsRequired"].is_number());
+        assert!(retire_val["curve"][0]["pre59BridgeYearsFunded"].is_number());
+        assert!(retire_val["curve"][0]["medianLifetimeTax"].is_number());
+        assert!(retire_val["levers"]["extraSavings500MoYearsEarlier"].is_number());
+        assert!(retire_val["levers"]["lowerSpend10kYrYearsEarlier"].is_number());
+        assert!(retire_val["levers"]["guardrailsYearsEarlier"].is_number());
+
+        // 3. 5-goal JointOptimizerInput + ContributionMix + CouplesSpia + SS Lab taxConfig
+        let opt_json = r#"{
+            "monteCarloBase": {
+                "currentInvestedAssets": 450000,
+                "currentAge": 34,
+                "targetRetirementAge": 58,
+                "lifeExpectancyAge": 92,
+                "monthlySavingsContribution": 4500,
+                "annualRetirementSpend": 90000,
+                "socialSecurityMonthlyEst": 2500,
+                "socialSecurityStartAge": 67,
+                "expectedRealReturnPct": 5.5,
+                "returnVolatilityPct": 12.0,
+                "safeWithdrawalRatePct": 4.0
+            },
+            "goal": "early_retirement",
+            "includeContributionMix": true,
+            "annualWorkplace401kTotal": 46000,
+            "annualIncomeGross": 240000,
+            "current401kRothSharePct": 0,
+            "simulations": 60
+        }"#;
+        let opt_req: decision_engine::optimizer::JointOptimizerInput =
+            serde_json::from_str(opt_json).expect("v1.1 JointOptimizerInput must deserialize");
+        assert!(opt_req.include_contribution_mix);
+        assert_eq!(
+            opt_req.goal,
+            decision_engine::optimizer::JointOptimizationGoal::EarlyRetirement
+        );
+
+        let spia_nested_top_tax = r#"{
+            "primary": { "purchaseAge": 65, "traditionalBalance": 500000 },
+            "taxConfig": { "filingStatus": "single", "regimeMode": "progressive", "stateCode": "MN" }
+        }"#;
+        let spia_req: CouplesSpiaWasmRequest =
+            serde_json::from_str(spia_nested_top_tax).expect("nested SPIA + top taxConfig");
+        let (core_spia, _) = spia_req.into_core();
+        assert_eq!(
+            core_spia
+                .primary
+                .tax_config
+                .as_ref()
+                .and_then(|c| c.state_code),
+            Some(decision_engine::tax::StateCode::MN)
+        );
+
+        let ss_with_tax = r#"{
+            "primaryAge": 62,
+            "primaryPiaMonthly": 3000,
+            "primaryClaimAge": 67,
+            "taxConfig": { "filingStatus": "mfj", "regimeMode": "progressive", "stateCode": "MN" }
+        }"#;
+        let ss_req: EvaluateSsLabRequest =
+            serde_json::from_str(ss_with_tax).expect("SS lab with taxConfig");
+        assert_eq!(
+            ss_req.input.tax_config.as_ref().and_then(|c| c.state_code),
+            Some(decision_engine::tax::StateCode::MN)
+        );
     }
 }

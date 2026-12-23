@@ -212,10 +212,16 @@ pub fn evaluate_spia_couples(
 ) -> Result<CouplesSpiaResult, EngineError> {
     let default_anc = default_mortality_anchors();
     let anc = anchors.unwrap_or(&default_anc);
-    let primary = &input.primary;
-    primary.validate_interactive()?;
+    input.primary.validate_interactive()?;
 
     let active_partner = input.partner.as_ref().filter(|pt| pt.survivor_pct > 0.0);
+    let mut resolved_primary = input.primary.clone();
+    resolved_primary.marginal_tax_rate = input.primary.resolved_marginal_tax_rate(
+        active_partner.map(|pt| pt.age),
+        active_partner.map_or(0.0, |pt| pt.ss_annual_real),
+    );
+    let primary = &resolved_primary;
+
     let Some(partner) = active_partner else {
         // Clean single-life fallback
         let eval = evaluate_spia(primary, Some(anc), false)?;

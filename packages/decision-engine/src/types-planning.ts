@@ -10,6 +10,70 @@ export type ReturnModelMode = "block_bootstrap" | "parametric";
 
 export type WithdrawalStrategyMode = "fixed_real" | "guardrails";
 
+export type StateCode =
+  | "AL"
+  | "AK"
+  | "AZ"
+  | "AR"
+  | "CA"
+  | "CO"
+  | "CT"
+  | "DE"
+  | "DC"
+  | "FL"
+  | "GA"
+  | "HI"
+  | "ID"
+  | "IL"
+  | "IN"
+  | "IA"
+  | "KS"
+  | "KY"
+  | "LA"
+  | "ME"
+  | "MD"
+  | "MA"
+  | "MI"
+  | "MN"
+  | "MS"
+  | "MO"
+  | "MT"
+  | "NE"
+  | "NV"
+  | "NH"
+  | "NJ"
+  | "NM"
+  | "NY"
+  | "NC"
+  | "ND"
+  | "OH"
+  | "OK"
+  | "OR"
+  | "PA"
+  | "RI"
+  | "SC"
+  | "SD"
+  | "TN"
+  | "TX"
+  | "UT"
+  | "VT"
+  | "VA"
+  | "WA"
+  | "WV"
+  | "WI"
+  | "WY";
+
+export type StateTaxRegime = "none" | "flat" | "progressive";
+
+export interface StateTaxSummary {
+  readonly code: StateCode;
+  readonly name: string;
+  readonly regime: StateTaxRegime;
+  readonly topMarginalRate: number;
+  readonly taxesSocialSecurityNote: string;
+  readonly retirementIncomeNote: string;
+}
+
 export interface TaxConfig {
   readonly filingStatus?: FilingStatus;
   readonly regimeMode?: TaxRegimeMode;
@@ -17,6 +81,8 @@ export interface TaxConfig {
   readonly flatEffectiveRate?: number;
   readonly stateTaxRate?: number;
   readonly stateTaxesSocialSecurity?: boolean;
+  readonly stateCode?: StateCode | null;
+  readonly localTaxRate?: number;
   readonly includeNiit?: boolean;
   readonly enableNiit?: boolean;
   readonly includeIrmaa?: boolean;
@@ -62,10 +128,17 @@ export interface AdoptedRothConversionStrategy {
   readonly avoidIrmaaCliff: boolean;
 }
 
+export interface AdoptedContributionMixStrategy {
+  readonly enabled: boolean;
+  readonly roth401kSharePct: number;
+  readonly partnerRoth401kSharePct?: number | null;
+}
+
 export interface AdoptedStrategies {
   readonly spia?: AdoptedSpiaStrategy | null;
   readonly socialSecurity?: AdoptedSocialSecurityStrategy | null;
   readonly rothConversion?: AdoptedRothConversionStrategy | null;
+  readonly contributionMix?: AdoptedContributionMixStrategy | null;
 }
 
 export interface AnnualTaxInput {
@@ -79,6 +152,7 @@ export interface AnnualTaxInput {
   readonly partnerAge?: number | null;
   readonly irmaaLookbackMagi?: number | null;
   readonly priorMagiForIrmaa?: number | null;
+  readonly retirementOrdinaryIncome?: number | null;
 }
 
 export interface BracketHeadroom {
@@ -324,6 +398,7 @@ export interface MonteCarloInput {
   readonly annualPreTaxContribution?: number;
   readonly annualRothContribution?: number;
   readonly annualTaxableContribution?: number;
+  readonly annualIncomeGross?: number;
 }
 
 export interface FiWaterfall {
@@ -445,15 +520,76 @@ export interface BucketProjectionResult extends ProjectedBucketPercentiles {
   readonly targetAge: number;
 }
 
-export type JointOptimizationGoal = "highest_odds" | "balanced" | "max_legacy";
+export interface RetirementAgeSolverInputBase {
+  readonly minAge?: number | null;
+  readonly maxAge?: number | null;
+  readonly simulations?: number | null;
+  readonly includeOptimalComparison?: boolean;
+  readonly optimalStrategies?: AdoptedStrategies | null;
+  readonly computeLevers?: boolean;
+}
 
-export type JointLeverId = "social_security" | "roth_conversion" | "spia";
+export type RetirementAgeSolverInput =
+  | (RetirementAgeSolverInputBase & {
+      readonly monteCarloBase: MonteCarloInput;
+      readonly baseline?: never;
+    })
+  | (RetirementAgeSolverInputBase & {
+      readonly baseline: MonteCarloInput;
+      readonly monteCarloBase?: never;
+    });
+
+export interface RetirementAgePoint {
+  readonly retirementAge: number;
+  readonly calendarYear: number;
+  readonly successRatePct: number;
+  readonly medianAtRetirement: number;
+  readonly p10AtEnd: number;
+  readonly medianAtEnd: number;
+  readonly pre59BridgeYearsRequired: number;
+  readonly pre59BridgeYearsFunded: number;
+  readonly medianLifetimeTax: number;
+}
+
+export interface RetirementAgeLevers {
+  readonly extraSavings500MoYearsEarlier: number;
+  readonly lowerSpend10kYrYearsEarlier: number;
+  readonly guardrailsYearsEarlier: number;
+}
+
+export interface RetirementAgeSolverResult {
+  readonly curve: readonly RetirementAgePoint[];
+  readonly earliestAge85Pct: number | null;
+  readonly earliestAge90Pct: number | null;
+  readonly earliestAge95Pct: number | null;
+  readonly optimalCurve?: readonly RetirementAgePoint[] | null;
+  readonly optimalEarliestAge90Pct?: number | null;
+  readonly strategyYearsEarlier?: number | null;
+  readonly levers: RetirementAgeLevers;
+}
+
+export type JointOptimizationGoal =
+  | "highest_odds"
+  | "balanced"
+  | "tax_efficiency"
+  | "early_retirement"
+  | "max_legacy";
+
+export type JointLeverId =
+  | "social_security"
+  | "roth_conversion"
+  | "spia"
+  | "contribution_mix";
 
 export interface JointOptimizerInputBase {
   readonly goal?: JointOptimizationGoal;
   readonly includeSocialSecurity?: boolean;
   readonly includeRothConversion?: boolean;
   readonly includeSpia?: boolean;
+  readonly includeContributionMix?: boolean;
+  readonly annualWorkplace401kTotal?: number;
+  readonly annualIncomeGross?: number;
+  readonly current401kRothSharePct?: number;
   readonly maxAnnuityShare?: number;
   readonly maxSpiaShare?: number;
   readonly avoidIrmaaCliff?: boolean;
@@ -538,4 +674,8 @@ export interface JointOptimizerResult {
   readonly leverBreakdown: readonly JointLeverAttribution[];
   readonly deltas: JointOptimizerDeltas;
   readonly comparisonSeries: readonly JointComparisonPoint[];
+  readonly isCloseCall: boolean;
+  readonly runnerUpGapPct: number;
+  readonly earliestRetirementAgeBaseline?: number | null;
+  readonly earliestRetirementAgeOptimal?: number | null;
 }

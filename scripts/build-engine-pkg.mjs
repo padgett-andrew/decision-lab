@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency build, optimization, all-25-export Node smoke test, and orphan-tag
+ * Zero-dependency build, optimization, all-27-export Node smoke test, and orphan-tag
  * release staging script for `@apadgett/decision-engine` (workerd, Node 22/24, browser).
  *
  * Usage:
  *   node scripts/build-engine-pkg.mjs
  *   node scripts/build-engine-pkg.mjs --skip-cargo
- *   node scripts/build-engine-pkg.mjs --stage-release <dir> --version 1.0.0
+ *   node scripts/build-engine-pkg.mjs --stage-release <dir> --version 1.1.0
  */
 
 import assert from "node:assert/strict";
@@ -55,8 +55,10 @@ const EXPECTED_WASM_EXPORTS = [
   "ss_benefit_factor",
   "infer_pia_from_benefit",
   "compute_annual_tax",
+  "list_state_tax_schedules",
   "evaluate_roth_conversion_lab",
   "run_monte_carlo_retirement",
+  "solve_retirement_age",
   "project_pre_retirement_buckets",
   "compute_portfolio_historical_returns",
   "compute_historical_stats",
@@ -366,9 +368,16 @@ function smokeTestSocialSecurityAndTax(mod) {
 
   const tax = mod.computeAnnualTax(
     { ordinaryIncome: 85_000, longTermCapitalGains: 20_000, socialSecurityGross: 36_000, primaryAge: 67, partnerAge: 65 },
-    { filingStatus: "mfj", regimeMode: "progressive", stateTaxRate: 0.05, stateTaxesSocialSecurity: false }
+    { filingStatus: "mfj", regimeMode: "progressive", stateCode: "MN" }
   );
-  assert.ok(tax.totalTax > 0 && tax.taxableSs > 0 && tax.bracketHeadroom.length > 0);
+  assert.ok(tax.totalTax > 0 && tax.taxableSs > 0 && tax.stateTax > 0 && tax.bracketHeadroom.length > 0);
+
+  const stateList = mod.listStateTaxSchedules();
+  assert.equal(stateList.length, 51, "Expected 50 states + DC from listStateTaxSchedules()");
+  const mnSummary = stateList.find((s) => s.code === "MN");
+  assert.ok(mnSummary && mnSummary.regime === "progressive" && mnSummary.topMarginalRate > 0.09);
+  const txSummary = stateList.find((s) => s.code === "TX");
+  assert.ok(txSummary && txSummary.regime === "none" && txSummary.topMarginalRate === 0);
 
   const roth = mod.evaluateRothConversionLab({
     currentAge: 60,
@@ -392,7 +401,11 @@ function smokeTestSocialSecurityAndTax(mod) {
   assert.equal(roth.rmdStartAge, 75);
   assert.equal(roth.bracketSweep.length, 5);
   assert.ok(roth.schedule.length > 20 && roth.totalConverted > 0);
-  return { ssOptimal: `${ssLab.optimalPrimaryAge}/${ssLab.optimalPartnerAge}`, rothTaxSaved: roth.lifetimeTaxSaved };
+  return {
+    ssOptimal: `${ssLab.optimalPrimaryAge}/${ssLab.optimalPartnerAge}`,
+    rothTaxSaved: roth.lifetimeTaxSaved,
+    statesCount: stateList.length,
+  };
 }
 
 function smokeTestMonteCarloAndOptimizer(mod) {
@@ -426,6 +439,7 @@ function smokeTestMonteCarloAndOptimizer(mod) {
     annualPreTaxContribution: 28_000,
     annualRothContribution: 10_000,
     annualTaxableContribution: 4_000,
+    annualIncomeGross: 220_000,
     annualRetirementSpend: 95_000,
     socialSecurityMonthlyEst: 2_800,
     socialSecurityStartAge: 67,
@@ -439,7 +453,7 @@ function smokeTestMonteCarloAndOptimizer(mod) {
     simulations: 200,
     seed: 20261118,
     skipSensitivity: true,
-    taxConfig: { filingStatus: "mfj", regimeMode: "progressive", stateTaxRate: 0.04, primaryBirthYear: 1971 },
+    taxConfig: { filingStatus: "mfj", regimeMode: "progressive", stateCode: "MN", primaryBirthYear: 1971 },
   };
 
   const mc = mod.runMonteCarloRetirement({
@@ -470,6 +484,17 @@ function smokeTestMonteCarloAndOptimizer(mod) {
   assert.ok(mc.spiaSummary && mc.spiaSummary.premiumPaid > 0);
   assert.ok(mc.guardrails && mc.series.length === 38);
 
+  const retireRes = mod.solveRetirementAge({
+    baseline: mcBase,
+    minAge: 56,
+    maxAge: 66,
+    simulations: 100,
+    computeLevers: true,
+  });
+  assert.equal(retireRes.curve.length, 11);
+  assert.ok(retireRes.earliestAge90Pct !== null && retireRes.earliestAge90Pct >= 56);
+  assert.ok(Number.isFinite(retireRes.levers.extraSavings500MoYearsEarlier));
+
   const proj = mod.projectPreRetirementBuckets({
     currentAge: 55,
     targetAge: 62,
@@ -495,8 +520,14 @@ function smokeTestMonteCarloAndOptimizer(mod) {
     simulations: 100,
   });
   assert.equal(opt.leverBreakdown.length, 3);
+  assert.equal(typeof opt.isCloseCall, "boolean");
+  assert.ok(Number.isFinite(opt.runnerUpGapPct));
   assert.ok(opt.rankedCandidates.length >= 1 && opt.comparisonSeries.length > 10);
-  return { mcSuccess: mc.successRatePct, optSuccess: opt.optimal.successRatePct };
+  return {
+    mcSuccess: mc.successRatePct,
+    optSuccess: opt.optimal.successRatePct,
+    retire90: retireRes.earliestAge90Pct,
+  };
 }
 
 async function runNodeSmokeTest() {
@@ -510,7 +541,7 @@ async function runNodeSmokeTest() {
   const o = smokeTestMonteCarloAndOptimizer(mod);
 
   console.log(
-    `[smoke-test] PASS (all 25 WASM exports): v${m.version} | spia_opt=${(s.optShare * 100).toFixed(1)}% | ss_opt=${t.ssOptimal} | roth_saved=$${Math.round(t.rothTaxSaved)} | mc=${o.mcSuccess}% | joint_opt=${o.optSuccess}%`
+    `[smoke-test] PASS (all 27 WASM exports): v${m.version} | states=${t.statesCount} | spia_opt=${(s.optShare * 100).toFixed(1)}% | ss_opt=${t.ssOptimal} | roth_saved=$${Math.round(t.rothTaxSaved)} | retire90=${o.retire90} | mc=${o.mcSuccess}% | joint_opt=${o.optSuccess}%`
   );
 }
 

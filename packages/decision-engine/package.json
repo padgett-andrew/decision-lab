@@ -1,6 +1,6 @@
 {
   "name": "@apadgett/decision-engine",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Multi-runtime Rust/WASM quantitative financial decision engine (SPIA annuities, Social Security, Federal/State Tax & Roth conversions, 1928-2025 Monte Carlo & Guardrails, Joint Optimizer).",
   "type": "module",
   "sideEffects": false,
