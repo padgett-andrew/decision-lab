@@ -1,0 +1,77 @@
+name: Agent Router
+
+on:
+  issues:
+    types: [opened, labeled]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue-number:
+        description: Issue or pull request number to route
+        type: number
+        required: true
+      command:
+        description: Slash command to execute
+        type: choice
+        required: false
+        default: solve
+        options:
+          - solve
+          - spec
+          - fix
+      provider:
+        description: Headless agent provider
+        type: choice
+        required: false
+        default: auto
+        options:
+          - auto
+          - claude
+          - codex
+          - gemini
+      allow-automerge:
+        description: Allow auto-merge for eligible low-risk issues
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-router-caller-${{ github.event.issue.number || inputs.issue-number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  router:
+    name: Autonomous Agent Router
+    if: github.actor == 'padgett-andrew'
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: read
+    uses: padgett-andrew/workflows/.github/workflows/agent-router.yml@v2
+    with:
+      event-name: ${{ github.event_name == 'workflow_dispatch' && 'issue_comment' || github.event_name }}
+      event-action: ${{ github.event_name == 'workflow_dispatch' && 'created' || github.event.action }}
+      issue-number: ${{ github.event_name == 'workflow_dispatch' && inputs.issue-number || github.event.issue.number }}
+      issue-title: ${{ github.event.issue.title || '' }}
+      issue-body: ${{ github.event.issue.body || '' }}
+      issue-label: ${{ github.event.label.name || '' }}
+      is-pr-comment: ${{ (github.event_name == 'issue_comment' && github.event.issue.pull_request != null) || (github.event_name == 'workflow_dispatch' && inputs.command == 'fix') }}
+      comment-body: ${{ github.event_name == 'workflow_dispatch' && format('/{0} {1}{2}', inputs.command, inputs.provider, inputs.allow-automerge && ' --automerge' || '') || github.event.comment.body || '' }}
+      auto-triage: true
+      provider: ${{ github.event_name == 'workflow_dispatch' && inputs.provider || 'auto' }}
+      stack: "python"
+      install-command: "uv sync --frozen --dev"
+      verify-command: "make verify"
+      working-directory: "."
+      allow-automerge: ${{ github.event_name == 'workflow_dispatch' && inputs.allow-automerge || true }}
+      project-number: ${{ vars.PORTFOLIO_PROJECT_NUMBER }}
+    secrets:
+      AGENT_GH_TOKEN: ${{ secrets.AGENT_GH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
