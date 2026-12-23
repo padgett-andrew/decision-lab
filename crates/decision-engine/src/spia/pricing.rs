@@ -13,9 +13,10 @@ use crate::spia::tax_location::{
     build_portfolio_tax_context, SpiaContractTaxInput, HALF_YEAR, MAX_EMBEDDED_GAIN_SHARE,
     MAX_MARGINAL_TAX_RATE, MIN_EMBEDDED_GAIN_SHARE, MIN_MARGINAL_TAX_RATE, UNIT_PREMIUM,
 };
+use crate::tax::solver::{compute_annual_tax_core, AnnualTaxInput};
 use crate::types::{
     AccountBalances, AccountType, ColaMode, MortalityAnchors, MortalityBasis, Sex, SurvivalCurve,
-    ZERO_BAL_EPS,
+    TaxConfig, TaxRegimeMode, ZERO_BAL_EPS,
 };
 
 pub const MIN_WEALTH: f64 = 100_000.0;
@@ -64,6 +65,11 @@ pub struct SpiaParams {
     pub planning_age: u16,
     pub marginal_tax_rate: f64,
     pub embedded_gain_share: f64,
+    /// Optional full progressive federal + 2026 state tax configuration.
+    /// When `Some` with `TaxRegimeMode::Progressive`, SPIA tax evaluation computes the
+    /// effective federal + state marginal tax rate via `compute_annual_tax_core`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tax_config: Option<TaxConfig>,
 }
 
 impl Default for SpiaParams {
@@ -90,6 +96,7 @@ impl Default for SpiaParams {
             planning_age: 95,
             marginal_tax_rate: 0.22,
             embedded_gain_share: 0.40,
+            tax_config: None,
         }
     }
 }
@@ -126,6 +133,72 @@ impl SpiaParams {
             taxable_balance: bal.taxable,
             roth_balance: bal.roth,
             ..self.clone()
+        }
+    }
+
+    /// Resolves the effective marginal federal + state income tax rate on retirement ordinary
+    /// withdrawals/annuity payouts.
+    ///
+    /// When `self.tax_config` is `Some` with `TaxRegimeMode::Progressive`, computes the true
+    /// incremental federal + state (+ local) marginal rate via [`compute_annual_tax_core`] over a
+    /// `$10,000` retirement-distribution slice. Otherwise returns `self.marginal_tax_rate` verbatim.
+    #[must_use]
+    pub fn resolved_marginal_tax_rate(
+        &self,
+        partner_age: Option<u16>,
+        partner_ss_annual: f64,
+    ) -> f64 {
+        let Some(cfg) = self
+            .tax_config
+            .as_ref()
+            .filter(|c| c.regime_mode == TaxRegimeMode::Progressive)
+        else {
+            return self.marginal_tax_rate;
+        };
+        const MARGINAL_PROBE: f64 = 10_000.0;
+        let ss_gross = self.ss_annual_real.max(0.0) + partner_ss_annual.max(0.0);
+        let wealth = self.total_wealth().max(0.0);
+        let trad_share = if wealth > ZERO_BAL_EPS {
+            (self.traditional_balance / wealth).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let base_ordinary = (self.target_annual_spending.max(0.0) - ss_gross)
+            .max(wealth * 0.04 * trad_share)
+            .max(0.0);
+        let mut probe_cfg = cfg.clone();
+        probe_cfg.include_irmaa = false;
+        let t0 = compute_annual_tax_core(
+            &AnnualTaxInput {
+                ordinary_income: base_ordinary,
+                ltcg_income: 0.0,
+                ss_gross,
+                other_net_investment_income: 0.0,
+                primary_age: self.purchase_age,
+                partner_age,
+                irmaa_lookback_magi: None,
+                retirement_ordinary_income: None,
+            },
+            &probe_cfg,
+        );
+        let t1 = compute_annual_tax_core(
+            &AnnualTaxInput {
+                ordinary_income: base_ordinary + MARGINAL_PROBE,
+                ltcg_income: 0.0,
+                ss_gross,
+                other_net_investment_income: 0.0,
+                primary_age: self.purchase_age,
+                partner_age,
+                irmaa_lookback_magi: None,
+                retirement_ordinary_income: None,
+            },
+            &probe_cfg,
+        );
+        let eff = (t1.total_tax - t0.total_tax) / MARGINAL_PROBE;
+        if eff.is_finite() {
+            eff.clamp(0.0, 0.55)
+        } else {
+            self.marginal_tax_rate
         }
     }
 
@@ -201,11 +274,16 @@ impl SpiaParams {
             0.0,
             MAX_LTC_SHOCK_COST,
         )?;
+        let (mtr_min, mtr_max) = if self.tax_config.is_some() {
+            (0.0, 0.55)
+        } else {
+            (MIN_MARGINAL_TAX_RATE, MAX_MARGINAL_TAX_RATE)
+        };
         check_bound(
             "marginal_tax_rate",
             self.marginal_tax_rate,
-            MIN_MARGINAL_TAX_RATE,
-            MAX_MARGINAL_TAX_RATE,
+            mtr_min,
+            mtr_max,
         )?;
         check_bound(
             "embedded_gain_share",
@@ -520,9 +598,10 @@ pub fn price_spia_with_anchors(
         &curve_buyer,
         &unit_spia,
     );
+    let eff_marginal = params.resolved_marginal_tax_rate(None, 0.0);
     let tax_ctx = build_portfolio_tax_context(
         params.balances(),
-        params.marginal_tax_rate,
+        eff_marginal,
         params.embedded_gain_share,
         &contract,
         true,
@@ -551,7 +630,7 @@ pub fn price_spia_with_anchors(
         })
         .sum();
     let after_tax_mwr_general_pop = if primary == AccountType::TraditionalIra {
-        pv_after_tax_pop / (1.0 - params.marginal_tax_rate).max(ZERO_BAL_EPS)
+        pv_after_tax_pop / (1.0 - eff_marginal).max(ZERO_BAL_EPS)
     } else {
         pv_after_tax_pop
     };
@@ -607,7 +686,7 @@ pub fn price_spia_with_anchors(
         after_tax_mwr_general_pop,
         after_tax_breakeven_pv_age: after_tax_breakeven_pv_age(
             params.purchase_age,
-            params.marginal_tax_rate,
+            eff_marginal,
             params.real_rate,
             primary,
             &unit_spia,

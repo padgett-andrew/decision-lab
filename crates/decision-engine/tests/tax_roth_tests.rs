@@ -1157,6 +1157,7 @@ fn withdrawal_solver_batch_smoke_100k_path_years_zero_nan() {
             primary_age: 70,
             partner_age: None,
             irmaa_lookback_magi: Some(f64::NAN),
+            ..AnnualTaxInput::default()
         },
         &cfg,
     );

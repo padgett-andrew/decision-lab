@@ -81,6 +81,7 @@ fn parse_py_params(v: &Value) -> SpiaParams {
         planning_age: v["planning_age"].as_u64().unwrap() as u16,
         marginal_tax_rate: v["marginal_tax_rate"].as_f64().unwrap(),
         embedded_gain_share: v["embedded_gain_share"].as_f64().unwrap(),
+        tax_config: None,
     }
 }
 

@@ -9,6 +9,7 @@ use crate::tax::rmd_irmaa::{
     headroom_before_next_irmaa_cliff, irmaa_tier_for_magi, medicare_covered_persons,
 };
 use crate::tax::ss_tax::compute_taxable_social_security;
+use crate::tax::state_taxes::{compute_state_tax_detailed, StateTaxEvalInput};
 use crate::types::{TaxConfig, TaxRegimeMode, ZERO_BAL_EPS};
 
 pub use crate::tax::solver_types::{
@@ -94,9 +95,65 @@ pub fn compute_annual_tax_core(input: &AnnualTaxInput, config: &TaxConfig) -> An
     let niit_tax = compute_niit(magi, nii, config);
     let federal_total_tax = fed_ord_tax + fed_ltcg_tax + niit_tax;
 
-    let state_gross = other_magi + ss_res.state_taxable_ss;
-    let state_taxable_income = (state_gross - std_ded).max(0.0);
-    let state_tax = compute_state_tax(state_taxable_income, config);
+    let local_rate = clean_non_neg(config.local_tax_rate).min(0.20);
+    let (state_taxable_income, state_tax, state_marginal_on_ord) =
+        if let Some(state_code) = config.state_code {
+            let (ret_ord, next_is_ret) = match input.retirement_ordinary_income {
+                None => (ord, true),
+                Some(r) => {
+                    let cleaned = clean_non_neg(r).min(ord);
+                    (cleaned, ord > ZERO_BAL_EPS && cleaned >= ord - ZERO_BAL_EPS)
+                }
+            };
+            let st = compute_state_tax_detailed(&StateTaxEvalInput {
+                state_code,
+                filing_status: config.filing_status,
+                ordinary_income: ord,
+                retirement_ordinary_income: ret_ord,
+                ltcg_income: ltcg,
+                ss_gross,
+                federal_taxable_ss: ss_res.taxable_ss,
+                federal_agi: magi,
+                primary_age: input.primary_age,
+                partner_age: input.partner_age,
+                local_tax_rate: local_rate,
+                next_dollar_is_retirement: Some(next_is_ret),
+            });
+            let st_marg = st.marginal_ordinary_rate
+                + ss_res.torpedo_marginal_inclusion
+                    * (st.ss_marginal_tax_rate + st.agi_phaseout_marginal_rate);
+            (
+                st.state_taxable_income,
+                st.total_state_and_local_tax,
+                st_marg,
+            )
+        } else {
+            let state_gross = other_magi + ss_res.state_taxable_ss;
+            let state_taxable = (state_gross - std_ded).max(0.0);
+            let base_state_tax = compute_state_tax(state_taxable, config);
+            let st_tax = if local_rate > 0.0 {
+                base_state_tax + state_taxable * local_rate
+            } else {
+                base_state_tax
+            };
+            let base_rate = if config.state_tax_rate.is_finite() {
+                config.state_tax_rate.clamp(0.0, 0.50)
+            } else {
+                0.0
+            };
+            let combined_rate = base_rate + local_rate;
+            let st_marg = if state_gross > std_ded {
+                combined_rate
+                    * if config.state_taxes_social_security {
+                        1.0 + ss_res.torpedo_marginal_inclusion
+                    } else {
+                        1.0
+                    }
+            } else {
+                0.0
+            };
+            (state_taxable, st_tax, st_marg)
+        };
 
     let covered = medicare_covered_persons(input.primary_age, input.partner_age);
     let (irmaa_surcharge, irmaa_tier) = if config.include_irmaa && covered > 0 {
@@ -118,29 +175,15 @@ pub fn compute_annual_tax_core(input: &AnnualTaxInput, config: &TaxConfig) -> An
     };
 
     // Next-dollar effective marginal rate on ordinary income (accounting for standard deduction,
-    // Social Security 50%/85% torpedo amplification, and optional state tax).
+    // Social Security 50%/85% torpedo amplification, and progressive/flat state + local tax).
     let next_fed_rate =
         if gross_ordinary_with_ss + (1.0 + ss_res.torpedo_marginal_inclusion) > std_ded {
             next_dollar_ordinary_rate(taxable_ordinary, config)
         } else {
             0.0
         };
-    let state_rate = if config.state_tax_rate.is_finite() {
-        config.state_tax_rate.clamp(0.0, 0.50)
-    } else {
-        0.0
-    };
-    let state_mult = if state_gross > std_ded {
-        if config.state_taxes_social_security {
-            1.0 + ss_res.torpedo_marginal_inclusion
-        } else {
-            1.0
-        }
-    } else {
-        0.0
-    };
     let effective_marginal_rate = (next_fed_rate * (1.0 + ss_res.torpedo_marginal_inclusion)
-        + state_rate * state_mult)
+        + state_marginal_on_ord)
         .clamp(0.0, 0.99);
 
     AnnualTaxCore {

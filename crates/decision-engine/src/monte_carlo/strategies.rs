@@ -399,6 +399,7 @@ fn execute_progressive_roth_conversion(
                 primary_age: age,
                 partner_age,
                 irmaa_lookback_magi: lookback_magi,
+                retirement_ordinary_income: None,
             },
             cfg,
         );
@@ -425,6 +426,7 @@ fn execute_progressive_roth_conversion(
                             primary_age: age,
                             partner_age,
                             irmaa_lookback_magi: lookback_magi,
+                            retirement_ordinary_income: None,
                         },
                         cfg,
                     );

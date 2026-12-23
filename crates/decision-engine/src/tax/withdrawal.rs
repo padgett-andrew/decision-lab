@@ -10,6 +10,10 @@ use crate::tax::brackets::{
 use crate::tax::rmd_irmaa::{irmaa_tier_for_magi, medicare_covered_persons};
 use crate::tax::solver::{AnnualTaxCore, AnnualWithdrawalResult, WithdrawalSolveRequest};
 use crate::tax::ss_tax::{ss_thresholds, SS_TIER1_RATE, SS_TIER2_RATE};
+use crate::tax::state_taxes::{
+    compute_state_tax_detailed_with_schedule, get_state_tax_schedule, StateTaxEvalInput,
+    StateTaxSchedule,
+};
 use crate::types::{AccountBalances, FilingStatus, TaxConfig, TaxRegimeMode, ZERO_BAL_EPS};
 
 const SOLVER_TOL_DOLLARS: f64 = 0.01;
@@ -30,6 +34,10 @@ struct FastTaxCtx {
     flat_rate: f64,
     include_niit: bool,
     state_taxes_ss: bool,
+    state_schedule: Option<&'static StateTaxSchedule>,
+    local_tax_rate: f64,
+    primary_age: u16,
+    partner_age: Option<u16>,
     ord_uppers: [f64; 7],
     ord_rates: [f64; 7],
     ltcg_uppers: [f64; 3],
@@ -60,10 +68,16 @@ impl FastTaxCtx {
         } else {
             0.0
         };
+        let local_tax_rate = clean_non_neg(config.local_tax_rate).min(0.20);
         let state_rate = if config.state_tax_rate.is_finite() {
             config.state_tax_rate.clamp(0.0, 0.50)
         } else {
             0.0
+        };
+        let state_schedule = if is_flat {
+            None
+        } else {
+            config.state_code.map(get_state_tax_schedule)
         };
         let mult = if config.tax_hike_multiplier.is_finite() && config.tax_hike_multiplier >= 0.0 {
             config.tax_hike_multiplier
@@ -116,6 +130,10 @@ impl FastTaxCtx {
             flat_rate,
             include_niit: config.include_niit,
             state_taxes_ss: config.state_taxes_social_security,
+            state_schedule,
+            local_tax_rate,
+            primary_age: req.age,
+            partner_age: req.partner_age,
             ord_uppers,
             ord_rates,
             ltcg_uppers,
@@ -212,6 +230,65 @@ impl FastTaxCtx {
     }
 
     #[inline(always)]
+    fn eval_state(
+        &self,
+        ord: f64,
+        ltcg: f64,
+        taxable_ss: f64,
+        magi: f64,
+        torpedo: f64,
+        strict_above_ded: bool,
+    ) -> (f64, f64, f64, f64) {
+        if let Some(sched) = self.state_schedule {
+            let st = compute_state_tax_detailed_with_schedule(
+                sched,
+                &StateTaxEvalInput {
+                    state_code: sched.code,
+                    filing_status: self.filing_status,
+                    ordinary_income: ord,
+                    retirement_ordinary_income: ord,
+                    ltcg_income: ltcg,
+                    ss_gross: self.ss_gross,
+                    federal_taxable_ss: taxable_ss,
+                    federal_agi: magi,
+                    primary_age: self.primary_age,
+                    partner_age: self.partner_age,
+                    local_tax_rate: self.local_tax_rate,
+                    next_dollar_is_retirement: Some(true),
+                },
+            );
+            let torpedo_extra = torpedo * (st.ss_marginal_tax_rate + st.agi_phaseout_marginal_rate);
+            return (
+                st.state_taxable_income,
+                st.total_state_and_local_tax,
+                st.marginal_ordinary_rate + torpedo_extra,
+                st.marginal_ltcg_rate + torpedo_extra,
+            );
+        }
+        let other_magi = ord + ltcg;
+        let state_gross = other_magi + if self.state_taxes_ss { taxable_ss } else { 0.0 };
+        let state_taxable = (state_gross - self.std_ded).max(0.0);
+        let combined_rate = self.state_rate + self.local_tax_rate;
+        let state_tax = state_taxable * combined_rate;
+        let above = if strict_above_ded {
+            state_gross > self.std_ded
+        } else {
+            state_gross >= self.std_ded
+        };
+        let st_m = if above {
+            combined_rate
+                * if self.state_taxes_ss {
+                    1.0 + torpedo
+                } else {
+                    1.0
+                }
+        } else {
+            0.0
+        };
+        (state_taxable, state_tax, st_m, st_m)
+    }
+
+    #[inline(always)]
     fn eval_net_and_slope(&self, x: f64, in_trad_phase: bool) -> (f64, f64) {
         let w_tax = x.min(self.cap_taxable);
         let rem1 = (x - w_tax).max(0.0);
@@ -246,8 +323,8 @@ impl FastTaxCtx {
         } else {
             0.0
         };
-        let state_gross = other_magi + if self.state_taxes_ss { taxable_ss } else { 0.0 };
-        let state_tax = (state_gross - self.std_ded).max(0.0) * self.state_rate;
+        let (_, state_tax, st_marg_ord, st_marg_ltcg) =
+            self.eval_state(ord, ltcg, taxable_ss, magi, torpedo, false);
         let irmaa = match self.fixed_irmaa {
             Some((s, _)) => s,
             None => {
@@ -256,16 +333,6 @@ impl FastTaxCtx {
             }
         };
 
-        let st_mult = if state_gross >= self.std_ded {
-            self.state_rate
-                * if self.state_taxes_ss {
-                    1.0 + torpedo
-                } else {
-                    1.0
-                }
-        } else {
-            0.0
-        };
         let d_tax = if in_trad_phase {
             let niit_d = if self.include_niit
                 && ltcg > 0.0
@@ -276,7 +343,7 @@ impl FastTaxCtx {
             } else {
                 0.0
             };
-            next_ord * (1.0 + torpedo) + st_mult + niit_d
+            next_ord * (1.0 + torpedo) + st_marg_ord + niit_d
         } else if self.gain_share > 0.0 {
             let ltcg_d = if ltcg > unused_ded { next_ltcg } else { 0.0 };
             let niit_d = if self.include_niit && magi > self.niit_thresh {
@@ -284,7 +351,7 @@ impl FastTaxCtx {
             } else {
                 0.0
             };
-            self.gain_share * (ltcg_d + torpedo * next_ord + niit_d + st_mult)
+            self.gain_share * (ltcg_d + torpedo * next_ord + niit_d + st_marg_ltcg)
         } else {
             0.0
         };
@@ -351,9 +418,8 @@ impl FastTaxCtx {
                 0.0
             };
             let fed_total = fed_ord + fed_ltcg + niit;
-            let state_gross = other_magi + if self.state_taxes_ss { taxable_ss } else { 0.0 };
-            let state_taxable = (state_gross - self.std_ded).max(0.0);
-            let state_tax = state_taxable * self.state_rate;
+            let (state_taxable, state_tax, st_m, _) =
+                self.eval_state(ord, ltcg, taxable_ss, magi, torpedo, true);
             let (irmaa, irmaa_tier) = match self.fixed_irmaa {
                 Some(pair) => pair,
                 None => {
@@ -365,16 +431,6 @@ impl FastTaxCtx {
                 }
             };
             let total_tax = fed_total + state_tax + irmaa;
-            let st_m = if state_gross > self.std_ded {
-                self.state_rate
-                    * if self.state_taxes_ss {
-                        1.0 + torpedo
-                    } else {
-                        1.0
-                    }
-            } else {
-                0.0
-            };
             AnnualTaxCore {
                 gross_income,
                 magi,

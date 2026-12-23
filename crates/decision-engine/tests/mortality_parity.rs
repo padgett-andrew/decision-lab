@@ -405,6 +405,7 @@ fn serde_wire_contracts_match_cross_repo_conventions() {
             pay_tax_from_taxable: true,
             avoid_irmaa_cliff: true,
         }),
+        contribution_mix: None,
     };
     let json = serde_json::to_value(&adopted).unwrap();
     assert_eq!(json["spia"]["purchaseAge"], 65);

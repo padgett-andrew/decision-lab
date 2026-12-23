@@ -1,7 +1,7 @@
 OUT_DIR ?= exports
 APADGETT_DIR ?= ../apadgett-com
 
-.PHONY: setup list export-schemas sync-apadgett-schemas sync-apadgett-nfl sync-apadgett-screening sync-apadgett-spia sync-apadgett nfl-ingest nfl-metar nfl-fit nfl-export nfl-all screening-export spia-export build-engine-pkg test lint format-check typecheck import-lint check-sizes rust-fmt-check rust-clippy rust-test rust-wasm-check rust-verify python-verify verify verify-fast check
+.PHONY: setup list export-schemas sync-apadgett-schemas sync-apadgett-nfl sync-apadgett-screening sync-apadgett-spia sync-apadgett nfl-ingest nfl-metar nfl-fit nfl-export nfl-all screening-export spia-export refresh-state-taxes build-engine-pkg test lint format-check typecheck import-lint check-sizes rust-fmt-check rust-clippy rust-test rust-wasm-check rust-verify python-verify verify verify-fast check
 
 setup:
 	uv sync
@@ -35,6 +35,9 @@ screening-export:
 
 spia-export:
 	cargo run -p decision-engine-cli -- spia-export --out $(OUT_DIR)/decision-lab-spia.json
+
+refresh-state-taxes:
+	uv run python scripts/refresh_state_taxes.py $(REFRESH_STATE_TAX_ARGS)
 
 sync-apadgett-nfl:
 	uv run decision-lab nfl export --out $(APADGETT_DIR)/src/data/decision-lab-nfl.json

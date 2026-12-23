@@ -8,7 +8,7 @@
 mod requests;
 
 use decision_engine::monte_carlo::{
-    self, GuardrailYearInput, HistoricalPortfolioWeights, MonteCarloInput,
+    self, GuardrailYearInput, HistoricalPortfolioWeights, MonteCarloInput, RetirementAgeSolverInput,
 };
 use decision_engine::mortality::{
     annual_qx_at_age, annual_qx_at_age_with_anchors, default_mortality_anchors,
@@ -285,6 +285,12 @@ pub fn compute_annual_tax(input: JsValue) -> Result<JsValue, JsValue> {
     to_js_value(&out)
 }
 
+/// Return 2026 progressive/flat state income tax summaries for all 50 U.S. states and D.C.
+#[wasm_bindgen]
+pub fn list_state_tax_schedules() -> Result<JsValue, JsValue> {
+    to_js_value(&tax::list_state_tax_summaries())
+}
+
 /// Evaluate multi-year Roth conversion ladder, bracket sweep (`0/12/22/24/32%`), RMD drop,
 /// Medicare IRMAA cliff avoidance, and age-90 after-tax wealth delta.
 #[wasm_bindgen]
@@ -295,7 +301,7 @@ pub fn evaluate_roth_conversion_lab(input: JsValue) -> Result<JsValue, JsValue> 
 }
 
 // ---------------------------------------------------------------------------
-// Retirement Monte Carlo, Historical Returns & Guyton-Klinger Guardrails
+// Retirement Monte Carlo, Retirement-Age Solver, Historical Returns & Guardrails
 // ---------------------------------------------------------------------------
 
 /// Run multi-bucket retirement & FI Monte Carlo simulation (1928–2025 block bootstrap
@@ -304,6 +310,15 @@ pub fn evaluate_roth_conversion_lab(input: JsValue) -> Result<JsValue, JsValue> 
 pub fn run_monte_carlo_retirement(input: JsValue) -> Result<JsValue, JsValue> {
     let req: MonteCarloInput = from_js_value(input)?;
     let out = monte_carlo::run_monte_carlo_retirement(&req);
+    to_js_value(&out)
+}
+
+/// Solve "When Could We Retire?" across candidate retirement ages using paired-CRN
+/// full-lifecycle Monte Carlo simulations, pre-59.5 bridge coverage, and planning levers.
+#[wasm_bindgen]
+pub fn solve_retirement_age(input: JsValue) -> Result<JsValue, JsValue> {
+    let req: RetirementAgeSolverInput = from_js_value(input)?;
+    let out = monte_carlo::solve_retirement_age(&req).map_err(to_js_error)?;
     to_js_value(&out)
 }
 
@@ -344,11 +359,11 @@ pub fn evaluate_guyton_klinger_year(input: JsValue) -> Result<JsValue, JsValue> 
 }
 
 // ---------------------------------------------------------------------------
-// Joint Multi-Lever Stochastic Optimizer (SS x Roth x SPIA)
+// Joint Multi-Lever Stochastic Optimizer (SS x Roth x SPIA x 401(k) Mix)
 // ---------------------------------------------------------------------------
 
-/// Optimize Social Security claiming ages, Roth conversion bracket cap, and lifetime annuity
-/// share jointly across paired Common Random Numbers (CRN) Monte Carlo paths.
+/// Optimize Social Security claiming ages, Roth conversion bracket cap, lifetime annuity
+/// share, and optional 401(k) contribution mix jointly across paired CRN Monte Carlo paths.
 #[wasm_bindgen]
 pub fn optimize_joint_strategy(input: JsValue) -> Result<JsValue, JsValue> {
     let req: JointOptimizerInput = from_js_value(input)?;

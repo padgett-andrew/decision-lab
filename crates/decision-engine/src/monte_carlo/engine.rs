@@ -5,9 +5,10 @@
 
 use crate::tax::brackets::adjusted_ltcg_rate;
 use crate::tax::rmd_irmaa::{rmd_start_age, IrmaaLookbackBuffer};
+use crate::tax::state_taxes::{compute_state_tax_detailed, StateTaxEvalInput};
 use crate::types::{
-    AccountBalances, AdoptedSpiaStrategy, FilingStatus, ReturnModelMode, Sex, TaxConfig,
-    TaxRegimeMode, WithdrawalStrategyMode, ZERO_BAL_EPS,
+    AccountBalances, AdoptedSpiaStrategy, AdoptedStrategies, FilingStatus, FundingOrder,
+    ReturnModelMode, Sex, TaxConfig, TaxRegimeMode, WithdrawalStrategyMode, ZERO_BAL_EPS,
 };
 
 use super::guardrails::{
@@ -443,6 +444,8 @@ fn resolve_tax_config(
         flat_effective_rate: effective_tax_rate,
         state_tax_rate: 0.0,
         state_taxes_social_security: false,
+        state_code: None,
+        local_tax_rate: 0.0,
         include_niit: true,
         include_irmaa: true,
         include_rmd: true,
@@ -460,6 +463,97 @@ fn resolve_tax_config(
         resolved_cfg.flat_effective_rate = effective_tax_rate;
     }
     (tax_mode, effective_tax_rate, resolved_cfg)
+}
+
+/// Adjusts retirement-anchored adopted SPIA and Roth conversion ages when shifting
+/// `target_retirement_age` from `base_ret_age` to `new_ret_age`.
+///
+/// - An enabled SPIA whose `purchase_age` was anchored to `base_ret_age` or falls before
+///   `new_ret_age` is clamped to `>= new_ret_age` so retiring later never triggers an annuity
+///   purchase during working years (while deferrals like age 65 stay intact when retiring early).
+/// - An enabled Roth conversion ladder whose `start_age` matched `base_ret_age` shifts with
+///   retirement (opening early-retirement gap years when retiring earlier, and avoiding working-year
+///   conversions when retiring later); any `start_age < new_ret_age` is clamped to `new_ret_age`,
+///   and the ladder is disabled if `new_start > end_age`.
+pub(crate) fn shift_adopted_strategies_for_retire_age(
+    adopted: &mut AdoptedStrategies,
+    base_ret_age: u16,
+    new_ret_age: u16,
+) {
+    if let Some(sp) = adopted.spia.as_mut() {
+        if sp.enabled && (sp.purchase_age == base_ret_age || sp.purchase_age < new_ret_age) {
+            sp.purchase_age = sp.purchase_age.max(new_ret_age);
+        }
+    }
+    if let Some(rc) = adopted.roth_conversion.as_mut() {
+        if rc.enabled {
+            let new_start = if rc.start_age == base_ret_age {
+                new_ret_age
+            } else {
+                rc.start_age.max(new_ret_age)
+            };
+            if new_start > rc.end_age {
+                rc.enabled = false;
+            } else {
+                rc.start_age = new_start;
+            }
+        }
+    }
+}
+
+/// Computes the effective upfront state + local capital-gains tax rate on Taxable-funded SPIA
+/// purchases. Uses 2026 state LTCG schedules via [`compute_state_tax_detailed`] when
+/// `tax_cfg.state_code` is set, falling back to `state_tax_rate + local_tax_rate` when `None`.
+fn resolve_spia_upfront_state_ltcg_rate(
+    tax_cfg: &TaxConfig,
+    bal: &AccountBalances,
+    sp: &AdoptedSpiaStrategy,
+    gain_share: f64,
+    primary_age: u16,
+    partner_age: Option<u16>,
+) -> f64 {
+    let local_rate = if tax_cfg.local_tax_rate.is_finite() {
+        tax_cfg.local_tax_rate.clamp(0.0, 0.20)
+    } else {
+        0.0
+    };
+    let Some(code) = tax_cfg.state_code else {
+        let flat_state = if tax_cfg.state_tax_rate.is_finite() {
+            tax_cfg.state_tax_rate.clamp(0.0, 0.20)
+        } else {
+            0.0
+        };
+        return (flat_state + local_rate).clamp(0.0, 0.20);
+    };
+    if bal.taxable <= ZERO_BAL_EPS {
+        return 0.0;
+    }
+    let target_gross = bal.total().max(0.0) * sp.annuity_share.clamp(0.0, 1.0);
+    let funded_taxable = match sp.funding_order {
+        FundingOrder::TaxableFirst => target_gross.min(bal.taxable),
+        FundingOrder::Optimal | FundingOrder::TradFirst => {
+            (target_gross - bal.traditional).max(0.0).min(bal.taxable)
+        }
+    };
+    let realized_gain = funded_taxable * gain_share.clamp(0.0, 1.0);
+    if realized_gain <= ZERO_BAL_EPS {
+        return 0.0;
+    }
+    let res = compute_state_tax_detailed(&StateTaxEvalInput {
+        state_code: code,
+        filing_status: tax_cfg.filing_status,
+        ordinary_income: 0.0,
+        retirement_ordinary_income: 0.0,
+        ltcg_income: realized_gain,
+        ss_gross: 0.0,
+        federal_taxable_ss: 0.0,
+        federal_agi: realized_gain,
+        primary_age,
+        partner_age,
+        local_tax_rate: local_rate,
+        next_dollar_is_retirement: Some(false),
+    });
+    (res.total_state_and_local_tax / realized_gain).clamp(0.0, 0.20)
 }
 
 fn sample_year_returns(
@@ -955,6 +1049,13 @@ pub fn run_monte_carlo_retirement_with_hooks(
     let mut taxable = vec![init_buckets.taxable; sims];
     let mut pre_tax = vec![init_buckets.traditional; sims];
     let mut roth = vec![init_buckets.roth; sims];
+    let initial_gain_share = if tax_cfg.embedded_gain_share.is_finite() {
+        tax_cfg.embedded_gain_share.clamp(0.0, 1.0)
+    } else {
+        0.40
+    };
+    let mut taxable_basis = vec![init_buckets.taxable * (1.0 - initial_gain_share); sims];
+    let mut path_gain_share = vec![initial_gain_share; sims];
 
     let mut bootstrap = if return_model == ReturnModelMode::BlockBootstrap {
         let weights = input.portfolio_weights.unwrap_or_else(|| {
@@ -1085,21 +1186,39 @@ pub fn run_monte_carlo_retirement_with_hooks(
             if prev_age == i32::from(exec_age) {
                 spia_executed = true;
                 spia_purchased_this_year = true;
-                let gain_share = tax_cfg.embedded_gain_share.clamp(0.0, 1.0);
+                let partner_exec_age =
+                    if has_partner && (i32::from(exec_age) + partner_age_diff) <= end_age {
+                        Some((i32::from(exec_age) + partner_age_diff).max(0) as u16)
+                    } else {
+                        None
+                    };
                 for s in 0..sims {
+                    let gain_share = path_gain_share[s];
+                    let t_before = taxable[s];
                     let mut bal = AccountBalances {
                         traditional: pre_tax[s],
-                        taxable: taxable[s],
+                        taxable: t_before,
                         roth: roth[s],
                     };
+                    let eff_state_ltcg = resolve_spia_upfront_state_ltcg_rate(
+                        &tax_cfg,
+                        &bal,
+                        sp,
+                        gain_share,
+                        exec_age,
+                        partner_exec_age,
+                    );
                     let contract = ActiveSpiaContract::execute_purchase(
                         &mut bal,
                         sp,
                         quote,
-                        tax_cfg.embedded_gain_share,
+                        gain_share,
                         fed_ltcg,
-                        tax_cfg.state_tax_rate,
+                        eff_state_ltcg,
                     );
+                    if t_before > ZERO_BAL_EPS && bal.taxable < t_before {
+                        taxable_basis[s] *= (bal.taxable / t_before).clamp(0.0, 1.0);
+                    }
                     taxable[s] = bal.taxable;
                     pre_tax[s] = bal.traditional;
                     roth[s] = bal.roth;
@@ -1137,6 +1256,7 @@ pub fn run_monte_carlo_retirement_with_hooks(
             Some(grid) => &mut grid[y],
             None => &mut cur_row,
         };
+        let mut path_tax_cfg = tax_cfg.clone();
 
         for s in 0..sims {
             let real_return = return_buf[s];
@@ -1243,6 +1363,7 @@ pub fn run_monte_carlo_retirement_with_hooks(
                     annual_spend
                 };
 
+                path_tax_cfg.embedded_gain_share = path_gain_share[s];
                 let req = AnnualTaxYearRequest {
                     primary_age: age.max(0) as u16,
                     partner_age: p_age_opt,
@@ -1260,7 +1381,7 @@ pub fn run_monte_carlo_retirement_with_hooks(
                     is_retired: true,
                     roth_conversion: active_rc,
                     irmaa_lookback_magi: lookback,
-                    tax_config: &tax_cfg,
+                    tax_config: &path_tax_cfg,
                 };
                 let out = solver.solve_year(&req);
                 t = out.balances.taxable;
@@ -1269,8 +1390,10 @@ pub fn run_monte_carlo_retirement_with_hooks(
                 tax_tracker.record(s, &out);
                 irmaa_buffers[s].record_year(out.magi + extra_magi);
             } else {
-                // Accumulation year (`age <= ret_age`)
+                // Accumulation year (`age <= ret_age`): track taxable cost basis dynamically
+                // so retirement starts with realistic embedded unrealized capital gains.
                 let mut outflow_need = 0.0;
+                let mut taxable_added = 0.0;
                 match contrib_mode {
                     ContributionMode::Proportional {
                         share_taxable,
@@ -1279,7 +1402,9 @@ pub fn run_monte_carlo_retirement_with_hooks(
                     } => {
                         let net_add = annual_contrib + ev_delta;
                         if net_add >= 0.0 {
-                            t += net_add * share_taxable;
+                            let add_tx = net_add * share_taxable;
+                            t += add_tx;
+                            taxable_added += add_tx;
                             pt += net_add * share_pre_tax;
                             rt += net_add * share_roth;
                         } else {
@@ -1294,18 +1419,28 @@ pub fn run_monte_carlo_retirement_with_hooks(
                         pt += c_pt;
                         rt += c_rt;
                         t += c_tx;
+                        taxable_added += c_tx;
                         if ev_delta >= 0.0 {
                             t += ev_delta;
+                            taxable_added += ev_delta;
                         } else {
                             outflow_need = -ev_delta;
                         }
                     }
                 }
+                taxable_basis[s] += taxable_added;
                 let needs_rmd = rmd_due && prev_pt > ZERO_BAL_EPS;
                 if outflow_need > 0.0 || active_rc.is_some() || needs_rmd {
                     if spia_free > 0.0 {
                         t += spia_free;
+                        taxable_basis[s] += spia_free;
                     }
+                    let t_before = t;
+                    path_tax_cfg.embedded_gain_share = if t_before > ZERO_BAL_EPS {
+                        ((t_before - taxable_basis[s]) / t_before).clamp(0.0, 0.90)
+                    } else {
+                        initial_gain_share
+                    };
                     let req = AnnualTaxYearRequest {
                         primary_age: age.max(0) as u16,
                         partner_age: p_age_opt,
@@ -1323,20 +1458,34 @@ pub fn run_monte_carlo_retirement_with_hooks(
                         is_retired: false,
                         roth_conversion: active_rc,
                         irmaa_lookback_magi: lookback,
-                        tax_config: &tax_cfg,
+                        tax_config: &path_tax_cfg,
                     };
                     let out = solver.solve_year(&req);
                     t = out.balances.taxable;
                     pt = out.balances.traditional;
                     rt = out.balances.roth;
+                    if t_before > ZERO_BAL_EPS && t < t_before {
+                        taxable_basis[s] *= (t / t_before).clamp(0.0, 1.0);
+                    } else if t > t_before {
+                        taxable_basis[s] += t - t_before;
+                    }
                     tax_tracker.record(s, &out);
                     irmaa_buffers[s].record_year(out.magi + extra_magi);
                 } else {
                     if spia_ord + spia_free > 0.0 {
-                        t += spia_ord + spia_free;
+                        let spia_add = spia_ord + spia_free;
+                        t += spia_add;
+                        taxable_basis[s] += spia_add;
                     }
                     irmaa_buffers[s].record_year(spia_ord + extra_magi);
                 }
+                taxable_basis[s] = taxable_basis[s].max(0.0);
+                let t_pos = t.max(0.0);
+                path_gain_share[s] = if t_pos > ZERO_BAL_EPS {
+                    ((t_pos - taxable_basis[s]) / t_pos).clamp(0.0, 0.90)
+                } else {
+                    initial_gain_share
+                };
             }
 
             t = t.max(0.0);
@@ -1476,10 +1625,26 @@ pub fn run_monte_carlo_retirement_with_hooks(
                 v.annual_retirement_spend = annual_spend * 1.15;
             })),
             retire_3_yrs_earlier: snap(&run_variant(&|v| {
-                v.target_retirement_age = f64::from((ret_age - 3).max(start_age));
+                let new_ret = (ret_age - 3).max(start_age);
+                v.target_retirement_age = f64::from(new_ret);
+                if let Some(adopted) = v.adopted_strategies.as_mut() {
+                    shift_adopted_strategies_for_retire_age(
+                        adopted,
+                        ret_age.max(0) as u16,
+                        new_ret.max(0) as u16,
+                    );
+                }
             })),
             retire_3_yrs_later: snap(&run_variant(&|v| {
-                v.target_retirement_age = f64::from((ret_age + 3).min(end_age - 1));
+                let new_ret = (ret_age + 3).min(end_age - 1);
+                v.target_retirement_age = f64::from(new_ret);
+                if let Some(adopted) = v.adopted_strategies.as_mut() {
+                    shift_adopted_strategies_for_retire_age(
+                        adopted,
+                        ret_age.max(0) as u16,
+                        new_ret.max(0) as u16,
+                    );
+                }
             })),
             swr_35_fi_number: swr_35_wf.waterfall.adjusted_fi_number,
             swr_45_fi_number: swr_45_wf.waterfall.adjusted_fi_number,

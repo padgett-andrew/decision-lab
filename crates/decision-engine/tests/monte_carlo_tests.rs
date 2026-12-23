@@ -1841,6 +1841,7 @@ fn progressive_combined_adopted_spia_ss_roth_stack() {
                 pay_tax_from_taxable: true,
                 avoid_irmaa_cliff: true,
             }),
+            contribution_mix: None,
         }),
         ..base
     });
@@ -1931,6 +1932,7 @@ fn progressive_monte_carlo_1000_sims_performance_budget() {
                 pay_tax_from_taxable: true,
                 avoid_irmaa_cliff: true,
             }),
+            contribution_mix: None,
         }),
         simulations: Some(1_000),
         seed: Some(20_261_305),

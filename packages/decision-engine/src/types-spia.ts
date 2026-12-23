@@ -1,5 +1,7 @@
 /** Shared actuarial, SPIA, and Social Security contract types for `@apadgett/decision-engine`. */
 
+import type { TaxConfig } from "./types-planning.js";
+
 export type Sex = "male" | "female" | "unisex";
 
 export type MortalityBasis = "general_pop" | "annuitant";
@@ -136,6 +138,7 @@ export interface SpiaParams {
   planningAge: number;
   marginalTaxRate: number;
   embeddedGainShare: number;
+  taxConfig?: TaxConfig | null;
 }
 
 export interface SpiaPricing {
@@ -253,6 +256,7 @@ export interface CouplesSpiaNestedInput {
   readonly reductionRule?: SurvivorReductionRule;
   readonly fundingOrder?: FundingOrder;
   readonly overrideAnnuityShare?: number | null;
+  readonly taxConfig?: TaxConfig | null;
 }
 
 export interface CouplesSpiaFlatInput extends SpiaParams {
@@ -328,6 +332,7 @@ export interface SocialSecurityLabInput {
   readonly benefitCutRate?: number;
   readonly benefitCutPct?: number;
   readonly benefitCutStartAge?: number | null;
+  readonly taxConfig?: TaxConfig | null;
 }
 
 export interface SsCumulativePoint {

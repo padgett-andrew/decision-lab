@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{check_claim_age, check_f64_bound};
 use crate::error::EngineError;
 use crate::mortality::{MAX_HEALTH_MULT, MIN_HEALTH_MULT};
-use crate::types::{FilingStatus, Sex};
+use crate::types::{FilingStatus, Sex, TaxConfig};
 
 /// Pre-Social-Security bridge funding vehicle for years between retirement and claiming.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -89,6 +89,11 @@ pub struct SocialSecurityLabInput {
     /// Optional primary age when the benefit cut begins (`None` = uniform cut across all years).
     #[serde(default)]
     pub benefit_cut_start_age: Option<u16>,
+    /// Optional full progressive federal + 2026 state tax configuration.
+    /// When `Some` with `TaxRegimeMode::Progressive`, after-tax SS benefits are evaluated via
+    /// `compute_annual_tax_core` instead of flat `marginal_tax_rate` / `state_tax_rate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tax_config: Option<TaxConfig>,
 }
 
 /// One point on the cumulative real after-tax Social Security benefit curve (`ages 62..=95`).

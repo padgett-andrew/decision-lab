@@ -11,6 +11,6 @@ pub use search::optimize_joint_strategy;
 pub use types::{
     JointComparisonPoint, JointLeverAttribution, JointLeverId, JointOptimizationGoal,
     JointOptimizerCandidate, JointOptimizerDeltas, JointOptimizerInput, JointOptimizerResult,
-    DEFAULT_MAX_ANNUITY_SHARE, DEFAULT_SCREEN_SIMULATIONS, DEFAULT_VERIFY_SIMULATIONS,
-    ROTH_BRACKET_CANDIDATES,
+    CONTRIBUTION_MIX_ROTH_CANDIDATES, DEFAULT_MAX_ANNUITY_SHARE, DEFAULT_SCREEN_SIMULATIONS,
+    DEFAULT_VERIFY_SIMULATIONS, ROTH_BRACKET_CANDIDATES,
 };

@@ -53,6 +53,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
+                tax_config: None,
             },
             citation_ids: &[
                 "yaari_1965", "mitchell_et_al_1999", "inkmann_lopes_michaelides_2011",
@@ -88,6 +89,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
+                tax_config: None,
             },
             citation_ids: &[
                 "horneff_maurer_mitchell_dus_2008", "ssa_life_table_2023", "soa_2012_iam",
@@ -123,6 +125,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
+                tax_config: None,
             },
             citation_ids: &[
                 "ssa_drc_rules", "ssa_max_benefit_2026", "gruber_mit_14_41",
@@ -157,6 +160,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
+                tax_config: None,
             },
             citation_ids: &[
                 "finkelstein_poterba_2002", "finkelstein_poterba_2004",
@@ -192,6 +196,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 98,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
+                tax_config: None,
             },
             citation_ids: &[
                 "davidoff_brown_diamond_2005", "mitchell_et_al_1999",
@@ -227,6 +232,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
+                tax_config: None,
             },
             citation_ids: &["brown_2007", "davidoff_brown_diamond_2005", "poterba_solomon_2025"],
         },
@@ -258,6 +264,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
+                tax_config: None,
             },
             citation_ids: &[
                 "brown_2007", "finkelstein_poterba_2004", "hhs_aspe_ltss_2022",
