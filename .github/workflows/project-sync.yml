@@ -1,0 +1,90 @@
+name: Project Status Sync
+
+on:
+  issues:
+    types: [opened, labeled, closed]
+  pull_request:
+    types: [opened, ready_for_review, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project-sync-caller-${{ github.event_name }}-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Resolve Target Status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      item-number: ${{ steps.map.outputs.item_number }}
+      item-kind: ${{ steps.map.outputs.item_kind }}
+      target-status: ${{ steps.map.outputs.target_status }}
+    steps:
+      - name: Map GitHub event to portfolio project status
+        id: map
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+        run: |
+          set -euo pipefail
+          ITEM_NUMBER=""
+          ITEM_KIND=""
+          TARGET_STATUS=""
+
+          if [ "$EVENT_NAME" = "issues" ]; then
+            ITEM_NUMBER="$ISSUE_NUMBER"
+            ITEM_KIND="issue"
+            LABELS_CSV=",${ISSUE_LABELS},"
+            if [ "$ACTION" = "closed" ]; then
+              TARGET_STATUS="Done"
+            elif [[ "$LABELS_CSV" == *",agent-review,"* ]]; then
+              TARGET_STATUS="In Review"
+            elif [[ "$LABELS_CSV" == *",agent-in-progress,"* ]]; then
+              TARGET_STATUS="In Progress"
+            elif [[ "$LABELS_CSV" == *",ready-for-agent,"* ]]; then
+              TARGET_STATUS="Ready for Agent"
+            elif [[ "$LABELS_CSV" == *",spec,"* ]]; then
+              TARGET_STATUS="Spec"
+            else
+              TARGET_STATUS="Inbox"
+            fi
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            ITEM_NUMBER="$PR_NUMBER"
+            ITEM_KIND="pull_request"
+            if [ "$ACTION" = "closed" ]; then
+              if [ "$PR_MERGED" = "true" ]; then
+                TARGET_STATUS="Done"
+              fi
+            elif [ "$PR_DRAFT" = "true" ]; then
+              TARGET_STATUS="In Progress"
+            else
+              TARGET_STATUS="In Review"
+            fi
+          fi
+
+          {
+            echo "item_number=${ITEM_NUMBER}"
+            echo "item_kind=${ITEM_KIND}"
+            echo "target_status=${TARGET_STATUS}"
+          } >> "$GITHUB_OUTPUT"
+
+  sync:
+    name: Sync Portfolio Project v2
+    needs: resolve
+    if: needs.resolve.outputs.target-status != '' && needs.resolve.outputs.item-number != ''
+    uses: padgett-andrew/workflows/.github/workflows/project-sync.yml@v2
+    with:
+      project-number: ${{ vars.PORTFOLIO_PROJECT_NUMBER }}
+      item-number: ${{ fromJSON(needs.resolve.outputs.item-number) }}
+      item-kind: ${{ needs.resolve.outputs.item-kind }}
+      target-status: ${{ needs.resolve.outputs.target-status }}
+    secrets:
+      PORTFOLIO_AUTOMATION_TOKEN: ${{ secrets.PORTFOLIO_AUTOMATION_TOKEN }}

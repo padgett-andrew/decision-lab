@@ -1,0 +1,63 @@
+name: PR CI Autofix
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-autofix-caller-${{ github.event.workflow_run.head_branch || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  find-pr:
+    name: Locate Failed Agent/Fleet PR
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pr-number: ${{ steps.lookup.outputs.pr_number }}
+      failed-run-id: ${{ steps.lookup.outputs.failed_run_id }}
+    steps:
+      - name: Look up open PR for failed workflow run
+        id: lookup
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GH_TOKEN || github.token }}
+          TARGET_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          FAILED_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          PR_NUM="$(gh pr list --repo "$TARGET_REPO" --head "$HEAD_BRANCH" --state open --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository == false)][0].number // ""')"
+          {
+            echo "pr_number=${PR_NUM}"
+            echo "failed_run_id=${FAILED_RUN_ID}"
+          } >> "$GITHUB_OUTPUT"
+
+  autofix:
+    name: Autonomous PR CI Autofix
+    needs: find-pr
+    if: needs.find-pr.outputs.pr-number != ''
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: read
+    uses: padgett-andrew/workflows/.github/workflows/pr-autofix.yml@v2
+    with:
+      pr-number: ${{ fromJSON(needs.find-pr.outputs.pr-number) }}
+      failed-run-id: ${{ needs.find-pr.outputs.failed-run-id }}
+      stack: "python"
+      install-command: "uv sync --frozen --dev"
+      verify-command: "make verify"
+      working-directory: "."
+      max-attempts: 2
+      project-number: ${{ vars.PORTFOLIO_PROJECT_NUMBER }}
+    secrets:
+      AGENT_GH_TOKEN: ${{ secrets.AGENT_GH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
