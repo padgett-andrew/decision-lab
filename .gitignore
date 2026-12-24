@@ -7,8 +7,9 @@ data/raw/
 data/processed/
 exports/
 dist/
+node_modules/
+.wrangler/
 *.egg-info/
 .DS_Store
 target/
 **/pkg/
-

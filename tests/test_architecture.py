@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator
 
 from decision_lab.config import ROOT_DIR
 from decision_lab.schemas import JSON_SCHEMA_DRAFT, SCHEMA_CONTRACTS, SCHEMAS_DIR, build_contract_json_schema
-from decision_lab.studies import STUDIES
+from decision_lab.studies import PYTHON_STUDIES, STUDIES
 
 SRC_ROOT = ROOT_DIR / "src" / "decision_lab"
 TESTS_ROOT = ROOT_DIR / "tests"
@@ -43,7 +43,7 @@ NON_PURE_STUDY_DIRS = frozenset({"ingest", "export"})
 def _pure_model_files() -> list[Path]:
     """Collect core modules and every pure study computation module (including future sibling modules)."""
     files = list((SRC_ROOT / "core").rglob("*.py"))
-    for study in STUDIES:
+    for study in PYTHON_STUDIES:
         study_dir = SRC_ROOT / "studies" / study.slug
         for path in study_dir.rglob("*.py"):
             rel_parts = path.relative_to(study_dir).parts
@@ -85,17 +85,20 @@ def test_pure_core_and_study_models_contain_zero_io_or_network_calls() -> None:
 
 
 def test_every_registered_study_has_standardized_test_directory_and_schema_contract() -> None:
-    """Every study in STUDIES must have tests/studies/<slug>/ and a versioned JSON Schema contract."""
+    """Every Python study must have tests/studies/<slug>/ and schema; Rust SPIA study must be registered."""
     contract_slugs = {c.study_slug for c in SCHEMA_CONTRACTS}
-    for study in STUDIES:
+    for study in PYTHON_STUDIES:
         study_tests = TESTS_ROOT / "studies" / study.slug
         assert study_tests.is_dir(), f"Missing standardized test dir: {study_tests}"
         assert any(study_tests.glob("test_*.py")), f"No test_*.py files in {study_tests}"
         assert study.slug in contract_slugs, f"Study `{study.slug}` missing from SCHEMA_CONTRACTS"
 
+    rust_slugs = {s.slug for s in STUDIES if s.engine == "rust/wasm"}
+    assert "spia_annuities" in rust_slugs
+
 
 def test_importlinter_covers_every_registered_study() -> None:
-    """Every study in STUDIES must appear in [tool.importlinter] independence and forbidden contracts."""
+    """Every Python study must appear in [tool.importlinter] independence and forbidden contracts."""
     pyproject = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))
     contracts = pyproject["tool"]["importlinter"]["contracts"]
 
@@ -107,7 +110,7 @@ def test_importlinter_covers_every_registered_study() -> None:
         elif contract.get("type") == "forbidden":
             forbidden_sources.update(contract.get("source_modules", []))
 
-    for study in STUDIES:
+    for study in PYTHON_STUDIES:
         study_pkg = f"decision_lab.studies.{study.slug}"
         assert study_pkg in indep_modules, f"{study_pkg} missing from [tool.importlinter] independence contract"
         expected_models = f"{study_pkg}.models"

@@ -1,17 +1,15 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [main]
   push:
     branches: [main]
-  workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-decision-lab-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,30 +22,62 @@ jobs:
       run-import-linter: true
       size-check-command: "uv run python scripts/check_file_sizes.py"
       test-command: "uv run pytest -v"
-      post-verify-command: "uv run mypy src scripts"
+      post-verify-command: "uv run mypy src scripts && uv run python scripts/refresh_state_taxes.py --check"
 
-  rust-verify:
-    name: Rust & WASM Verify
+  rust-and-wasm-verify:
+    name: Rust Core, Dual WASM & Multi-Runtime Smoke Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    env:
+      WASM_BINDGEN_VERSION: "0.2.130"
+      WASM_BINDGEN_SHA256: "9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f"
+      BINARYEN_VERSION: "version_134.a"
+      BINARYEN_SHA256: "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd"
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Rust WASM target and components
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".node-version"
+
+      - name: Install Rust toolchain (wasm32-unknown-unknown)
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # v1 (stable)
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Install SHA-256 verified wasm-bindgen and binaryen
         run: |
           set -euo pipefail
-          rustup target add wasm32-unknown-unknown
-          rustup component add clippy rustfmt
+          BIN_DIR="${RUNNER_TEMP}/wasm-tools"
+          DL_DIR="${RUNNER_TEMP}/wasm-downloads"
+          mkdir -p "$BIN_DIR" "$DL_DIR"
 
-      - name: Check Rust formatting
-        run: cargo fmt --all --check
+          WB_TAR="wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          curl -fsSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/${WB_TAR}" -o "${DL_DIR}/${WB_TAR}"
+          printf '%s  %s\n' "$WASM_BINDGEN_SHA256" "${DL_DIR}/${WB_TAR}" | sha256sum -c -
+          tar -xzf "${DL_DIR}/${WB_TAR}" -C "$BIN_DIR" --strip-components=1 --wildcards '*/wasm-bindgen'
 
-      - name: Run Rust clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+          BIN_TAR="binaryen-${BINARYEN_VERSION}-x86_64-linux.tar.gz"
+          curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_VERSION}/${BIN_TAR}" -o "${DL_DIR}/${BIN_TAR}"
+          printf '%s  %s\n' "$BINARYEN_SHA256" "${DL_DIR}/${BIN_TAR}" | sha256sum -c -
+          tar -xzf "${DL_DIR}/${BIN_TAR}" -C "$BIN_DIR" --strip-components=2 --wildcards '*/bin/wasm-opt'
 
-      - name: Run Rust workspace tests (incl. schema drift & golden parity)
-        run: cargo test --workspace --all-features
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
 
-      - name: Check wasm32-unknown-unknown target build
-        run: cargo check -p decision-engine-wasm --target wasm32-unknown-unknown
+      - name: Verify Rust formatting, Clippy, tests, and dual WASM feature builds
+        run: make rust-verify
+
+      - name: Install TypeScript & Miniflare devDependencies
+        run: npm --prefix packages/decision-engine ci
+
+      - name: Verify Rust->TS generated contracts, strict tsc, dual WASM builds & workerd smoke tests
+        run: |
+          node scripts/generate-ts-types.mjs --check
+          npm --prefix packages/decision-engine run typecheck
+          node scripts/build-engine-pkg.mjs

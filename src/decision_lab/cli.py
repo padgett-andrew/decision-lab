@@ -16,7 +16,7 @@ from decision_lab.studies.screening_thresholds.cli import (
 
 def _cmd_list(_args: argparse.Namespace) -> None:
     for study in STUDIES:
-        print(f"{study.cli_name:<12} [{study.status}] {study.title} ({study.domain})")
+        print(f"{study.cli_name:<12} [{study.status} | {study.engine}] {study.title} ({study.domain})")
         print(f"             {study.summary}")
 
 

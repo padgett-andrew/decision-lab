@@ -29,8 +29,8 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
             id: "healthy_retiree_65",
             name: "Healthy 65-Year-Old Retiree (Baseline)",
             short_name: "Healthy 65",
-            tagline: "Fund a partial annuity from your Traditional IRA first, keeping Taxable and Roth accounts invested and liquid.",
-            summary: "Healthy 65-year-old (0.72x mortality) with $500k across three accounts ($300k Traditional IRA, $150k Taxable brokerage, $50k Roth IRA), $52k/yr spending, and $28k/yr Social Security. Funding the annuity strictly from Traditional pre-tax savings triggers $0 upfront tax while keeping Taxable (for §1014 step-up) and Roth (tax-free growth) invested and liquid.",
+            tagline: "Fund a partial annuity from Traditional IRA first, keeping Taxable and Roth invested.",
+            summary: "Healthy 65-yr-old (0.72x mortality) with $500k ($300k Traditional, $150k Taxable, $50k Roth), $52k/yr spend, $28k/yr SS. Traditional funding triggers $0 upfront tax while preserving Taxable (§1014) and Roth growth.",
             parameters: SpiaParams {
                 purchase_age: 65,
                 sex: Sex::Unisex,
@@ -53,7 +53,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
-                tax_config: None,
+                ..SpiaParams::default()
             },
             citation_ids: &[
                 "yaari_1965", "mitchell_et_al_1999", "inkmann_lopes_michaelides_2011",
@@ -65,8 +65,8 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
             id: "early_retiree_50",
             name: "Early Retiree (Age 50, SS at 70)",
             short_name: "Early retiree 50",
-            tagline: "Skip a life annuity at 50: tiny early-retirement mortality credits leave a Treasury bridge plus invested accounts far ahead.",
-            summary: "Retiring at 50 with $2.2M across accounts ($800k Traditional, $1.1M Taxable brokerage, $300k Roth), $88k/yr after-tax budget, and $32k/yr Social Security at 70 creates a 20-year gap. Period-certain SPIAs have zero mortality credits and temporary life credits (+20 bps) lose to insurer load, making $0 annuity optimal.",
+            tagline: "Skip a life annuity at 50: tiny mortality credits leave a TIPS bridge plus invested assets ahead.",
+            summary: "Retiring at 50 with $2.2M ($800k Traditional, $1.1M Taxable, $300k Roth), $88k/yr spend, $32k/yr SS at 70. Period-certain SPIAs have 0 mortality credit and temporary life credits (+20 bps) lose to load.",
             parameters: SpiaParams {
                 purchase_age: 50,
                 sex: Sex::Unisex,
@@ -89,7 +89,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
-                tax_config: None,
+                ..SpiaParams::default()
             },
             citation_ids: &[
                 "horneff_maurer_mitchell_dus_2008", "ssa_life_table_2023", "soa_2012_iam",
@@ -101,8 +101,8 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
             id: "social_security_bridge",
             name: "Social Security 67→70 Bridge (Public SPIA)",
             short_name: "SS Bridge",
-            tagline: "Delaying Social Security to 70 buys +8%/yr real CPI-indexed income at an 8.24% bridge yield.",
-            summary: "Bridging ages 67–69 via Treasuries permanently raises real Social Security by +24% ($37.2k/yr on a $30k PIA)—an 8.24% implied real bridge yield vs. 6.39% from a private age-70 real SPIA. Across $320k Traditional, $120k Taxable, and $60k Roth, that public floor cuts private annuity demand sharply.",
+            tagline: "Delaying SS to 70 buys +8%/yr real CPI income at an 8.24% implied bridge yield.",
+            summary: "Bridging ages 67-69 via TIPS raises real SS +24% ($37.2k/yr on $30k PIA)—8.24% implied real yield vs. 6.39% private age-70 real SPIA, sharply cutting private annuity demand.",
             parameters: SpiaParams {
                 purchase_age: 67,
                 sex: Sex::Unisex,
@@ -125,7 +125,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
-                tax_config: None,
+                ..SpiaParams::default()
             },
             citation_ids: &[
                 "ssa_drc_rules", "ssa_max_benefit_2026", "gruber_mit_14_41",
@@ -137,7 +137,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
             name: "Average-Health Male Facing Adverse Selection",
             short_name: "Adverse Selection",
             tagline: "SOA annuitant pricing plus 5% load cuts MWR to 0.83, making $0 annuity optimal.",
-            summary: "Voluntary annuity buyers live ~3.3 years longer than the average 65-year-old U.S. man (SOA e_65 = 21.45 vs. SSA 18.11). That -10.8 pt adverse-selection wedge plus a 5% load drops nominal MWR to 0.830—keeping $350k Traditional and $150k Taxable invested wins.",
+            summary: "Annuity buyers outlive average 65-yr-old U.S. men by ~3.3 yrs (SOA 21.45 vs. SSA 18.11). That -10.8 pt wedge plus 5% load drops nominal MWR to 0.830; staying invested wins.",
             parameters: SpiaParams {
                 purchase_age: 65,
                 sex: Sex::Male,
@@ -160,7 +160,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
-                tax_config: None,
+                ..SpiaParams::default()
             },
             citation_ids: &[
                 "finkelstein_poterba_2002", "finkelstein_poterba_2004",
@@ -172,8 +172,8 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
             id: "high_longevity_female",
             name: "High-Longevity Female Retiree",
             short_name: "High Longevity",
-            tagline: "Nearly half of healthy 65-year-old women reach age 90, making a partial Traditional IRA annuity strongly positive while keeping Taxable and Roth liquid.",
-            summary: "Healthy 65-year-old woman (0.70x female mortality, ~48% chance to reach 90) with $600k across $380k Traditional IRA, $140k Taxable brokerage, and $80k Roth IRA. Funding a real annuity from Traditional pre-tax savings captures 0.951 after-tax MWR while leaving Taxable and Roth untouched for growth, care bills, and heirs.",
+            tagline: "Nearly half of healthy 65-yr-old women reach 90, making a partial Traditional SPIA strongly positive.",
+            summary: "Healthy 65-yr-old woman (0.70x mortality, ~48% chance to 90) with $600k ($380k Traditional, $140k Taxable, $80k Roth). Traditional funding yields 0.951 after-tax MWR while keeping Taxable and Roth liquid.",
             parameters: SpiaParams {
                 purchase_age: 65,
                 sex: Sex::Female,
@@ -196,7 +196,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 98,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
-                tax_config: None,
+                ..SpiaParams::default()
             },
             citation_ids: &[
                 "davidoff_brown_diamond_2005", "mitchell_et_al_1999",
@@ -208,8 +208,8 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
             id: "inflation_shock",
             name: "Nominal SPIA Under 4.5% Inflation Regime",
             short_name: "Inflation Risk",
-            tagline: "Fixed nominal checks lose 59% of real buying power by age 85, pushing optimal share near 0%.",
-            summary: "Most U.S. retail SPIAs pay fixed nominal dollars. Under 4.5% inflation with ongoing uncertainty, an 8.30% upfront payout loses over half its buying power by age 85 and 73% by 95, leaving invested real assets far ahead.",
+            tagline: "Fixed nominal checks lose 59% of real buying power by 85, pushing optimal share near 0%.",
+            summary: "Most retail SPIAs pay fixed nominal dollars. At 4.5% inflation, an 8.30% payout loses 59% of buying power by 85 and 73% by 95, leaving invested real assets ahead.",
             parameters: SpiaParams {
                 purchase_age: 65,
                 sex: Sex::Unisex,
@@ -232,7 +232,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
-                tax_config: None,
+                ..SpiaParams::default()
             },
             citation_ids: &["brown_2007", "davidoff_brown_diamond_2005", "poterba_solomon_2025"],
         },
@@ -240,8 +240,8 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
             id: "bequest_and_liquidity",
             name: "Bequest Motive & Uninsured Care-Shock Buffer",
             short_name: "Bequest & LTC",
-            tagline: "Estate goals, a 65% risk of a $250k care bill, and heavy taxable holdings make $0 annuity optimal.",
-            summary: "With $800k across $150k Traditional, $550k appreciated Taxable brokerage, and $100k Roth, strong estate goals and a 65% risk of a $250k late-life care bill favor keeping assets liquid and preserving §1014 basis step-up.",
+            tagline: "Estate goals, 65% risk of a $250k care bill, and appreciated taxable stock make $0 optimal.",
+            summary: "With $800k ($150k Traditional, $550k appreciated Taxable, $100k Roth), strong bequest goals and a 65% risk of a $250k care bill favor liquidity and §1014 step-up.",
             parameters: SpiaParams {
                 purchase_age: 65,
                 sex: Sex::Unisex,
@@ -264,7 +264,7 @@ pub fn canonical_presets() -> Vec<SpiaPreset> {
                 planning_age: 95,
                 marginal_tax_rate: 0.22,
                 embedded_gain_share: 0.40,
-                tax_config: None,
+                ..SpiaParams::default()
             },
             citation_ids: &[
                 "brown_2007", "finkelstein_poterba_2004", "hhs_aspe_ltss_2022",

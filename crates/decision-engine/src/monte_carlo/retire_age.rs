@@ -36,7 +36,6 @@ const fn default_true() -> bool {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct RetirementAgeSolverInput {
-    #[serde(alias = "baseline")]
     pub monte_carlo_base: MonteCarloInput,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_age: Option<u16>,

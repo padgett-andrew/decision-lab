@@ -1,0 +1,45 @@
+{
+  "sizes": {
+    "roots": ["src", "scripts", "crates", "packages/decision-engine/src"],
+    "countMode": "logical",
+    "ignoreInlineTests": true,
+    "targetLimit": 400,
+    "hardLimit": 500,
+    "extensionLimits": {
+      ".rs": { "targetLimit": 600, "hardLimit": 1000 }
+    },
+    "extraExclude": [
+      "crates/**/tests/**",
+      "packages/decision-engine/src/generated/**"
+    ]
+  },
+  "hygiene": {
+    "nodeVersionFile": ".node-version",
+    "packageDirs": ["packages/decision-engine"],
+    "requireNpmrcAllowGit": false
+  },
+  "docs": {
+    "files": ["AGENTS.md", "ARCHITECTURE.md"],
+    "skillDirs": [".agents/skills"],
+    "packageDirs": ["packages/decision-engine"],
+    "pathPrefixes": [
+      "src/",
+      "scripts/",
+      "docs/",
+      "tests/",
+      "crates/",
+      "packages/",
+      ".github/"
+    ]
+  },
+  "workflows": {
+    "enabled": true,
+    "workflowsDir": ".github/workflows",
+    "internalOwnerPrefixes": ["padgett-andrew/workflows/"],
+    "allowedInternalRef": "v2",
+    "requirePinComment": true,
+    "requirePermissions": true,
+    "requireTimeout": true,
+    "forbidDependabotWithRenovate": true
+  }
+}

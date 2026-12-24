@@ -14,10 +14,8 @@ pub struct AnnualTaxInput {
     /// pensions, taxable SPIA payouts, wages, ordinary interest).
     pub ordinary_income: f64,
     /// Realized long-term capital gains and qualified dividends.
-    #[serde(alias = "longTermCapitalGains")]
     pub ltcg_income: f64,
     /// Gross annual Social Security benefits received.
-    #[serde(alias = "socialSecurityGross")]
     pub ss_gross: f64,
     /// Additional non-LTCG net investment income already included in `ordinary_income`
     /// (e.g. taxable bond interest / non-qualified dividends) subject to 3.8% NIIT.
@@ -28,7 +26,6 @@ pub struct AnnualTaxInput {
     pub partner_age: Option<u16>,
     /// Optional 2-year lookback MAGI governing Medicare IRMAA surcharges.
     /// When `None`, steady-state current-year MAGI is used for single-year queries.
-    #[serde(alias = "priorMagiForIrmaa")]
     pub irmaa_lookback_magi: Option<f64>,
     /// Portion of `ordinary_income` coming from qualified retirement distributions
     /// (401k/IRA/pension/taxable SPIA). When `None`, retirement evaluations treat all

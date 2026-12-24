@@ -169,7 +169,7 @@ pub fn build_lifecycle_context(
         None => price_spia_with_anchors(params, anchors)?,
     };
     let mut resolved_params = params.clone();
-    if resolved_params.tax_config.is_some() {
+    if resolved_params.has_tax_config() {
         resolved_params.marginal_tax_rate = resolved_params.resolved_marginal_tax_rate(None, 0.0);
     }
     let curve = survival_curve_with_anchors(

@@ -408,3 +408,88 @@ pub struct SpiaQuote {
 pub trait SpiaPayoutPricer {
     fn quote(&self, req: &SpiaQuoteRequest) -> SpiaQuote;
 }
+
+/// Request payload for `projectPreRetirementBuckets`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct BucketProjectionInput {
+    pub current_age: f64,
+    pub target_age: u16,
+    pub balances: AccountBalances,
+    #[serde(default)]
+    pub annual_pre_tax_contribution: f64,
+    #[serde(default)]
+    pub annual_roth_contribution: f64,
+    #[serde(default)]
+    pub annual_taxable_contribution: f64,
+    pub expected_real_return_pct: f64,
+    pub return_volatility_pct: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub return_model: Option<ReturnModelMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portfolio_weights: Option<HistoricalPortfolioWeights>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block_size_years: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simulations: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<u32>,
+}
+
+impl BucketProjectionInput {
+    /// Convert compact bucket projection inputs into an accumulation-only `MonteCarloInput`.
+    #[must_use]
+    pub fn into_monte_carlo_input(self) -> (MonteCarloInput, u16) {
+        let target_age = self.target_age;
+        let total_annual_contrib = self.annual_pre_tax_contribution.max(0.0)
+            + self.annual_roth_contribution.max(0.0)
+            + self.annual_taxable_contribution.max(0.0);
+        let mc = MonteCarloInput {
+            current_invested_assets: self.balances.total().max(0.0),
+            current_age: self.current_age,
+            target_retirement_age: f64::from(target_age).max(self.current_age),
+            life_expectancy_age: (f64::from(target_age) + 20.0).clamp(90.0, 105.0),
+            monthly_savings_contribution: total_annual_contrib / 12.0,
+            annual_retirement_spend: 0.0,
+            social_security_monthly_est: 0.0,
+            social_security_start_age: 67.0,
+            expected_real_return_pct: self.expected_real_return_pct,
+            return_volatility_pct: self.return_volatility_pct,
+            safe_withdrawal_rate_pct: 4.0,
+            taxable_invested_assets: Some(self.balances.taxable.max(0.0)),
+            retirement_pre_tax_assets: Some(self.balances.traditional.max(0.0)),
+            retirement_roth_assets: Some(self.balances.roth.max(0.0)),
+            return_model: self.return_model,
+            portfolio_weights: self.portfolio_weights,
+            block_size_years: self.block_size_years,
+            simulations: self.simulations,
+            seed: self.seed,
+            annual_pre_tax_contribution: Some(self.annual_pre_tax_contribution.max(0.0)),
+            annual_roth_contribution: Some(self.annual_roth_contribution.max(0.0)),
+            annual_taxable_contribution: Some(self.annual_taxable_contribution.max(0.0)),
+            ..MonteCarloInput::default()
+        };
+        (mc, target_age)
+    }
+}
+
+/// Output payload for `projectPreRetirementBuckets`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct BucketProjectionResult {
+    pub target_age: u16,
+    pub p25: AccountBalances,
+    pub p50: AccountBalances,
+    pub p75: AccountBalances,
+}
+
+/// Request payload for `blendHistoricalYearReturn`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct HistoricalBlendRequest {
+    pub row: super::historical::HistoricalAnnualReturn,
+    pub weights: HistoricalPortfolioWeights,
+}

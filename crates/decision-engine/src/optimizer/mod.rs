@@ -3,6 +3,7 @@
 //! Numbers (CRN) Monte Carlo retirement simulations.
 
 mod attribution;
+mod objective;
 mod scoring;
 mod search;
 mod types;

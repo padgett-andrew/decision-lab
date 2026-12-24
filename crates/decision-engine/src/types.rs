@@ -2,12 +2,12 @@
 //!
 //! # Serialization Contract Discipline
 //! - **String enums** serialize in `snake_case` matching both Draft 2020-12 JSON Schemas in
-//!   `schemas/` and TypeScript union literals. `FilingStatus` and `TaxRegimeMode` also accept
-//!   uppercase PostgreSQL aliases (`SINGLE`/`MFJ`, `PROGRESSIVE`/`FLAT`).
-//! - **Static bundle wire types** (`MortalityAnchors`, and study bundles emitted by
-//!   `decision-engine-cli`) use `snake_case` field names matching `schemas/*.v1.schema.json`.
-//! - **Interactive runtime types** (`SurvivalCurve`, `JointSurvivalCurve`, `AccountBalances`,
-//!   `TaxConfig`, `AdoptedStrategies`) use `camelCase` for zero-remapping WASM/TS interop.
+//!   `schemas/` and generated TypeScript union literals.
+//! - **Interactive runtime types** (`MortalityAnchors`, `SurvivalCurve`, `JointSurvivalCurve`,
+//!   `AccountBalances`, `TaxConfig`, `AdoptedStrategies`) use strict `camelCase` for
+//!   zero-remapping WASM/TS interop.
+//! - **Static Study 03 bundle wire types** in `spia::bundle_types` use `snake_case` matching
+//!   `schemas/spia-annuities.v1.schema.json`.
 
 use serde::{Deserialize, Serialize};
 
@@ -101,25 +101,23 @@ pub enum StrategyId {
     FullSpia,
 }
 
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum FilingStatus {
     #[default]
-    #[serde(alias = "SINGLE")]
     Single,
-    #[serde(alias = "MFJ", alias = "married_filing_jointly")]
     Mfj,
 }
 
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum TaxRegimeMode {
     #[default]
-    #[serde(alias = "PROGRESSIVE")]
     Progressive,
-    #[serde(alias = "FLAT")]
     Flat,
 }
 
@@ -133,6 +131,7 @@ pub enum FundingOrder {
     TaxableFirst,
 }
 
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -142,6 +141,7 @@ pub enum ReturnModelMode {
     Parametric,
 }
 
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
@@ -229,10 +229,10 @@ impl AccountBalances {
     }
 }
 
-/// Compact 5-year mortality anchor table (`snake_case` matching `spia-annuities.v1.schema.json`).
+/// Compact 5-year mortality anchor table (`camelCase` interactive wire contract).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MortalityAnchors {
     pub source_label: String,
     pub terminal_age: u16,
@@ -345,12 +345,12 @@ pub struct JointSurvivalCurve {
 }
 
 /// Shared federal & state tax configuration for progressive/flat retirement tax calculations.
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default)]
 pub struct TaxConfig {
     pub filing_status: FilingStatus,
-    #[serde(alias = "mode")]
     pub regime_mode: TaxRegimeMode,
     /// Effective flat retirement tax rate (decimal, e.g. `0.15`) used in `Flat` regime.
     pub flat_effective_rate: f64,
@@ -364,11 +364,8 @@ pub struct TaxConfig {
     /// Optional additive local/municipal income tax rate (decimal, e.g. `0.03876` for NYC).
     #[serde(default)]
     pub local_tax_rate: f64,
-    #[serde(alias = "enableNiit")]
     pub include_niit: bool,
-    #[serde(alias = "enableIrmaa")]
     pub include_irmaa: bool,
-    #[serde(alias = "enableRmd")]
     pub include_rmd: bool,
     /// Unrealized capital-gain fraction of taxable brokerage holdings (`0.0..=1.0`).
     pub embedded_gain_share: f64,
@@ -381,6 +378,7 @@ pub struct TaxConfig {
     pub partner_birth_year: Option<u16>,
 }
 
+#[cfg(feature = "planning")]
 impl Default for TaxConfig {
     fn default() -> Self {
         Self {
@@ -404,6 +402,7 @@ impl Default for TaxConfig {
 }
 
 /// Adopted SPIA longevity-floor overlay stored in `planning_profiles.adopted_strategies`.
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -427,6 +426,7 @@ pub struct AdoptedSpiaStrategy {
 }
 
 /// Adopted Social Security claiming overlay stored in `planning_profiles.adopted_strategies`.
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -439,6 +439,7 @@ pub struct AdoptedSocialSecurityStrategy {
 }
 
 /// Adopted Roth conversion ladder overlay stored in `planning_profiles.adopted_strategies`.
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -453,6 +454,7 @@ pub struct AdoptedRothConversionStrategy {
 
 /// Adopted workplace 401(k)/403(b) Pre-Tax vs. Roth contribution mix overlay stored in
 /// `planning_profiles.adopted_strategies`.
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
@@ -464,6 +466,7 @@ pub struct AdoptedContributionMixStrategy {
 }
 
 /// Composable household strategy overlay executed natively inside Monte Carlo and Decision Labs.
+#[cfg(feature = "planning")]
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", default)]

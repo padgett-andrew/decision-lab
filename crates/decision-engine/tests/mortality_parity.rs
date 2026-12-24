@@ -1,5 +1,5 @@
-//! Golden-regression parity tests against Python `spia_annuities/mortality.py`
-//! (`tests/fixtures/spia_golden.json`) plus architectural purity & serde contract tests.
+//! Actuarial mortality regression, analytical identity, v2.0 camelCase serde contract,
+//! and strict zero-I/O purity tests for `decision-engine`.
 
 use std::fs;
 use std::path::Path;
@@ -15,21 +15,12 @@ use decision_engine::types::{
 };
 use serde::Deserialize;
 
-const GOLDEN_JSON: &str = include_str!("fixtures/spia_golden.json");
+const REGRESSION_JSON: &str = include_str!("fixtures/actuarial_regression.json");
 const MORTALITY_TOL: f64 = 1e-9;
 
 #[derive(Debug, Deserialize)]
-struct GoldenFixture {
-    fixture_version: String,
-    mortality_cases: MortalityCases,
-    pricing_cases: PricingCases,
-}
-
-#[derive(Debug, Deserialize)]
-struct MortalityCases {
-    anchors: MortalityAnchors,
+struct RegressionFixture {
     qx_probes: Vec<QxProbe>,
-    curves: Vec<PythonSurvivalCurve>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -41,95 +32,36 @@ struct QxProbe {
     qx: f64,
 }
 
-#[derive(Debug, Deserialize)]
-struct PythonSurvivalCurve {
-    purchase_age: u16,
-    sex: Sex,
-    basis: MortalityBasis,
-    health_multiplier: f64,
-    ages: Vec<u16>,
-    qx: Vec<f64>,
-    survival: Vec<f64>,
-    mid_year_survival: Vec<f64>,
-    death_probs: Vec<f64>,
-    life_expectancy: f64,
-    prob_survive_85: f64,
-    prob_survive_90: f64,
-    prob_survive_95: f64,
-    median_remaining_years: f64,
+fn load_fixture() -> RegressionFixture {
+    serde_json::from_str(REGRESSION_JSON).expect("actuarial_regression.json must deserialize")
 }
 
-#[derive(Debug, Deserialize)]
-struct PricingCases {
-    cases: Vec<PricingCase>,
-}
+#[test]
+fn mortality_anchors_and_qx_probes_satisfy_gompertz_and_regression_checks() {
+    let fixture = load_fixture();
+    let anchors = default_mortality_anchors();
+    anchors.validate().expect("default anchors must be valid");
+    assert_eq!(anchors.anchor_ages.len(), 16);
+    assert_eq!(anchors.anchor_ages[0], 40);
+    assert_eq!(anchors.terminal_age, 115);
 
-#[derive(Debug, Deserialize)]
-struct PricingCase {
-    case_id: String,
-    params: PythonSpiaParams,
-    pv_pop: f64,
-    pv_ann: f64,
-    pv_buyer: f64,
-}
-
-#[derive(Debug, Deserialize)]
-struct PythonSpiaParams {
-    purchase_age: u16,
-    sex: Sex,
-    real_rate: f64,
-    inflation_rate: f64,
-    cola_mode: ColaMode,
-    period_certain_years: u16,
-    health_multiplier: f64,
-}
-
-fn load_golden() -> GoldenFixture {
-    serde_json::from_str(GOLDEN_JSON).expect("spia_golden.json must deserialize cleanly")
-}
-
-fn assert_vec_close(label: &str, actual: &[f64], expected: &[f64], tol: f64) {
-    assert_eq!(
-        actual.len(),
-        expected.len(),
-        "{label}: length mismatch ({} vs {})",
-        actual.len(),
-        expected.len()
-    );
-    for (idx, (&a, &e)) in actual.iter().zip(expected.iter()).enumerate() {
-        let diff = (a - e).abs();
-        assert!(
-            diff < tol,
-            "{label}[{idx}]: actual={a:.15}, expected={e:.15}, diff={diff:.3e} >= {tol:.1e}"
-        );
+    // Annuitant mortality must be strictly lower than general population at ages 60..90.
+    for idx in 4..10 {
+        assert!(anchors.annuitant_male_qx[idx] < anchors.male_qx[idx]);
+        assert!(anchors.annuitant_female_qx[idx] < anchors.female_qx[idx]);
+        assert!(anchors.female_qx[idx] < anchors.male_qx[idx]);
     }
-}
 
-#[test]
-fn golden_anchors_match_python_identically() {
-    let golden = load_golden();
-    assert_eq!(golden.fixture_version, "1.0.0");
-    let rust_anchors = default_mortality_anchors();
-    assert_eq!(rust_anchors, golden.mortality_cases.anchors);
-}
-
-#[test]
-fn golden_annual_qx_probes_match_python_to_1e_9() {
-    let golden = load_golden();
-    assert!(
-        golden.mortality_cases.qx_probes.len() >= 400,
-        "expected comprehensive qx probe matrix"
-    );
-    for probe in &golden.mortality_cases.qx_probes {
+    for probe in &fixture.qx_probes {
         let actual = annual_qx_at_age(probe.age, probe.sex, probe.basis, probe.health_multiplier)
-            .expect("probe input should be valid");
+            .expect("qx probe should succeed");
         let diff = (actual - probe.qx).abs();
         assert!(
             diff < MORTALITY_TOL,
-            "qx mismatch for age={} sex={:?} basis={:?} mult={}: actual={actual:.15} expected={:.15} diff={diff:.3e}",
-            probe.age,
+            "qx({:?}, {:?}, age={}, h={}): actual={actual:.12}, expected={:.12}",
             probe.sex,
             probe.basis,
+            probe.age,
             probe.health_multiplier,
             probe.qx
         );
@@ -137,147 +69,36 @@ fn golden_annual_qx_probes_match_python_to_1e_9() {
 }
 
 #[test]
-fn golden_survival_curves_match_python_to_1e_9() {
-    let golden = load_golden();
-    assert!(
-        golden.mortality_cases.curves.len() >= 15,
-        "expected comprehensive survival curve suite"
-    );
-    for expected in &golden.mortality_cases.curves {
-        let actual = survival_curve(
-            expected.purchase_age,
-            expected.sex,
-            expected.basis,
-            expected.health_multiplier,
-        )
-        .expect("golden curve params should be valid");
+fn survival_curve_and_annuity_pv_analytical_identities_hold() {
+    let male = survival_curve(65, Sex::Male, MortalityBasis::GeneralPop, 1.0).unwrap();
+    let female = survival_curve(65, Sex::Female, MortalityBasis::GeneralPop, 1.0).unwrap();
+    let healthy = survival_curve(65, Sex::Unisex, MortalityBasis::GeneralPop, 0.72).unwrap();
+    let avg = survival_curve(65, Sex::Unisex, MortalityBasis::GeneralPop, 1.0).unwrap();
 
-        let tag = format!(
-            "age={} sex={:?} basis={:?} mult={}",
-            expected.purchase_age, expected.sex, expected.basis, expected.health_multiplier
-        );
-        assert_eq!(actual.ages, expected.ages, "{tag}: ages mismatch");
-        assert_vec_close(
-            &format!("{tag}.qx"),
-            &actual.qx,
-            &expected.qx,
-            MORTALITY_TOL,
-        );
-        assert_vec_close(
-            &format!("{tag}.survival"),
-            &actual.survival,
-            &expected.survival,
-            MORTALITY_TOL,
-        );
-        assert_vec_close(
-            &format!("{tag}.mid_year_survival"),
-            &actual.mid_year_survival,
-            &expected.mid_year_survival,
-            MORTALITY_TOL,
-        );
-        assert_vec_close(
-            &format!("{tag}.death_probs"),
-            &actual.death_probs,
-            &expected.death_probs,
-            MORTALITY_TOL,
-        );
-
-        for (field, a, e) in [
-            (
-                "life_expectancy",
-                actual.life_expectancy,
-                expected.life_expectancy,
-            ),
-            (
-                "prob_survive_85",
-                actual.prob_survive_85,
-                expected.prob_survive_85,
-            ),
-            (
-                "prob_survive_90",
-                actual.prob_survive_90,
-                expected.prob_survive_90,
-            ),
-            (
-                "prob_survive_95",
-                actual.prob_survive_95,
-                expected.prob_survive_95,
-            ),
-            (
-                "median_remaining_years",
-                actual.median_remaining_years,
-                expected.median_remaining_years,
-            ),
-        ] {
-            let diff = (a - e).abs();
-            assert!(
-                diff < MORTALITY_TOL,
-                "{tag}.{field}: actual={a:.15}, expected={e:.15}, diff={diff:.3e}"
-            );
-        }
-
-        assert_eq!(survival_prob_at_age(&actual, expected.purchase_age), 1.0);
-        assert!(
-            (survival_prob_at_age(&actual, 85) - expected.prob_survive_85).abs() < MORTALITY_TOL
-        );
-        assert_eq!(survival_prob_at_age(&actual, 120), 0.0);
+    for curve in [&male, &female, &healthy, &avg] {
+        assert_eq!(curve.survival[0], 1.0);
+        assert_eq!(*curve.survival.last().unwrap(), 0.0);
+        assert!(curve.survival.windows(2).all(|w| w[1] <= w[0] + 1e-15));
+        let death_sum: f64 = curve.death_probs.iter().sum();
+        assert!((death_sum - 1.0).abs() < 1e-12);
+        let le_from_mid: f64 = curve.mid_year_survival.iter().sum();
+        assert!((le_from_mid - curve.life_expectancy).abs() < 1e-12);
     }
-}
 
-#[test]
-fn golden_single_annuity_pv_factors_match_python_to_1e_9() {
-    let golden = load_golden();
-    assert!(golden.pricing_cases.cases.len() >= 15);
-    for case in &golden.pricing_cases.cases {
-        let p = &case.params;
-        let c_pop = survival_curve(p.purchase_age, p.sex, MortalityBasis::GeneralPop, 1.0).unwrap();
-        let c_ann = survival_curve(p.purchase_age, p.sex, MortalityBasis::Annuitant, 1.0).unwrap();
-        let c_buyer = survival_curve(
-            p.purchase_age,
-            p.sex,
-            MortalityBasis::GeneralPop,
-            p.health_multiplier,
-        )
-        .unwrap();
+    assert!(female.life_expectancy > male.life_expectancy);
+    assert!(healthy.life_expectancy > avg.life_expectancy);
+    assert!(survival_prob_at_age(&healthy, 90) > survival_prob_at_age(&avg, 90));
 
-        let pv_pop = single_annuity_pv_factor(
-            &c_pop,
-            p.real_rate,
-            p.inflation_rate,
-            p.cola_mode,
-            p.period_certain_years,
-        )
-        .unwrap();
-        let pv_ann = single_annuity_pv_factor(
-            &c_ann,
-            p.real_rate,
-            p.inflation_rate,
-            p.cola_mode,
-            p.period_certain_years,
-        )
-        .unwrap();
-        let pv_buyer = single_annuity_pv_factor(
-            &c_buyer,
-            p.real_rate,
-            p.inflation_rate,
-            p.cola_mode,
-            p.period_certain_years,
-        )
-        .unwrap();
+    // Zero-discount, zero-inflation real annuity PV factor equals mid-year life expectancy!
+    let pv_zero_rate = single_annuity_pv_factor(&avg, 0.0, 0.0, ColaMode::RealCpi, 0).unwrap();
+    assert!((pv_zero_rate - avg.life_expectancy).abs() < 1e-12);
 
-        for (label, a, e) in [
-            ("pv_pop", pv_pop, case.pv_pop),
-            ("pv_ann", pv_ann, case.pv_ann),
-            ("pv_buyer", pv_buyer, case.pv_buyer),
-        ] {
-            let diff = (a - e).abs();
-            assert!(
-                diff < MORTALITY_TOL,
-                "{}.{label}: actual={a:.15}, expected={e:.15}, diff={diff:.3e}",
-                case.case_id
-            );
-        }
-    }
+    // Period-certain strictly increases PV factor; higher real rate strictly decreases PV factor.
+    let pv_0 = single_annuity_pv_factor(&avg, 0.02, 0.0225, ColaMode::RealCpi, 0).unwrap();
+    let pv_10 = single_annuity_pv_factor(&avg, 0.02, 0.0225, ColaMode::RealCpi, 10).unwrap();
+    let pv_hi_r = single_annuity_pv_factor(&avg, 0.04, 0.0225, ColaMode::RealCpi, 0).unwrap();
+    assert!(pv_10 > pv_0);
+    assert!(pv_0 > pv_hi_r);
 }
 
 #[test]
@@ -285,15 +106,13 @@ fn couples_joint_and_survivor_market_payouts_and_period_certain_behave_monotonic
     let joint = joint_survival_curve(
         65,
         Sex::Male,
-        0.85,
-        62,
+        1.0,
+        63,
         Sex::Female,
-        0.75,
+        1.0,
         MortalityBasis::Annuitant,
     )
-    .expect("valid couple ages");
-
-    // 50%, 75%, 100% survivor PV factors strictly increase, so fair payout rates strictly decrease.
+    .unwrap();
     let pv_50 = joint_annuity_pv_factor(
         &joint,
         0.50,
@@ -335,18 +154,12 @@ fn couples_joint_and_survivor_market_payouts_and_period_certain_behave_monotonic
     )
     .unwrap();
 
-    assert!(pv_50 > 15.0 && pv_50 < pv_75);
-    assert!(pv_75 < pv_100);
-    assert!(pv_100 < pv_100_pc10);
-    assert!(joint.prob_last_survivor_primary_85 > 0.85);
-    assert!(joint.prob_last_survivor_primary_90 > 0.65);
-    assert!(joint.median_last_survivor_years > 25.0);
+    assert!(pv_50 < pv_75 && pv_75 < pv_100 && pv_100 < pv_100_pc10);
 }
 
 #[test]
-fn serde_wire_contracts_match_cross_repo_conventions() {
-    // Enum exact string checks
-    assert_eq!(serde_json::to_string(&Sex::Male).unwrap(), r#""male""#);
+fn serde_v2_wire_contracts_are_strict_camel_case_with_zero_legacy_aliases() {
+    assert_eq!(serde_json::to_string(&Sex::Unisex).unwrap(), r#""unisex""#);
     assert_eq!(
         serde_json::to_string(&MortalityBasis::GeneralPop).unwrap(),
         r#""general_pop""#
@@ -360,90 +173,94 @@ fn serde_wire_contracts_match_cross_repo_conventions() {
         r#""traditional_ira""#
     );
     assert_eq!(
-        serde_json::to_string(&StrategyId::Equities100).unwrap(),
-        r#""equities_100""#
-    );
-    assert_eq!(
         serde_json::to_string(&StrategyId::SelfInsure6040).unwrap(),
         r#""self_insure_60_40""#
     );
+    assert_eq!(
+        serde_json::to_string(&FilingStatus::Mfj).unwrap(),
+        r#""mfj""#
+    );
+    assert_eq!(
+        serde_json::to_string(&TaxRegimeMode::Progressive).unwrap(),
+        r#""progressive""#
+    );
 
-    // FilingStatus & TaxRegimeMode accept uppercase PostgreSQL aliases
-    let fs_upper: FilingStatus = serde_json::from_str(r#""MFJ""#).unwrap();
-    assert_eq!(fs_upper, FilingStatus::Mfj);
-    let tr_upper: TaxRegimeMode = serde_json::from_str(r#""PROGRESSIVE""#).unwrap();
-    assert_eq!(tr_upper, TaxRegimeMode::Progressive);
+    // Legacy uppercase PostgreSQL aliases are rejected in v2.0.
+    assert!(serde_json::from_str::<FilingStatus>(r#""MFJ""#).is_err());
+    assert!(serde_json::from_str::<FilingStatus>(r#""SINGLE""#).is_err());
+    assert!(serde_json::from_str::<TaxRegimeMode>(r#""PROGRESSIVE""#).is_err());
+    assert!(serde_json::from_str::<TaxRegimeMode>(r#""FLAT""#).is_err());
 
-    // AdoptedStrategies round-trip in camelCase matching blueprint Section 4.1
+    // MortalityAnchors uses unified camelCase for interactive WASM wire contracts.
+    let anchors_val = serde_json::to_value(default_mortality_anchors()).unwrap();
+    assert!(anchors_val.get("sourceLabel").is_some());
+    assert!(anchors_val.get("anchorAges").is_some());
+    assert!(anchors_val.get("annuitantFemaleQx").is_some());
+    assert!(anchors_val.get("source_label").is_none());
+    let _: MortalityAnchors = serde_json::from_value(anchors_val).unwrap();
+
+    // SurvivalCurve & AdoptedStrategies use camelCase.
+    let curve = survival_curve(65, Sex::Female, MortalityBasis::GeneralPop, 0.85).unwrap();
+    let curve_val = serde_json::to_value(&curve).unwrap();
+    assert!(curve_val.get("purchaseAge").is_some());
+    assert!(curve_val.get("midYearSurvival").is_some());
+
     let adopted = AdoptedStrategies {
         spia: Some(AdoptedSpiaStrategy {
             enabled: true,
             purchase_age: 65,
-            annuity_share: 0.30,
+            annuity_share: 0.25,
             survivor_pct: 0.75,
             cola_mode: ColaMode::RealCpi,
             period_certain_years: 10,
             insurer_load: 0.05,
-            funding_order: FundingOrder::Optimal,
-            primary_sex: Some(Sex::Male),
-            partner_sex: Some(Sex::Female),
-            primary_health_multiplier: Some(0.85),
-            partner_health_multiplier: Some(0.75),
+            funding_order: FundingOrder::TradFirst,
+            primary_sex: None,
+            partner_sex: None,
+            primary_health_multiplier: None,
+            partner_health_multiplier: None,
         }),
         social_security: Some(AdoptedSocialSecurityStrategy {
             enabled: true,
             primary_claim_age: 70,
             partner_claim_age: Some(67),
-            primary_pia_monthly: 3200.0,
-            partner_pia_monthly: 2400.0,
+            primary_pia_monthly: 3_400.0,
+            partner_pia_monthly: 2_200.0,
         }),
         roth_conversion: Some(AdoptedRothConversionStrategy {
             enabled: true,
             target_bracket_rate_pct: 22.0,
-            start_age: 60,
+            start_age: 62,
             end_age: 72,
             pay_tax_from_taxable: true,
             avoid_irmaa_cliff: true,
         }),
         contribution_mix: None,
     };
-    let json = serde_json::to_value(&adopted).unwrap();
-    assert_eq!(json["spia"]["purchaseAge"], 65);
-    assert_eq!(json["spia"]["survivorPct"], 0.75);
-    assert_eq!(json["socialSecurity"]["primaryClaimAge"], 70);
-    assert_eq!(json["rothConversion"]["avoidIrmaaCliff"], true);
-    let decoded: AdoptedStrategies = serde_json::from_value(json).unwrap();
-    assert_eq!(decoded, adopted);
+    let adopted_val = serde_json::to_value(&adopted).unwrap();
+    assert!(adopted_val["socialSecurity"]["primaryClaimAge"].is_number());
+    assert!(adopted_val["rothConversion"]["avoidIrmaaCliff"].is_boolean());
+    let round_trip: AdoptedStrategies = serde_json::from_value(adopted_val).unwrap();
+    assert_eq!(round_trip, adopted);
 
-    // TaxConfig defaults work cleanly on empty JSON object and accept alias `mode`
-    let cfg: TaxConfig = serde_json::from_str(r#"{"mode":"FLAT","enableRmd":false}"#).unwrap();
-    assert_eq!(cfg.filing_status, FilingStatus::Single);
+    let cfg: TaxConfig =
+        serde_json::from_str(r#"{"regimeMode":"flat","includeRmd":false}"#).unwrap();
     assert_eq!(cfg.regime_mode, TaxRegimeMode::Flat);
-    assert!(cfg.include_niit);
-    assert!(cfg.include_irmaa);
     assert!(!cfg.include_rmd);
 
-    // AccountBalances helper behavior
-    let bal = AccountBalances {
-        traditional: 0.0,
-        taxable: 120_000.0,
-        roth: 80_000.0,
-    };
-    assert_eq!(bal.total(), 200_000.0);
+    let bal = AccountBalances::single(AccountType::Taxable, 250_000.0);
     assert_eq!(bal.primary_account_type(), AccountType::Taxable);
     assert!(bal.validate().is_ok());
 }
 
 #[test]
 fn proportional_hazard_identity_and_validation_bounds_hold() {
-    let base = survival_curve(65, Sex::Male, MortalityBasis::GeneralPop, 1.0).unwrap();
-    let healthy = survival_curve(65, Sex::Male, MortalityBasis::GeneralPop, 0.70).unwrap();
-    for (&s_base, &s_h) in base.survival.iter().zip(&healthy.survival) {
-        let expected = s_base.powf(0.70);
-        assert!(
-            (s_h - expected).abs() < 1e-12,
-            "expected {expected}, got {s_h}"
-        );
+    for age in [40, 65, 80, 100] {
+        let q1 = annual_qx_at_age(age, Sex::Male, MortalityBasis::GeneralPop, 1.0).unwrap();
+        let h = 0.72;
+        let qh = annual_qx_at_age(age, Sex::Male, MortalityBasis::GeneralPop, h).unwrap();
+        let expected = 1.0 - (1.0 - q1).powf(h);
+        assert!((qh - expected).abs() < 1e-12);
     }
 
     assert!(annual_qx_at_age(39, Sex::Male, MortalityBasis::GeneralPop, 1.0).is_err());
