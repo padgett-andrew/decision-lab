@@ -1,0 +1,30 @@
+/* tslint:disable */
+/* eslint-disable */
+export const memory: WebAssembly.Memory;
+export const bivariateNormalJointProb: (a: number, b: number, c: number) => [number, number, number];
+export const buildScreeningPrevalenceCurve: (a: any) => [number, number, number];
+export const computeNflAirDensity: (a: any) => [number, number, number];
+export const computeSurvivalCurve: (a: any) => [number, number, number];
+export const evaluateEarlyRetirementBridge: (a: any) => [number, number, number];
+export const evaluateNflEwpaCurve: (a: any) => [number, number, number];
+export const evaluateNflFourthDown: (a: any) => [number, number, number];
+export const evaluateQuickAnnuityDollars: (a: any) => [number, number, number];
+export const evaluateQuickAnnuityDollarsBatch: (a: any) => [number, number, number, number];
+export const evaluateScreening: (a: any) => [number, number, number];
+export const evaluateSpia: (a: any) => [number, number, number];
+export const init_panic_hook: () => void;
+export const nflCloseFinishProb: (a: any) => [number, number, number];
+export const nflDomeEquivalentDistance: (a: any) => [number, number, number];
+export const nflMissedFgOppYardline100: (a: number, b: number) => number;
+export const nflTimeoutOptionValue: (a: any) => [number, number, number];
+export const predictNflKickPosterior: (a: any) => [number, number, number];
+export const predictNflWinProb: (a: any) => [number, number, number];
+export const priceSpia: (a: any) => [number, number, number];
+export const __wbindgen_malloc: (a: number, b: number) => number;
+export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __wbindgen_exn_store: (a: number) => void;
+export const __externref_table_alloc: () => number;
+export const __wbindgen_externrefs: WebAssembly.Table;
+export const __externref_table_dealloc: (a: number) => void;
+export const __wbindgen_start: () => void;

@@ -1,0 +1,80 @@
+{
+  "name": "@apadgett/decision-engine",
+  "version": "2.0.0",
+  "description": "Pure Rust/WebAssembly quantitative decision engine for Studies 01-03 (NFL, Screening, SPIA) and Retirement Planning (50-state 2026 taxes, Social Security, Roth, Monte Carlo, Joint Optimizer).",
+  "type": "module",
+  "license": "MIT",
+  "author": "Andrew Padgett",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/padgett-andrew/decision-lab.git"
+  },
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "workerd": "./dist/workerd.js",
+      "node": "./dist/node.js",
+      "browser": "./dist/browser.js",
+      "default": "./dist/browser.js"
+    },
+    "./workerd": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/workerd.js"
+    },
+    "./node": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./browser": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/browser.js"
+    },
+    "./studies": {
+      "types": "./dist/studies/index.d.ts",
+      "workerd": "./dist/studies/workerd.js",
+      "node": "./dist/studies/node.js",
+      "browser": "./dist/studies/browser.js",
+      "default": "./dist/studies/browser.js"
+    },
+    "./studies/workerd": {
+      "types": "./dist/studies/index.d.ts",
+      "default": "./dist/studies/workerd.js"
+    },
+    "./studies/node": {
+      "types": "./dist/studies/index.d.ts",
+      "default": "./dist/studies/node.js"
+    },
+    "./studies/browser": {
+      "types": "./dist/studies/index.d.ts",
+      "default": "./dist/studies/browser.js"
+    },
+    "./planning": {
+      "types": "./dist/planning/index.d.ts",
+      "workerd": "./dist/planning/workerd.js",
+      "node": "./dist/planning/node.js",
+      "browser": "./dist/planning/browser.js",
+      "default": "./dist/planning/browser.js"
+    },
+    "./planning/workerd": {
+      "types": "./dist/planning/index.d.ts",
+      "default": "./dist/planning/workerd.js"
+    },
+    "./planning/node": {
+      "types": "./dist/planning/index.d.ts",
+      "default": "./dist/planning/node.js"
+    },
+    "./planning/browser": {
+      "types": "./dist/planning/index.d.ts",
+      "default": "./dist/planning/browser.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
