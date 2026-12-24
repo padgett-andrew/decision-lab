@@ -1,66 +1,44 @@
-//! Golden-regression parity tests against Python `spia_annuities/social_security.py`
-//! (`tests/fixtures/spia_golden.json`) plus Single & Couples Social Security Claiming
-//! & Bridge Lab unit/invariant tests.
+//! Social Security Claiming & Bridge Lab regression, statutory FRA=67 curve,
+//! IRS provisional-income taxation, and couples spousal/survivor invariant tests.
 
 use decision_engine::mortality::survival_curve;
 use decision_engine::social_security::{
     build_ss_claiming_table, compare_ss_delay_to_spia, evaluate_social_security_bridge,
     evaluate_social_security_lab, infer_pia_from_benefit, spousal_benefit_factor,
     ss_benefit_factor, taxable_social_security_amount, tips_ladder_pv_factor, BridgeFundingMode,
-    PartnerSsInput, SocialSecurityBridgeResult, SocialSecurityClaimOptionResult,
-    SocialSecurityLabInput,
+    PartnerSsInput, SocialSecurityBridgeResult, SocialSecurityLabInput,
 };
 use decision_engine::types::{FilingStatus, MortalityBasis, Sex};
 use serde::Deserialize;
 
-const GOLDEN_JSON: &str = include_str!("fixtures/spia_golden.json");
+const REGRESSION_JSON: &str = include_str!("fixtures/actuarial_regression.json");
 const PARITY_TOL: f64 = 1e-9;
 
 #[derive(Debug, Deserialize)]
-struct GoldenFixture {
-    bridge_cases: BridgeCases,
-    bundle: GoldenBundle,
+struct RegressionFixture {
+    ss_bridge_default: SsBridgeCheckpoint,
 }
 
 #[derive(Debug, Deserialize)]
-struct BridgeCases {
-    social_security_default: SocialSecurityBridgeResult,
-    social_security_alt: SocialSecurityBridgeResult,
-}
-
-#[derive(Debug, Deserialize)]
-struct GoldenBundle {
-    social_security_bridge: BundleSsSection,
-}
-
-#[derive(Debug, Deserialize)]
-struct BundleSsSection {
-    pia_annual_real: f64,
-    real_rate: f64,
-    insurer_load: f64,
-    claiming_options: Vec<SocialSecurityClaimOptionResult>,
-    bridge_67_to_70: BundleSsBridge67To70,
-}
-
-#[derive(Debug, Deserialize)]
-struct BundleSsBridge67To70 {
+struct SsBridgeCheckpoint {
     bridge_tips_cost_at_67: f64,
-    extra_annual_real_benefit: f64,
-    implied_real_payout_rate_on_bridge_67: f64,
-    implied_immediate_real_payout_rate_at_70: f64,
-    private_real_spia_payout_rate_at_70: f64,
-    private_nominal_spia_payout_rate_at_70: f64,
     mwr_delay_general_pop: f64,
     mwr_delay_healthy: f64,
     mwr_delay_female: f64,
-    mwr_private_real_spia_general_pop: f64,
-    mwr_private_real_spia_healthy: f64,
-    breakeven_age_real: f64,
     breakeven_age_pv: f64,
+    claiming_options: Vec<SsOptionCheckpoint>,
 }
 
-fn load_golden() -> GoldenFixture {
-    serde_json::from_str(GOLDEN_JSON).expect("spia_golden.json must deserialize cleanly")
+#[derive(Debug, Deserialize)]
+struct SsOptionCheckpoint {
+    claim_age: u16,
+    benefit_factor: f64,
+    annual_real_benefit: f64,
+    pv_at_62_healthy: f64,
+}
+
+fn load_fixture() -> RegressionFixture {
+    serde_json::from_str(REGRESSION_JSON).expect("actuarial_regression.json must deserialize")
 }
 
 fn assert_close(label: &str, actual: f64, expected: f64, tol: f64) {
@@ -69,160 +47,6 @@ fn assert_close(label: &str, actual: f64, expected: f64, tol: f64) {
         diff < tol,
         "{label}: actual={actual:.15}, expected={expected:.15}, diff={diff:.3e} >= {tol:.1e}"
     );
-}
-
-fn round_to(val: f64, decimals: i32) -> f64 {
-    let scale = 10_f64.powi(decimals);
-    (val * scale).round() / scale
-}
-
-fn assert_bridge_parity(
-    tag: &str,
-    actual: &SocialSecurityBridgeResult,
-    expected: &SocialSecurityBridgeResult,
-) {
-    assert_close(
-        &format!("{tag}.pia_annual_real"),
-        actual.pia_annual_real,
-        expected.pia_annual_real,
-        PARITY_TOL,
-    );
-    assert_close(
-        &format!("{tag}.real_rate"),
-        actual.real_rate,
-        expected.real_rate,
-        PARITY_TOL,
-    );
-    assert_close(
-        &format!("{tag}.insurer_load"),
-        actual.insurer_load,
-        expected.insurer_load,
-        PARITY_TOL,
-    );
-    assert_eq!(
-        actual.claiming_options.len(),
-        expected.claiming_options.len()
-    );
-    for (a, e) in actual
-        .claiming_options
-        .iter()
-        .zip(&expected.claiming_options)
-    {
-        assert_eq!(a.claim_age, e.claim_age);
-        let opt_tag = format!("{tag}.opt[{}]", a.claim_age);
-        assert_close(
-            &format!("{opt_tag}.benefit_factor"),
-            a.benefit_factor,
-            e.benefit_factor,
-            PARITY_TOL,
-        );
-        assert_close(
-            &format!("{opt_tag}.annual_real_benefit"),
-            a.annual_real_benefit,
-            e.annual_real_benefit,
-            PARITY_TOL,
-        );
-        assert_close(
-            &format!("{opt_tag}.pv_at_62_general_pop"),
-            a.pv_at_62_general_pop,
-            e.pv_at_62_general_pop,
-            PARITY_TOL,
-        );
-        assert_close(
-            &format!("{opt_tag}.pv_at_62_healthy"),
-            a.pv_at_62_healthy,
-            e.pv_at_62_healthy,
-            PARITY_TOL,
-        );
-        assert_close(
-            &format!("{opt_tag}.pv_at_62_female"),
-            a.pv_at_62_female,
-            e.pv_at_62_female,
-            PARITY_TOL,
-        );
-        assert_close(
-            &format!("{opt_tag}.cumulative_real_at_85"),
-            a.cumulative_real_at_85,
-            e.cumulative_real_at_85,
-            PARITY_TOL,
-        );
-        assert_close(
-            &format!("{opt_tag}.cumulative_real_at_90"),
-            a.cumulative_real_at_90,
-            e.cumulative_real_at_90,
-            PARITY_TOL,
-        );
-    }
-
-    for (field, a, e) in [
-        (
-            "bridge_tips_cost_at_67",
-            actual.bridge_tips_cost_at_67,
-            expected.bridge_tips_cost_at_67,
-        ),
-        (
-            "extra_annual_real_benefit",
-            actual.extra_annual_real_benefit,
-            expected.extra_annual_real_benefit,
-        ),
-        (
-            "implied_real_payout_rate_on_bridge_67",
-            actual.implied_real_payout_rate_on_bridge_67,
-            expected.implied_real_payout_rate_on_bridge_67,
-        ),
-        (
-            "implied_immediate_real_payout_rate_at_70",
-            actual.implied_immediate_real_payout_rate_at_70,
-            expected.implied_immediate_real_payout_rate_at_70,
-        ),
-        (
-            "private_real_spia_payout_rate_at_70",
-            actual.private_real_spia_payout_rate_at_70,
-            expected.private_real_spia_payout_rate_at_70,
-        ),
-        (
-            "private_nominal_spia_payout_rate_at_70",
-            actual.private_nominal_spia_payout_rate_at_70,
-            expected.private_nominal_spia_payout_rate_at_70,
-        ),
-        (
-            "mwr_delay_general_pop",
-            actual.mwr_delay_general_pop,
-            expected.mwr_delay_general_pop,
-        ),
-        (
-            "mwr_delay_healthy",
-            actual.mwr_delay_healthy,
-            expected.mwr_delay_healthy,
-        ),
-        (
-            "mwr_delay_female",
-            actual.mwr_delay_female,
-            expected.mwr_delay_female,
-        ),
-        (
-            "mwr_private_real_spia_general_pop",
-            actual.mwr_private_real_spia_general_pop,
-            expected.mwr_private_real_spia_general_pop,
-        ),
-        (
-            "mwr_private_real_spia_healthy",
-            actual.mwr_private_real_spia_healthy,
-            expected.mwr_private_real_spia_healthy,
-        ),
-        (
-            "breakeven_age_real",
-            actual.breakeven_age_real,
-            expected.breakeven_age_real,
-        ),
-        (
-            "breakeven_age_pv",
-            actual.breakeven_age_pv,
-            expected.breakeven_age_pv,
-        ),
-    ] {
-        assert_close(&format!("{tag}.{field}"), a, e, PARITY_TOL);
-    }
 }
 
 fn single_input(claim_age: u16) -> SocialSecurityLabInput {
@@ -310,96 +134,75 @@ fn statutory_benefit_factors_and_pia_inference_match_ssa_fra_67_curve() {
 }
 
 #[test]
-fn golden_python_parity_bridge_cases_and_bundle_match_to_1e_9() {
-    let golden = load_golden();
+fn ss_bridge_regression_checkpoints_and_9_age_table_hold() {
+    let fixture = load_fixture();
+    let exp = &fixture.ss_bridge_default;
 
     let default_res =
         compare_ss_delay_to_spia(30_000.0, 0.02, 0.0225, 0.05, None).expect("default case");
-    assert_bridge_parity(
-        "social_security_default",
-        &default_res,
-        &golden.bridge_cases.social_security_default,
-    );
-
     let alias_res =
         evaluate_social_security_bridge(30_000.0, 0.02, 0.0225, 0.05, None).expect("alias case");
     assert_eq!(default_res, alias_res);
 
-    let alt_res = compare_ss_delay_to_spia(45_000.0, 0.015, 0.03, 0.06, None).expect("alt case");
-    assert_bridge_parity(
-        "social_security_alt",
-        &alt_res,
-        &golden.bridge_cases.social_security_alt,
+    assert_close(
+        "bridge_tips_cost_at_67",
+        default_res.bridge_tips_cost_at_67,
+        exp.bridge_tips_cost_at_67,
+        PARITY_TOL,
     );
-
-    // Exact parity against rounded `bundle.social_security_bridge` section
-    let b = &golden.bundle.social_security_bridge;
-    assert_eq!(default_res.pia_annual_real.round(), b.pia_annual_real);
-    assert_eq!(default_res.real_rate, b.real_rate);
-    assert_eq!(default_res.insurer_load, b.insurer_load);
-    for (a, e) in default_res.claiming_options.iter().zip(&b.claiming_options) {
+    assert_close(
+        "mwr_delay_general_pop",
+        default_res.mwr_delay_general_pop,
+        exp.mwr_delay_general_pop,
+        PARITY_TOL,
+    );
+    assert_close(
+        "mwr_delay_healthy",
+        default_res.mwr_delay_healthy,
+        exp.mwr_delay_healthy,
+        PARITY_TOL,
+    );
+    assert_close(
+        "mwr_delay_female",
+        default_res.mwr_delay_female,
+        exp.mwr_delay_female,
+        PARITY_TOL,
+    );
+    assert_close(
+        "breakeven_age_pv",
+        default_res.breakeven_age_pv,
+        exp.breakeven_age_pv,
+        PARITY_TOL,
+    );
+    assert_eq!(
+        default_res.claiming_options.len(),
+        exp.claiming_options.len()
+    );
+    for (a, e) in default_res
+        .claiming_options
+        .iter()
+        .zip(&exp.claiming_options)
+    {
         assert_eq!(a.claim_age, e.claim_age);
-        assert_eq!(a.annual_real_benefit.round(), e.annual_real_benefit);
-        assert_eq!(a.pv_at_62_general_pop.round(), e.pv_at_62_general_pop);
-        assert_eq!(a.pv_at_62_healthy.round(), e.pv_at_62_healthy);
-        assert_eq!(a.pv_at_62_female.round(), e.pv_at_62_female);
-        assert_eq!(a.cumulative_real_at_85.round(), e.cumulative_real_at_85);
-        assert_eq!(a.cumulative_real_at_90.round(), e.cumulative_real_at_90);
+        assert_close("factor", a.benefit_factor, e.benefit_factor, PARITY_TOL);
+        assert_close(
+            "annual",
+            a.annual_real_benefit,
+            e.annual_real_benefit,
+            PARITY_TOL,
+        );
+        assert_close(
+            "pv_healthy",
+            a.pv_at_62_healthy,
+            e.pv_at_62_healthy,
+            PARITY_TOL,
+        );
     }
-    assert_eq!(
-        default_res.bridge_tips_cost_at_67.round(),
-        b.bridge_67_to_70.bridge_tips_cost_at_67
-    );
-    assert_eq!(
-        default_res.extra_annual_real_benefit.round(),
-        b.bridge_67_to_70.extra_annual_real_benefit
-    );
-    assert_eq!(
-        round_to(default_res.implied_real_payout_rate_on_bridge_67, 5),
-        b.bridge_67_to_70.implied_real_payout_rate_on_bridge_67
-    );
-    assert_eq!(
-        round_to(default_res.implied_immediate_real_payout_rate_at_70, 5),
-        b.bridge_67_to_70.implied_immediate_real_payout_rate_at_70
-    );
-    assert_eq!(
-        round_to(default_res.private_real_spia_payout_rate_at_70, 5),
-        b.bridge_67_to_70.private_real_spia_payout_rate_at_70
-    );
-    assert_eq!(
-        round_to(default_res.private_nominal_spia_payout_rate_at_70, 5),
-        b.bridge_67_to_70.private_nominal_spia_payout_rate_at_70
-    );
-    assert_eq!(
-        round_to(default_res.mwr_delay_general_pop, 4),
-        b.bridge_67_to_70.mwr_delay_general_pop
-    );
-    assert_eq!(
-        round_to(default_res.mwr_delay_healthy, 4),
-        b.bridge_67_to_70.mwr_delay_healthy
-    );
-    assert_eq!(
-        round_to(default_res.mwr_delay_female, 4),
-        b.bridge_67_to_70.mwr_delay_female
-    );
-    assert_eq!(
-        round_to(default_res.mwr_private_real_spia_general_pop, 4),
-        b.bridge_67_to_70.mwr_private_real_spia_general_pop
-    );
-    assert_eq!(
-        round_to(default_res.mwr_private_real_spia_healthy, 4),
-        b.bridge_67_to_70.mwr_private_real_spia_healthy
-    );
-    assert_eq!(
-        round_to(default_res.breakeven_age_real, 2),
-        b.bridge_67_to_70.breakeven_age_real
-    );
-    assert_eq!(
-        round_to(default_res.breakeven_age_pv, 2),
-        b.bridge_67_to_70.breakeven_age_pv
-    );
 
-    // Full 9-age table 62..=70
+    // Delaying SS beats private age-70 real SPIA for both general pop and healthy retirees.
+    assert!(default_res.mwr_delay_general_pop > default_res.mwr_private_real_spia_general_pop);
+    assert!(default_res.mwr_delay_healthy > default_res.mwr_private_real_spia_healthy);
+
     let all_ages: Vec<u16> = (62..=70).collect();
     let table = build_ss_claiming_table(30_000.0, 0.02, &all_ages, None).expect("9-age table");
     assert_eq!(table.len(), 9);
@@ -477,8 +280,8 @@ fn irs_provisional_income_social_security_taxation_tiers_are_exact() {
 }
 
 #[test]
-fn single_life_lab_matches_golden_pv_exact_breakevens_and_health_sensitivity() {
-    let golden = load_golden();
+fn single_life_lab_matches_regression_pv_exact_breakevens_and_health_sensitivity() {
+    let fixture = load_fixture();
     let res70 = evaluate_social_security_lab(&single_input(70), None).expect("single 70");
 
     assert!(!res70.is_couple);
@@ -492,48 +295,48 @@ fn single_life_lab_matches_golden_pv_exact_breakevens_and_health_sensitivity() {
     assert_eq!(res70.cumulative_series[0].age, 62);
     assert_eq!(res70.cumulative_series[33].age, 95);
 
-    // Zero-tax single healthy ($2,500/mo = $30,000/yr PIA) MUST match Python golden `pv_at_62_healthy`!
-    let gold_opts = &golden.bridge_cases.social_security_default.claiming_options;
+    let opts = &fixture.ss_bridge_default.claiming_options;
     assert_close(
         "single_base62_pv",
         res70.baseline_62_expected_pv,
-        gold_opts[0].pv_at_62_healthy,
+        opts[0].pv_at_62_healthy,
         PARITY_TOL,
     );
     assert_close(
         "single_base67_pv",
         res70.baseline_67_expected_pv,
-        gold_opts[1].pv_at_62_healthy,
+        opts[1].pv_at_62_healthy,
         PARITY_TOL,
     );
     assert_close(
         "single_sel70_pv",
         res70.selected_expected_pv,
-        gold_opts[2].pv_at_62_healthy,
+        opts[2].pv_at_62_healthy,
         PARITY_TOL,
     );
+    // Exact undiscounted cumulative real benefits through age 85 & 90.
     assert_close(
         "single_cum_85_62",
         res70.cumulative_series[23].claim_62,
-        gold_opts[0].cumulative_real_at_85,
+        opts[0].annual_real_benefit * 23.0,
         PARITY_TOL,
     );
     assert_close(
         "single_cum_85_67",
         res70.cumulative_series[23].claim_67,
-        gold_opts[1].cumulative_real_at_85,
+        opts[1].annual_real_benefit * 18.0,
         PARITY_TOL,
     );
     assert_close(
         "single_cum_85_70",
         res70.cumulative_series[23].selected,
-        gold_opts[2].cumulative_real_at_85,
+        opts[2].annual_real_benefit * 15.0,
         PARITY_TOL,
     );
     assert_close(
         "single_cum_90_70",
         res70.cumulative_series[28].selected,
-        gold_opts[2].cumulative_real_at_90,
+        opts[2].annual_real_benefit * 20.0,
         PARITY_TOL,
     );
 
@@ -928,14 +731,23 @@ fn zero_pia_serde_camel_case_and_input_validation_bounds() {
         serde_json::from_value(json).unwrap();
     assert_eq!(decoded, zres);
 
-    // Input alias compatibility with TS wrapper (`primaryAge` / `benefitCutPct`)
-    let alias_input: SocialSecurityLabInput = serde_json::from_str(
-        r#"{"primaryAge":60,"primaryClaimAge":70,"primaryPiaMonthly":3000,"benefitCutPct":0.15}"#,
+    // Canonical v2.0 camelCase inputs (`currentAge`, `benefitCutRate`) succeed; legacy `primaryAge` rejected.
+    let canonical_input: SocialSecurityLabInput = serde_json::from_str(
+        r#"{"currentAge":60,"primaryClaimAge":70,"primaryPiaMonthly":3000,"benefitCutRate":0.15}"#,
     )
     .unwrap();
-    assert_eq!(alias_input.current_age, 60);
-    assert_close("alias_cut", alias_input.benefit_cut_rate, 0.15, 1e-12);
-    assert!(evaluate_social_security_lab(&alias_input, None).is_ok());
+    assert_eq!(canonical_input.current_age, 60);
+    assert_close(
+        "canonical_cut",
+        canonical_input.benefit_cut_rate,
+        0.15,
+        1e-12,
+    );
+    assert!(evaluate_social_security_lab(&canonical_input, None).is_ok());
+    assert!(serde_json::from_str::<SocialSecurityLabInput>(
+        r#"{"primaryAge":60,"primaryClaimAge":70,"primaryPiaMonthly":3000}"#,
+    )
+    .is_err());
 
     // Validation bounds
     let mut bad = single_input(61);

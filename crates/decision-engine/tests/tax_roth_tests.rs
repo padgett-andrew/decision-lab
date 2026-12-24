@@ -1170,26 +1170,21 @@ fn withdrawal_solver_batch_smoke_100k_path_years_zero_nan() {
 }
 
 #[test]
-fn wasm_typescript_camel_case_alias_deserialization() {
+fn wasm_typescript_v2_canonical_camel_case_deserialization() {
     let tax_json = r#"{
         "ordinaryIncome": 90000,
-        "longTermCapitalGains": 25000,
-        "socialSecurityGross": 30000,
+        "ltcgIncome": 25000,
+        "ssGross": 30000,
         "primaryAge": 67,
         "partnerAge": null,
-        "priorMagiForIrmaa": 100000
+        "irmaaLookbackMagi": 100000
     }"#;
     let tax_in: AnnualTaxInput =
-        serde_json::from_str(tax_json).expect("TS AnnualTaxInput aliases must deserialize");
+        serde_json::from_str(tax_json).expect("TS AnnualTaxInput must deserialize");
     let bd = compute_annual_tax(&tax_in, &TaxConfig::default());
-    assert_close(
-        "alias ltcg parsed",
-        tax_in.ltcg_income,
-        25_000.0,
-        DOLLAR_TOL,
-    );
-    assert_close("alias ss parsed", tax_in.ss_gross, 30_000.0, DOLLAR_TOL);
-    assert_close("alias irmaa lookback", bd.irmaa_surcharge, 0.0, DOLLAR_TOL);
+    assert_close("ltcg parsed", tax_in.ltcg_income, 25_000.0, DOLLAR_TOL);
+    assert_close("ss parsed", tax_in.ss_gross, 30_000.0, DOLLAR_TOL);
+    assert_close("irmaa lookback", bd.irmaa_surcharge, 0.0, DOLLAR_TOL);
     assert!(bd.headroom_to_next_bracket > 0.0);
 
     let roth_json = r#"{
@@ -1198,27 +1193,33 @@ fn wasm_typescript_camel_case_alias_deserialization() {
         "retirementAge": 62,
         "planningAge": 92,
         "balances": { "traditional": 1200000, "taxable": 250000, "roth": 100000 },
-        "annualSpending": 85000,
+        "annualRetirementSpend": 85000,
         "expectedRealReturnPct": 5.0,
         "targetBracketRatePct": 22,
         "startAge": 62,
         "endAge": 70,
         "payTaxFromTaxable": true,
         "avoidIrmaaCliff": true,
-        "primarySsAnnualReal": 36000,
+        "primarySsAnnual": 36000,
         "primarySsStartAge": 70,
-        "partnerSsAnnualReal": 20000,
+        "partnerSsAnnual": 20000,
         "partnerSsStartAge": 70,
-        "annualPensionOrSpia": 10000,
-        "pensionOrSpiaStartAge": 65,
-        "taxConfig": { "filingStatus": "MFJ", "primaryBirthYear": 1964 }
+        "spiaAnnualTaxableIncome": 10000,
+        "spiaStartAge": 65,
+        "taxConfig": { "filingStatus": "mfj", "primaryBirthYear": 1964 }
     }"#;
-    let roth_in: RothConversionLabInput = serde_json::from_str(roth_json)
-        .expect("TS RothConversionLabInput aliases must deserialize");
+    let roth_in: RothConversionLabInput =
+        serde_json::from_str(roth_json).expect("TS RothConversionLabInput must deserialize");
     let res = evaluate_roth_conversion_lab(&roth_in);
     assert_eq!(res.rmd_start_age, 75);
     assert!(res.total_converted > 0.0);
     assert_eq!(res.bracket_sweep.len(), 5);
+
+    // Legacy v1 aliases are cleanly rejected in v2.0.
+    assert!(serde_json::from_str::<RothConversionLabInput>(
+        r#"{"currentAge":62,"retirementAge":62,"balances":{"traditional":1,"taxable":0,"roth":0},"annualSpending":85000,"targetBracketRatePct":22,"startAge":62,"endAge":70}"#
+    )
+    .is_err());
 }
 
 #[test]

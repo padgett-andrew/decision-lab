@@ -1,84 +1,73 @@
 # Decision Lab
 
-A reproducible Python workspace for quantitative **decision-making and policy analysis**—combining Bayesian inference, causal trade-offs, option-value thinking, and proper out-of-sample calibration across real-world case studies.
+A hybrid **Rust / WebAssembly + Python 3.12** workspace for quantitative **decision-making, policy analysis, and retirement planning**—combining Bayesian inference, actuarial mathematics, 50-state 2026 tax modeling, option-value thinking, and proper out-of-sample calibration.
 
-Interactive companions and write-ups live on [`apadgett.com/projects/decision-lab`](https://apadgett.com/projects/decision-lab).
+- Interactive case studies live on [`apadgett.com/projects/decision-lab`](https://apadgett.com/projects/decision-lab) (consuming `@apadgett/decision-engine/studies`).
+- Interactive retirement & tax planning tools live on [`finance.apadgett.com`](https://finance.apadgett.com) (consuming `@apadgett/decision-engine/planning`).
 
 ---
 
 ## Philosophy
 
-Good decision-making and public policy analysis share the same core discipline:
-
-1. **Model the actual counterfactual, not a simplified proxy.** Evaluate the full choice set (including option value, timing, and hidden constraints) rather than isolated point estimates.
-2. **Propagate uncertainty end-to-end.** Report credible intervals and posterior probabilities of beating a baseline, not false precision.
-3. **Validate out of sample with proper scoring rules.** Every probabilistic model is walk-forward or temporally validated using Brier score and log loss against transparent baselines.
-4. **Enforce clean boundaries mechanically.** Shared primitives live in `decision_lab.core`, self-contained studies live under `decision_lab.studies/<slug>/` (`import-linter` enforced), and web bundle exports conform to versioned JSON Schemas in `schemas/`.
+1. **Single source of truth across native, browser, Node, and Cloudflare Workers.** All interactive mathematical kernels live once in pure `#![forbid(unsafe_code)]` Rust (`crates/decision-engine`) and compile to feature-split WASM subpaths (`@apadgett/decision-engine/studies` and `@apadgett/decision-engine/planning`) with auto-generated TypeScript contracts.
+2. **Model the actual counterfactual, not a simplified proxy.** Evaluate the full choice set—including option value, timing, correlated errors, taxes, and liquidity constraints.
+3. **Validate out of sample with proper scoring rules.** Every probabilistic model is walk-forward or out-of-sample validated using Brier score and log loss against transparent baselines.
+4. **Enforce clean boundaries mechanically.** Zero-I/O Rust core checks, Python `import-linter` contracts, committed Draft 2020-12 JSON Schemas in `schemas/`, auto-generated TypeScript drift checks, and real Cloudflare `workerd` smoke tests all run in CI.
 
 ---
 
-## Studies
+## Studies & Planning Engine
 
-| Study | CLI Group | Domain | Highlights |
+| Module | Engine | CLI / Subpath | Highlights |
 | :--- | :--- | :--- | :--- |
-| **01 · Weather, Timeouts & NFL 4th Downs** (`studies/nfl_fourth_down`) | `decision-lab nfl` | Sequential Decisions & Physics | 11 seasons of `nflverse` PBP (2016–2026) enriched with hourly airport `ASOS/METAR` air density & stadium wind vectors, Empirical-Bayes Laplace hierarchical kicking model, and option-value 2nd-half timeout pricing. |
-| **02 · Why More Tests Is Bad, Actually** (`studies/screening_thresholds`) | `decision-lab screening` | Bayesian Screening & Asymmetric Costs | Exact base-rate illusions, asymmetric error-cost regimes, Plackett Gaussian-copula correlated two-stage testing, and proper calibration vs. accuracy/F1 thresholds across clinical, FinTech, and AI evals. |
-| **03 · Why Almost Nobody Buys Annuities** (`studies/spia_annuities`) | `decision-lab spia` | Longevity Insurance & Public Finance | SSA 2023 & SOA 2012 IAM mortality curves, Money's Worth Ratio adverse-selection decomposition, Social Security 67→70 public SPIA bridge, CRRA lifecycle optimal partial annuitization, and Monte Carlo shortfall calibration. |
+| **01 · Weather, Timeouts & NFL 4th Downs** | Python pipeline + Rust/WASM | `decision-lab nfl` · `@apadgett/decision-engine/studies` | 11 seasons of `nflverse` PBP (2016–2026) enriched with hourly `ASOS/METAR` air density & stadium wind vectors, 11-pt Gauss-Hermite Laplace kicking posterior, and option-value 2nd-half timeout pricing. |
+| **02 · Why More Tests Is Bad, Actually** | Python pipeline + Rust/WASM | `decision-lab screening` · `@apadgett/decision-engine/studies` | Exact base-rate illusions, Pauker-Kassirer asymmetric error thresholds, exact 32-pt Gauss-Legendre Plackett Gaussian-copula correlated two-stage testing, and calibration analysis. |
+| **03 · Why Almost Nobody Buys Annuities** | Rust native + WASM | `decision-engine-cli spia-export` · `@apadgett/decision-engine/studies` | SSA 2023 & SOA 2012 IAM mortality curves, additive Money's Worth Ratio decomposition, Social Security 67→70 public SPIA bridge, 3-bucket tax location, and CRRA/AEW lifecycle optimization. |
+| **Retirement & Tax Planning Engine** | Rust/WASM | `decision-engine-cli demo` · `@apadgett/decision-engine/planning` | All 51 U.S. jurisdictions' 2026 income tax rules, Couples J&S SPIA, Single/Couples Social Security Claiming Lab, Roth Conversion Ladder, canonical 1928–2025 real returns, Guyton-Klinger guardrails, Monte Carlo, Retire Age Solver, and 5-objective Joint Optimizer. |
 
 ---
 
-## Usage
+## Quick Start
 
 ```bash
-make setup                  # Sync uv environment (Python 3.12+)
-make list                   # List registered decision & policy studies
-make verify                 # Full CI parity: Ruff check + format + mypy + import-linter + file sizes + pytest
-make verify-fast            # Fast inner-loop verification
-make export-schemas         # Regenerate schemas/*.v1.schema.json from Pydantic v2 models
-make sync-apadgett-schemas  # Regenerate and copy schemas/*.v1.schema.json to ../apadgett-com/schemas/decision-lab/
+# Full CI verification (Python + Rust + dual WASM checks + Rust->TS drift + strict tsc)
+make verify
 
-# Study 01: NFL 4th-Down & Kicking Decisions
-make nfl-ingest       # Download & clean 2016–2026 nflverse play-by-play
-make nfl-metar        # Fetch/cache hourly IEM ASOS/METAR weather & wind vectors
-make nfl-fit          # Fit Hierarchical Bayesian kick, WP, and Option-Value Timeout models
-make nfl-export       # Export static JSON bundle to ./exports/decision-lab-nfl.json (override OUT_DIR=...)
+# Fast inner-loop checks
+make verify-fast
 
-# Study 02: Bayesian Screening & Decision Thresholds
-make screening-export # Export static JSON bundle to ./exports/decision-lab-screening.json
+# Offline terminal showcase across Studies 01-03 and the Planning engine
+make demo
 
-# Study 03: SPIAs & The Annuity Puzzle
-make spia-export      # Export static JSON bundle to ./exports/decision-lab-spia.json
+# List all registered studies (Python + Rust/WASM)
+make list
 
-# Sync schemas & bundles to a sibling apadgett-com checkout (override APADGETT_DIR=...)
-make sync-apadgett
+# Export Study 03 bundle with terminal preset summary table
+make export-spia
+
+# Regenerate Draft 2020-12 JSON Schemas and TypeScript wire contracts
+make export-schemas
+make generate-ts-types
+
+# Build optimized dual WASM subpaths & run Node 24 / Browser / Cloudflare workerd smoke tests
+node scripts/build-engine-pkg.mjs
 ```
 
 ---
 
-## Project Structure
+## Repository Structure
 
 ```text
-├── schemas/                              # Committed Draft 2020-12 JSON Schemas for apadgett-com
-├── data/reference/nfl/stadiums.json      # Study 01 reference data (34 team entries incl. OAK/SD relocations)
-├── docs/adr/                             # Architecture Decision Records
-├── scripts/check_file_sizes.py           # Enforces 400-line target / 500-line ceiling on src/
-├── src/decision_lab/
-│   ├── cli.py                            # Unified CLI (`list`, `export-schemas`, `nfl`, `screening`, `spia`)
-│   ├── config.py                         # Shared repo paths & per-study data layout helpers
-│   ├── core/evaluation.py                # Reusable posterior summaries, breakeven p*, Brier & log loss
-│   ├── schemas/                          # Strict Pydantic v2 web bundle contracts & schema exporter
-│   └── studies/
-│       ├── nfl_fourth_down/              # Study 01 (`cli`, `config`, `ingest`, pure `models`, `export`)
-│       ├── screening_thresholds/         # Study 02 (`cli`, `models`, `calibration`, `presets`, `citations`, `export`)
-│       └── spia_annuities/               # Study 03 (`cli`, `mortality`, `models`, `social_security`, `lifecycle`, `strategies`, `validation`, `presets`, `citations`, `export`)
-└── tests/
-    ├── test_architecture.py              # Pure-model I/O AST guard, study layout, schema drift checks
-    ├── test_cli.py                       # Root CLI & study registry tests
-    ├── test_core_evaluation.py           # Core decision-theoretic & calibration unit tests
-    └── studies/
-        ├── nfl_fourth_down/              # Study 01 physics, models, bundle & JSON Schema tests
-        ├── screening_thresholds/         # Study 02 screening, calibration & JSON Schema tests
-        └── spia_annuities/               # Study 03 mortality, SPIA pricing, lifecycle, MC validation & schema tests
+├── Cargo.toml                           # Rust workspace (v2.0.0)
+├── crates/
+│   ├── decision-engine/                 # Pure #![forbid(unsafe_code)] core (features: studies, planning, bundle, schema)
+│   ├── decision-engine-wasm/            # wasm-bindgen camelCase bindings (studies + planning targets)
+│   └── decision-engine-cli/             # Native CLI (`spia-export --summary`, `export-schema`, `demo`)
+├── packages/decision-engine/            # `@apadgett/decision-engine` v2.0.0 (`./studies`, `./planning`, `.`)
+├── src/decision_lab/                    # Python 3.12 statistical pipelines (`nfl_fourth_down`, `screening_thresholds`)
+├── schemas/                             # Committed Draft 2020-12 JSON Schemas (`*.v1.schema.json`)
+├── scripts/                             # Codegen (`generate-ts-types.mjs`), dual WASM build, workerd smoke tests, tax refresh
+└── tests/                               # Offline Python unit, schema-contract, and AST architecture tests
 ```
 
-See [`ARCHITECTURE.md`](./ARCHITECTURE.md) and [`.agents/skills/add-study/SKILL.md`](./.agents/skills/add-study/SKILL.md) for adding new studies.
+See [`ARCHITECTURE.md`](./ARCHITECTURE.md), [`AGENTS.md`](./AGENTS.md), and [`packages/decision-engine/README.md`](./packages/decision-engine/README.md) for architecture details and runtime contracts.

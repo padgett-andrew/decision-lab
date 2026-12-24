@@ -65,7 +65,6 @@ pub enum JointLeverId {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct JointOptimizerInput {
-    #[serde(alias = "baseline")]
     pub monte_carlo_base: MonteCarloInput,
     #[serde(default)]
     pub goal: JointOptimizationGoal,
@@ -85,7 +84,7 @@ pub struct JointOptimizerInput {
     pub annual_income_gross: f64,
     #[serde(default)]
     pub current_401k_roth_share_pct: f64,
-    #[serde(default = "default_max_annuity_share", alias = "maxSpiaShare")]
+    #[serde(default = "default_max_annuity_share")]
     pub max_annuity_share: f64,
     #[serde(default = "default_true")]
     pub avoid_irmaa_cliff: bool,

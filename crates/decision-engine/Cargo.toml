@@ -5,14 +5,24 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Pure, no-I/O, WASM-safe quantitative retirement decision engine (mortality, SPIA, Social Security, federal/state tax, Monte Carlo, joint optimizer)."
+description = "Pure, no-I/O, WASM-safe quantitative decision engine (Studies 01-03: NFL, Screening, SPIA; plus Planning: Social Security, 50-state 2026 tax, Roth, Monte Carlo, joint optimizer)."
 
 [features]
-default = []
-schema = ["dep:schemars"]
+default = ["studies", "planning", "bundle"]
+# Lean study inference kernels (mortality, SPIA, NFL 4th-down, Plackett screening) — zero state_taxes_2026.json or serde_json.
+studies = []
+# Full retirement planning engine (50-state 2026 taxes, Social Security, Roth, Monte Carlo, Joint Optimizer, Couples SPIA).
+planning = ["studies", "dep:serde_json"]
+# Static Study 03 CLI bundle builder, editorial copy, citations, product landscape, and validation MC.
+bundle = ["studies"]
+# Draft 2020-12 JSON Schema derivation via schemars.
+schema = ["dep:schemars", "dep:serde_json"]
 
 [dependencies]
 schemars = { workspace = true, optional = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

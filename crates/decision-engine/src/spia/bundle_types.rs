@@ -51,6 +51,35 @@ pub struct SpiaMethodology {
     pub validation_model: String,
 }
 
+/// Compact 5-year mortality anchor table (`snake_case` matching `spia-annuities.v1.schema.json`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "schema", schemars(rename = "MortalityAnchors"))]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct MortalityAnchorsBundle {
+    pub source_label: String,
+    pub terminal_age: u16,
+    pub anchor_ages: Vec<u16>,
+    pub male_qx: Vec<f64>,
+    pub female_qx: Vec<f64>,
+    pub annuitant_male_qx: Vec<f64>,
+    pub annuitant_female_qx: Vec<f64>,
+}
+
+impl From<&MortalityAnchors> for MortalityAnchorsBundle {
+    fn from(a: &MortalityAnchors) -> Self {
+        Self {
+            source_label: a.source_label.clone(),
+            terminal_age: a.terminal_age,
+            anchor_ages: a.anchor_ages.clone(),
+            male_qx: a.male_qx.clone(),
+            female_qx: a.female_qx.clone(),
+            annuitant_male_qx: a.annuitant_male_qx.clone(),
+            annuitant_female_qx: a.annuitant_female_qx.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -62,7 +91,7 @@ pub struct SpiaBundleMeta {
     pub schema_version: SpiaSchemaVersion,
     pub generated_utc: String,
     pub methodology: SpiaMethodology,
-    pub mortality_table_anchors: MortalityAnchors,
+    pub mortality_table_anchors: MortalityAnchorsBundle,
     pub methodology_citation_ids: Vec<String>,
     pub citations: Vec<SpiaCitationEntry>,
 }

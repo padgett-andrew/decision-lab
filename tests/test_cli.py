@@ -27,7 +27,10 @@ def test_cli_list_prints_registered_studies(capsys: pytest.CaptureFixture[str]) 
     assert "Weather, Timeouts & NFL 4th-Down Decisions" in out
     assert "screening" in out
     assert "Why More Tests Is Bad, Actually" in out
-    assert len(STUDIES) >= 2
+    assert "spia" in out
+    assert "Why Almost Nobody Buys Annuities" in out
+    assert "rust/wasm" in out
+    assert len(STUDIES) >= 3
 
 
 def test_cli_parses_nfl_export_default_path() -> None:
@@ -52,9 +55,11 @@ def test_cli_screening_export_and_presets(tmp_path: Path, capsys: pytest.Capture
     assert "ai_escalation" in presets_out
 
     out_file = tmp_path / "screening.json"
-    main(["screening", "export", "--out", str(out_file)])
+    main(["screening", "export", "--out", str(out_file), "--summary"])
+    summary_out = capsys.readouterr().out
     assert out_file.exists()
     assert out_file.stat().st_size < 51_200
+    assert "Exported Study 02 Screening bundle" in summary_out
 
 
 def test_cli_export_schemas_writes_versioned_contracts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

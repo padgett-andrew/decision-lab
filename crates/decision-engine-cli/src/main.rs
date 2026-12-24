@@ -1,7 +1,10 @@
-//! Native CLI for exporting static Decision Lab study JSON bundles and
-//! AJV-strict Draft 2020-12 JSON Schemas via `schemars`.
+//! Native CLI for exporting static Decision Lab study JSON bundles,
+//! AJV-strict Draft 2020-12 JSON Schemas, TypeScript API catalogs, and terminal demos.
 
 #![forbid(unsafe_code)]
+
+mod api_catalog;
+mod demo;
 
 use std::fs;
 use std::path::PathBuf;
@@ -17,11 +20,14 @@ use decision_engine::ENGINE_VERSION;
 use schemars::schema_for;
 use serde_json::Value;
 
+use crate::api_catalog::{planning_api_schema_value, studies_api_schema_value};
+use crate::demo::{print_spia_bundle_summary, run_demo, DemoScope};
+
 #[derive(Debug, Parser)]
 #[command(
     name = "decision-engine-cli",
     version = ENGINE_VERSION,
-    about = "Export Decision Lab static JSON bundles and Draft 2020-12 JSON Schemas"
+    about = "Export Decision Lab static JSON bundles, Draft 2020-12 schemas, and run terminal demos"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -32,6 +38,10 @@ struct Cli {
 enum SchemaTarget {
     /// Study 03 (SPIA Annuities) Draft 2020-12 web bundle schema (default).
     SpiaBundle,
+    /// Full `@apadgett/decision-engine/studies` wire type catalog for TS codegen.
+    StudiesApi,
+    /// Full `@apadgett/decision-engine/planning` wire type catalog for TS codegen.
+    PlanningApi,
     /// Compact 5-year mortality table anchors schema.
     MortalityAnchors,
     /// Single-life survival curve output schema.
@@ -55,6 +65,10 @@ enum Commands {
         /// Optional fixed UTC timestamp (ISO-8601 `%Y-%m-%dT%H:%M:%SZ`) for deterministic outputs.
         #[arg(long)]
         generated_utc: Option<String>,
+
+        /// Print a human-readable terminal summary table of all exported presets.
+        #[arg(long)]
+        summary: bool,
     },
 
     /// Emit a 2-space indented Draft 2020-12 JSON Schema (AJV strict-mode compatible).
@@ -66,6 +80,13 @@ enum Commands {
         /// Destination file path (writes to stdout when omitted).
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+
+    /// Run an offline terminal showcase across Studies 01–03 and the Planning engine.
+    Demo {
+        /// Engine scope to display (`all`, `nfl`, `screening`, `spia`, or `planning`).
+        #[arg(long, value_enum, default_value = "all")]
+        study: DemoScope,
     },
 }
 
@@ -80,7 +101,6 @@ fn current_utc_iso8601() -> String {
     let minute = (rem % 3_600) / 60;
     let second = rem % 60;
 
-    // Howard Hinnant's civil-from-days algorithm (exact proleptic Gregorian calendar).
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = (z - era * 146_097) as u64;
@@ -133,6 +153,8 @@ fn render_schema(target: SchemaTarget) -> Result<String, String> {
     let mut value = match target {
         SchemaTarget::SpiaBundle => spia_bundle_schema_value()
             .map_err(|e| format!("failed to build spia-bundle schema: {e}"))?,
+        SchemaTarget::StudiesApi => studies_api_schema_value()?,
+        SchemaTarget::PlanningApi => planning_api_schema_value()?,
         SchemaTarget::MortalityAnchors => serde_json::to_value(schema_for!(MortalityAnchors))
             .map_err(|e| format!("failed to convert schema: {e}"))?,
         SchemaTarget::SurvivalCurve => serde_json::to_value(schema_for!(SurvivalCurve))
@@ -150,7 +172,9 @@ fn render_schema(target: SchemaTarget) -> Result<String, String> {
     serde_json::to_string_pretty(&value).map_err(|e| format!("failed to serialize schema: {e}"))
 }
 
-fn render_spia_bundle_compact(generated_utc: Option<String>) -> Result<String, String> {
+fn build_and_render_spia_bundle(
+    generated_utc: Option<String>,
+) -> Result<(SpiaWebBundle, String), String> {
     let timestamp = generated_utc.unwrap_or_else(current_utc_iso8601);
     if timestamp.trim().is_empty() {
         return Err("generated_utc must be a non-empty ISO-8601 UTC string".to_string());
@@ -159,23 +183,30 @@ fn render_spia_bundle_compact(generated_utc: Option<String>) -> Result<String, S
         .map_err(|e| format!("failed to build SPIA web bundle: {e}"))?;
     let compact = serde_json::to_string(&bundle)
         .map_err(|e| format!("failed to serialize SPIA web bundle: {e}"))?;
-    // Round-trip sanity check guarantees zero NaN/Infinity (which serde_json turns into null
-    // on non-optional float fields and immediately fails typed deserialization).
     let _: SpiaWebBundle = serde_json::from_str(&compact)
         .map_err(|e| format!("serialized SPIA bundle failed self-validation: {e}"))?;
-    Ok(compact)
+    Ok((bundle, compact))
 }
 
 fn run(cli: Cli) -> Result<(), String> {
     match cli.command {
-        Commands::SpiaExport { out, generated_utc } => {
-            let compact = render_spia_bundle_compact(generated_utc)?;
-            write_json_output(Some(out), &compact)
+        Commands::SpiaExport {
+            out,
+            generated_utc,
+            summary,
+        } => {
+            let (bundle, compact) = build_and_render_spia_bundle(generated_utc)?;
+            write_json_output(Some(out), &compact)?;
+            if summary {
+                print_spia_bundle_summary(&bundle, compact.len());
+            }
+            Ok(())
         }
         Commands::ExportSchema { target, out } => {
             let json = render_schema(target)?;
             write_json_output(out, &json)
         }
+        Commands::Demo { study } => run_demo(study),
     }
 }
 
@@ -206,6 +237,8 @@ mod tests {
     fn export_schema_emits_strict_draft_2020_12_without_format_keywords() {
         for target in [
             SchemaTarget::SpiaBundle,
+            SchemaTarget::StudiesApi,
+            SchemaTarget::PlanningApi,
             SchemaTarget::MortalityAnchors,
             SchemaTarget::SurvivalCurve,
             SchemaTarget::JointSurvivalCurve,
@@ -224,6 +257,11 @@ mod tests {
                 "emitted schema must strip schemars format keywords for Ajv2020 strict mode"
             );
         }
+    }
+
+    #[test]
+    fn demo_runs_cleanly_offline() {
+        run_demo(DemoScope::All).expect("demo should execute cleanly offline");
     }
 
     #[test]

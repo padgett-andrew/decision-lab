@@ -2,11 +2,15 @@
 //! with Guyton-Klinger guardrails, 3-bucket progressive/flat tax loop, pre-retirement
 //! 3-bucket projector, and native adopted strategy overlays (SPIA, Social Security, Roth).
 
+mod aggregation;
 pub mod engine;
 pub mod guardrails;
 pub mod historical;
 pub mod retire_age;
+mod setup;
+mod step;
 mod strategies;
+mod tax_solvers;
 mod types;
 
 pub use engine::{
@@ -27,9 +31,9 @@ pub use guardrails::{
 };
 pub use historical::{
     blend_historical_year_return, compute_historical_stats, compute_portfolio_historical_returns,
-    create_circular_block_bootstrap_state, infer_historical_weights_from_return,
-    sample_circular_block_year, CircularBlockBootstrapState, HistoricalAnnualReturn,
-    HistoricalDataSpan, HistoricalPortfolioWeights, HistoricalStatsSummary,
+    create_circular_block_bootstrap_state, get_historical_annual_returns,
+    infer_historical_weights_from_return, sample_circular_block_year, CircularBlockBootstrapState,
+    HistoricalAnnualReturn, HistoricalDataSpan, HistoricalPortfolioWeights, HistoricalStatsSummary,
     DEFAULT_BLOCK_SIZE_YEARS, HISTORICAL_ANNUAL_REAL_RETURNS, HISTORICAL_END_YEAR,
     HISTORICAL_START_YEAR, HISTORICAL_YEARS, LEVERAGE_SPREAD_REAL,
 };
@@ -38,3 +42,4 @@ pub use retire_age::{
     RetirementAgeSolverResult, DEFAULT_RETIRE_AGE_SIMULATIONS,
 };
 pub use strategies::{DefaultSpiaPricer, FlatTaxSolver, ProgressiveTaxSolver};
+pub use types::{BucketProjectionInput, BucketProjectionResult, HistoricalBlendRequest};

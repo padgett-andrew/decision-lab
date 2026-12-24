@@ -55,7 +55,6 @@ pub struct PartnerSsInput {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct SocialSecurityLabInput {
-    #[serde(alias = "primaryAge")]
     pub current_age: u16,
     #[serde(default = "default_target_retirement_age")]
     pub target_retirement_age: u16,
@@ -84,7 +83,7 @@ pub struct SocialSecurityLabInput {
     #[serde(default = "default_other_taxable_income")]
     pub other_taxable_income: f64,
     /// Trust-fund depletion cut stress test as a decimal in `[0.0, 0.50]` (e.g. `0.0`, `0.15`, `0.23`).
-    #[serde(default, alias = "benefitCutPct")]
+    #[serde(default)]
     pub benefit_cut_rate: f64,
     /// Optional primary age when the benefit cut begins (`None` = uniform cut across all years).
     #[serde(default)]

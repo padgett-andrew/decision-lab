@@ -38,11 +38,8 @@ pub struct HistoricalAnnualReturn {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct HistoricalPortfolioWeights {
-    #[serde(default)]
     pub equity_weight: f64,
-    #[serde(default)]
     pub bond_weight: f64,
-    #[serde(default)]
     pub cash_weight: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub managed_futures_weight: Option<f64>,
@@ -251,6 +248,12 @@ pub fn blend_historical_year_return(
     let financing_drag = borrowed_exposure * (row.cash + LEVERAGE_SPREAD_REAL);
 
     (gross_return - financing_drag).max(-0.95)
+}
+
+/// Returns the canonical 98-year (1928–2025) annual real return & CPI series.
+#[must_use]
+pub fn get_historical_annual_returns() -> &'static [HistoricalAnnualReturn] {
+    &HISTORICAL_ANNUAL_REAL_RETURNS
 }
 
 /// Precomputes the 98-year annual blended real return vector for a portfolio.

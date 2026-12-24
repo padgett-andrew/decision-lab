@@ -39,7 +39,6 @@ pub struct RothConversionLabInput {
     /// Starting portfolio balances across Traditional, Taxable, and Roth accounts.
     pub balances: AccountBalances,
     /// Target annual after-tax retirement spending in real (2026) dollars.
-    #[serde(alias = "annualSpending")]
     pub annual_retirement_spend: f64,
     /// Expected annual real return across invested buckets (decimal, default `0.05`).
     #[serde(default = "default_real_return")]
@@ -54,25 +53,25 @@ pub struct RothConversionLabInput {
     #[serde(default)]
     pub annual_pension_income: f64,
     /// Primary gross annual Social Security benefit (real dollars, already claim-age adjusted).
-    #[serde(default, alias = "primarySsAnnualReal")]
+    #[serde(default)]
     pub primary_ss_annual: f64,
     /// Primary Social Security claiming age (default `67`).
     #[serde(default = "default_ss_start_age")]
     pub primary_ss_start_age: u16,
     /// Partner gross annual Social Security benefit (real dollars, already claim-age adjusted).
-    #[serde(default, alias = "partnerSsAnnualReal")]
+    #[serde(default)]
     pub partner_ss_annual: f64,
     /// Partner Social Security claiming age (default `67`).
     #[serde(default = "default_ss_start_age")]
     pub partner_ss_start_age: u16,
     /// Adopted SPIA real annual ordinary-taxable income stream.
-    #[serde(default, alias = "annualPensionOrSpia")]
+    #[serde(default)]
     pub spia_annual_taxable_income: f64,
     /// Adopted SPIA real annual tax-free income stream (Roth SPIA or §72(b) excluded basis).
     #[serde(default)]
     pub spia_annual_tax_free_income: f64,
     /// Age when adopted SPIA income begins (defaults to `retirement_age`).
-    #[serde(default, alias = "pensionOrSpiaStartAge")]
+    #[serde(default)]
     pub spia_start_age: Option<u16>,
     /// Target federal statutory bracket ceiling percentage to fill (`0`, `12`, `22`, `24`, `32`).
     pub target_bracket_rate_pct: f64,

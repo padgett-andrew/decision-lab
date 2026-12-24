@@ -1,95 +1,64 @@
-OUT_DIR ?= exports
-APADGETT_DIR ?= ../apadgett-com
+.PHONY: verify verify-fast python-verify rust-verify engine-verify format test export-schemas export-spia generate-ts-types demo list
 
-.PHONY: setup list export-schemas sync-apadgett-schemas sync-apadgett-nfl sync-apadgett-screening sync-apadgett-spia sync-apadgett nfl-ingest nfl-metar nfl-fit nfl-export nfl-all screening-export spia-export refresh-state-taxes build-engine-pkg test lint format-check typecheck import-lint check-sizes rust-fmt-check rust-clippy rust-test rust-wasm-check rust-verify python-verify verify verify-fast check
+# Full CI parity entrypoint across Python studies, Rust core, and TS contracts.
+verify: python-verify rust-verify engine-verify
 
-setup:
-	uv sync
-
-list:
-	uv run decision-lab list
-
-export-schemas:
-	uv run decision-lab export-schemas
-	cargo run -p decision-engine-cli -- export-schema --out schemas/spia-annuities.v1.schema.json
-
-sync-apadgett-schemas: export-schemas
-	cp schemas/*.v1.schema.json $(APADGETT_DIR)/schemas/decision-lab/
-
-nfl-ingest:
-	uv run decision-lab nfl ingest
-
-nfl-metar:
-	uv run decision-lab nfl enrich-metar
-
-nfl-fit:
-	uv run decision-lab nfl fit
-
-nfl-export:
-	uv run decision-lab nfl export --out $(OUT_DIR)/decision-lab-nfl.json
-
-nfl-all: nfl-ingest nfl-metar nfl-fit nfl-export
-
-screening-export:
-	uv run decision-lab screening export --out $(OUT_DIR)/decision-lab-screening.json
-
-spia-export:
-	cargo run -p decision-engine-cli -- spia-export --out $(OUT_DIR)/decision-lab-spia.json
-
-refresh-state-taxes:
-	uv run python scripts/refresh_state_taxes.py $(REFRESH_STATE_TAX_ARGS)
-
-sync-apadgett-nfl:
-	uv run decision-lab nfl export --out $(APADGETT_DIR)/src/data/decision-lab-nfl.json
-
-sync-apadgett-screening:
-	uv run decision-lab screening export --out $(APADGETT_DIR)/src/data/decision-lab-screening.json
-
-sync-apadgett-spia:
-	cargo run -p decision-engine-cli -- spia-export --out $(APADGETT_DIR)/src/data/decision-lab-spia.json
-
-sync-apadgett: sync-apadgett-schemas sync-apadgett-nfl sync-apadgett-screening sync-apadgett-spia
-
-build-engine-pkg:
-	node scripts/build-engine-pkg.mjs
-
-lint:
+# Fast inner-loop check (lint + format + typecheck + architecture contracts + TS drift).
+verify-fast:
 	uv run ruff check src tests scripts
-
-format-check:
 	uv run ruff format --check src tests scripts
-
-typecheck:
 	uv run mypy src scripts
-
-import-lint:
 	uv run lint-imports
-
-check-sizes:
 	uv run python scripts/check_file_sizes.py
+	uv run python scripts/refresh_state_taxes.py --check
+	cargo fmt --all --check
+	cargo clippy --workspace --all-targets --all-features -- -D warnings
+	cargo check -p decision-engine-wasm --target wasm32-unknown-unknown --no-default-features --features "console_error_panic_hook,studies"
+	cargo check -p decision-engine-wasm --target wasm32-unknown-unknown --all-features
+	node scripts/generate-ts-types.mjs --check
+
+python-verify:
+	uv run ruff check src tests scripts
+	uv run ruff format --check src tests scripts
+	uv run mypy src scripts
+	uv run lint-imports
+	uv run python scripts/check_file_sizes.py
+	uv run python scripts/refresh_state_taxes.py --check
+	uv run pytest -v
+
+rust-verify:
+	cargo fmt --all --check
+	cargo clippy --workspace --all-targets --all-features -- -D warnings
+	cargo clippy -p decision-engine --no-default-features --features studies -- -D warnings
+	cargo test --workspace --all-features
+	cargo check -p decision-engine-wasm --target wasm32-unknown-unknown --no-default-features --features "console_error_panic_hook,studies"
+	cargo check -p decision-engine-wasm --target wasm32-unknown-unknown --all-features
+
+engine-verify:
+	node scripts/generate-ts-types.mjs --check
+	npm --prefix packages/decision-engine run typecheck
+
+format:
+	uv run ruff check --fix src tests scripts
+	uv run ruff format src tests scripts
+	cargo fmt --all
 
 test:
 	uv run pytest -v
-
-python-verify: lint format-check typecheck import-lint check-sizes test
-
-rust-fmt-check:
-	cargo fmt --all --check
-
-rust-clippy:
-	cargo clippy --workspace --all-targets --all-features -- -D warnings
-
-rust-test:
 	cargo test --workspace --all-features
 
-rust-wasm-check:
-	cargo check -p decision-engine-wasm --target wasm32-unknown-unknown
+generate-ts-types:
+	node scripts/generate-ts-types.mjs
 
-rust-verify: rust-fmt-check rust-clippy rust-test rust-wasm-check
+export-schemas:
+	uv run decision-lab export-schemas --out-dir schemas
+	cargo run -p decision-engine-cli -- export-schema --target spia-bundle --out schemas/spia-annuities.v1.schema.json
 
-verify-fast: lint format-check typecheck import-lint check-sizes rust-fmt-check rust-wasm-check
-	uv run pytest -q -k "not end_to_end"
+export-spia:
+	cargo run -p decision-engine-cli -- spia-export --out exports/decision-lab-spia.json --summary
 
-verify: python-verify rust-verify
+demo:
+	cargo run -p decision-engine-cli -- demo
 
-check: verify
+list:
+	uv run decision-lab list

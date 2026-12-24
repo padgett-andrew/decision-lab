@@ -361,8 +361,7 @@ fn couples_attribution_comparison_series_guardrails_and_plain_english_copy() {
 }
 
 #[test]
-fn serde_camel_case_aliases_validation_and_runtime_sanity() {
-    // TS wrapper aliases: `baseline` for `monteCarloBase`, `maxSpiaShare` for `maxAnnuityShare`
+fn serde_v2_camel_case_validation_and_runtime_sanity() {
     let base_json = serde_json::to_string(&MonteCarloInput {
         current_age: 60.0,
         target_retirement_age: 62.0,
@@ -372,13 +371,16 @@ fn serde_camel_case_aliases_validation_and_runtime_sanity() {
     })
     .unwrap();
     let payload = format!(
-        r#"{{"baseline":{base_json},"goal":"balanced","maxSpiaShare":0.3,"primaryPiaMonthly":2800,"simulations":120}}"#
+        r#"{{"monteCarloBase":{base_json},"goal":"balanced","maxAnnuityShare":0.3,"primaryPiaMonthly":2800,"simulations":120}}"#
     );
     let parsed: JointOptimizerInput = serde_json::from_str(&payload).unwrap();
     assert!((parsed.max_annuity_share - 0.3).abs() < 1e-12);
+    // Legacy `baseline` alias rejected in v2.0.
+    let legacy_payload = format!(r#"{{"baseline":{base_json},"goal":"balanced"}}"#);
+    assert!(serde_json::from_str::<JointOptimizerInput>(&legacy_payload).is_err());
 
     let start = Instant::now();
-    let res = optimize_joint_strategy(&parsed).expect("alias payload executes");
+    let res = optimize_joint_strategy(&parsed).expect("canonical payload executes");
     let elapsed_ms = start.elapsed().as_millis();
     assert!(
         elapsed_ms < 15_000,
