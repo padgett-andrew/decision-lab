@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  python-verify:
+  verify:
     uses: padgett-andrew/workflows/.github/workflows/python-verify.yml@v2
     with:
       python-version: "3.12"
