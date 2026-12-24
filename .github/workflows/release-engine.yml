@@ -34,23 +34,23 @@ jobs:
       BINARYEN_SHA256: "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup Node.js 24
-        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".node-version"
 
       - name: Install Rust toolchain (wasm32-unknown-unknown)
-        uses: dtolnay/rust-toolchain@891378885655b3341763d4a8e437673cd3837b4b # v1 (stable)
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # v1 (stable)
         with:
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown
 
       - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@23bce251a8cd2aac3c1075ec2931b8c725005a94 # v2.8.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Validate version and crate parity
         run: |
@@ -104,16 +104,15 @@ jobs:
       - name: Publish clean orphan release commit & tag
         if: env.INPUT_DRY_RUN != 'true'
         run: |
+          set -euo pipefail
           STAGE_DIR="${RUNNER_TEMP}/engine-release"
           SOURCE_SHA="$(git rev-parse --short HEAD)"
-          ORIGIN_URL="$(git remote get-url origin)"
-          cd "$STAGE_DIR"
-          git init -b release
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "release(@apadgett/decision-engine): v${INPUT_VERSION} (from ${SOURCE_SHA})"
-          git tag -a "${RELEASE_TAG}" -m "@apadgett/decision-engine v${INPUT_VERSION} (built from ${SOURCE_SHA})"
-          git remote add origin "$ORIGIN_URL"
+          git -C "$STAGE_DIR" init -q -b release
+          git -C "$STAGE_DIR" config user.name "github-actions[bot]"
+          git -C "$STAGE_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$STAGE_DIR" add -A
+          git -C "$STAGE_DIR" commit -q -m "release(@apadgett/decision-engine): v${INPUT_VERSION} (from ${SOURCE_SHA})"
+          git -C "$STAGE_DIR" tag -a "${RELEASE_TAG}" -m "@apadgett/decision-engine v${INPUT_VERSION} (built from ${SOURCE_SHA})"
+          git fetch "$STAGE_DIR" "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
           git push origin "refs/tags/${RELEASE_TAG}"
           echo "Published github:padgett-andrew/decision-lab#${RELEASE_TAG}"

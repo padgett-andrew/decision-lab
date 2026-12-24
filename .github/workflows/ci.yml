@@ -17,11 +17,12 @@ jobs:
     uses: padgett-andrew/workflows/.github/workflows/python-verify.yml@v2
     with:
       python-version: "3.12"
-      lint-paths: "src tests scripts"
-      mypy-paths: "src scripts"
-      import-linter: true
-      file-size-script: "scripts/check_file_sizes.py"
-      post-verify-command: "uv run python scripts/refresh_state_taxes.py --check"
+      ruff-paths: "src tests scripts"
+      run-ruff-format: true
+      run-import-linter: true
+      size-check-command: "uv run python scripts/check_file_sizes.py"
+      test-command: "uv run pytest -v"
+      post-verify-command: "uv run mypy src scripts && uv run python scripts/refresh_state_taxes.py --check"
 
   rust-and-wasm-verify:
     name: Rust Core, Dual WASM & Multi-Runtime Smoke Tests
@@ -34,21 +35,21 @@ jobs:
       BINARYEN_SHA256: "1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js 24
-        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".node-version"
 
       - name: Install Rust toolchain (wasm32-unknown-unknown)
-        uses: dtolnay/rust-toolchain@891378885655b3341763d4a8e437673cd3837b4b # v1 (stable)
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # v1 (stable)
         with:
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown
 
       - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@23bce251a8cd2aac3c1075ec2931b8c725005a94 # v2.8.2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Install SHA-256 verified wasm-bindgen and binaryen
         run: |
