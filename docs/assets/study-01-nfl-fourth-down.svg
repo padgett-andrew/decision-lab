@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 320" width="820" height="320" role="img" aria-label="Study 01: NFL 4th-Down Expected Win Probability Added across kick distances in Lambeau 30F wind vs 70F Dome">
+  <rect width="820" height="320" rx="12" fill="#100f0e" stroke="#2e2b26"/>
+  <text x="24" y="28" fill="#f2efe9" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="15" font-weight="600">Study 01 · NFL 4th-Down Kick vs. Punt EWPA (30°F Lambeau Wind vs. 70°F Dome)</text>
+  <text x="24" y="47" fill="#a5a096" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="12">11-pt Gauss-Hermite Laplace posterior + timeout option value · @apadgett/decision-engine/studies</text>
+  <line x1="62" y1="274.0" x2="792" y2="274.0" stroke="#262420" stroke-dasharray="none" stroke-width="1"/>
+  <text x="52" y="278.0" text-anchor="end" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11">-4%</text>
+  <line x1="62" y1="227.8" x2="792" y2="227.8" stroke="#262420" stroke-dasharray="none" stroke-width="1"/>
+  <text x="52" y="231.8" text-anchor="end" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11">-2%</text>
+  <line x1="62" y1="181.6" x2="792" y2="181.6" stroke="#a5a096" stroke-dasharray="4 3" stroke-width="1.2"/>
+  <text x="52" y="185.6" text-anchor="end" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11">0%</text>
+  <line x1="62" y1="135.3" x2="792" y2="135.3" stroke="#262420" stroke-dasharray="none" stroke-width="1"/>
+  <text x="52" y="139.3" text-anchor="end" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11">+2%</text>
+  <line x1="62" y1="89.1" x2="792" y2="89.1" stroke="#262420" stroke-dasharray="none" stroke-width="1"/>
+  <text x="52" y="93.1" text-anchor="end" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11">+4%</text>
+  <text x="114.1" y="302" text-anchor="middle" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11" font-weight="400">40 yd</text>
+  <text x="244.5" y="302" text-anchor="middle" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11" font-weight="400">45 yd</text>
+  <text x="374.9" y="302" text-anchor="middle" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11" font-weight="400">50 yd</text>
+  <text x="505.2" y="302" text-anchor="middle" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11" font-weight="400">55 yd</text>
+  <text x="609.5" y="302" text-anchor="middle" fill="#e8a849" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11" font-weight="600">59 yd</text>
+  <text x="765.9" y="302" text-anchor="middle" fill="#7c776e" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11" font-weight="400">65 yd</text>
+  <path d="M62.0,89.0 L114.1,92.2 L166.3,96.6 L218.4,107.3 L270.6,123.7 L322.7,130.8 L374.9,134.9 L427.0,142.2 L479.1,160.4 L531.3,168.3 L583.4,182.1 L635.6,194.2 L687.7,207.1 L739.9,223.6 L792.0,233.2 L792.0,286.5 L739.9,275.2 L687.7,256.4 L635.6,240.9 L583.4,225.9 L531.3,209.2 L479.1,198.5 L427.0,177.7 L374.9,166.8 L322.7,159.0 L270.6,148.2 L218.4,128.3 L166.3,114.4 L114.1,107.2 L62.0,101.7 Z" fill="#e8a849" fill-opacity="0.16"/>
+  <path d="M62.0,75.8 L114.1,79.0 L166.3,83.2 L218.4,88.4 L270.6,94.6 L322.7,101.9 L374.9,110.3 L427.0,137.0 L479.1,144.8 L531.3,154.0 L583.4,168.1 L635.6,183.2 L687.7,197.8 L739.9,214.8 L792.0,230.2" fill="none" stroke="#5ec2e3" stroke-width="2" stroke-dasharray="6 4"/>
+  <path d="M62.0,94.8 L114.1,99.1 L166.3,104.8 L218.4,117.1 L270.6,135.2 L322.7,144.2 L374.9,150.2 L427.0,159.4 L479.1,179.0 L531.3,188.5 L583.4,204.0 L635.6,217.8 L687.7,232.4 L739.9,250.4 L792.0,261.3" fill="none" stroke="#e8a849" stroke-width="2.6"/>
+  <line x1="609.5" y1="66" x2="609.5" y2="274" stroke="#f07a8e" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <circle cx="609.5" cy="211.6" r="5" fill="#f07a8e" stroke="#100f0e" stroke-width="2"/>
+  <rect x="385.5" y="226.0" width="214" height="42" rx="6" fill="#161513" stroke="#2e2b26"/>
+  <text x="395.5" y="243.0" fill="#f2efe9" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="11" font-weight="600">59 yd Lambeau: -1.30% EWPA</text>
+  <text x="395.5" y="260.0" fill="#a5a096" font-family="ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace" font-size="10.5">Make 47.8% vs 60.2% breakeven</text>
+  <g transform="translate(506, 72)">
+    <rect width="286" height="50" rx="6" fill="#161513" stroke="#2e2b26"/>
+    <line x1="12" y1="18" x2="32" y2="18" stroke="#5ec2e3" stroke-width="2" stroke-dasharray="5 3"/>
+    <text x="40" y="22" fill="#a5a096" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="11">70°F Sea-Level Dome (keep TO)</text>
+    <line x1="12" y1="36" x2="32" y2="36" stroke="#e8a849" stroke-width="2.5"/>
+    <text x="40" y="40" fill="#f2efe9" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" font-size="11">30°F / 9 mph Lambeau (burn TO, 90% CI)</text>
+  </g>
+</svg>
