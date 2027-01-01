@@ -82,7 +82,7 @@ pub(super) fn build_lever_breakdown(
 ) -> Vec<JointLeverAttribution> {
     let opt_p10_85 = series_p10_at_age(opt_res, 85);
     let opt_p50_90 = series_median_at_age(opt_res, 90);
-    let opt_tax = total_lifetime_tax(opt_res);
+    let opt_tax = total_lifetime_tax(opt_res) + ctx.cumulative_working_tax_delta(opt_key);
     let opt_floor = ctx.guaranteed_monthly_floor_at_70(opt_key, opt_res, input);
 
     let run_without = |wo_key: CandidateKey| -> MonteCarloResult {
@@ -118,7 +118,8 @@ pub(super) fn build_lever_breakdown(
         }
         let wo = run_without(wo_key);
         let odds_d = ((opt_res.success_rate_pct - wo.success_rate_pct) * 10.0).round() / 10.0;
-        let tax_saved = total_lifetime_tax(&wo) - opt_tax;
+        let wo_tax = total_lifetime_tax(&wo) + ctx.cumulative_working_tax_delta(wo_key);
+        let tax_saved = wo_tax - opt_tax;
         let p10_d = opt_p10_85 - series_p10_at_age(&wo, 85);
         let p50_d = opt_p50_90 - series_median_at_age(&wo, 90);
         let floor_d = opt_floor - ctx.guaranteed_monthly_floor_at_70(wo_key, &wo, input);

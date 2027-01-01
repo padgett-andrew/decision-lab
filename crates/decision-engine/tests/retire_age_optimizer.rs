@@ -521,6 +521,22 @@ fn optimizer_contribution_mix_lever_honest_after_tax_parity_and_four_row_attribu
         "high-bracket worker with low retirement spend should not jump to 100% Roth under after-tax parity, got {chosen_roth_share}%"
     );
 
+    // Same high-bracket worker under TaxEfficiency must ALSO account for working-year taxes
+    // paid when shifting to Roth (never treating retirement-only tax reduction as a free lunch).
+    let mut tax_eff_inp = inp.clone();
+    tax_eff_inp.goal = JointOptimizationGoal::TaxEfficiency;
+    let tax_eff_res =
+        optimize_joint_strategy(&tax_eff_inp).expect("tax-efficiency contribution mix succeeds");
+    let tax_eff_roth_share = tax_eff_res
+        .adopted_strategies
+        .contribution_mix
+        .as_ref()
+        .map_or(0.0, |c| c.roth_401k_share_pct);
+    assert!(
+        tax_eff_roth_share < 100.0,
+        "TaxEfficiency must include working-year taxes and not jump to 100% Roth for a high-bracket worker, got {tax_eff_roth_share}%"
+    );
+
     // Scenario B: Zero taxable contribution overflow (base_taxable == 0) scales Roth dollars cleanly
     // and never inflates total contributions or fails when low-bracket worker faces tax hike.
     let mut zero_tx_mc = couple_mc_base();

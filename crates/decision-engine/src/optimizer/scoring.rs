@@ -348,6 +348,42 @@ impl PreparedContext {
         delta_to_roth * flat_m
     }
 
+    fn delta_to_roth_for_share(&self, cand_roth_share_pct: u16) -> f64 {
+        let w = self.annual_workplace_401k_total.max(0.0);
+        let s_curr = self.current_401k_roth_share_pct / 100.0;
+        let s_cand = (f64::from(cand_roth_share_pct) / 100.0).clamp(0.0, 1.0);
+        let raw_delta = w * (s_cand - s_curr);
+        if raw_delta.abs() <= 1e-6 {
+            return 0.0;
+        }
+        if raw_delta > 0.0 {
+            raw_delta.min(self.base_pre_tax_contrib)
+        } else {
+            -(-raw_delta).min(self.base_roth_contrib)
+        }
+    }
+
+    /// Cumulative real working-age incremental federal + state tax delta across all
+    /// pre-retirement working years (`target_retirement_age - current_age`) for a candidate's
+    /// workplace 401(k) Roth share relative to the household's current baseline mix.
+    ///
+    /// Positive when shifting Pre-Tax -> Roth (extra working-year taxes paid);
+    /// negative when shifting Roth -> Pre-Tax (working-year taxes saved).
+    pub(super) fn cumulative_working_tax_delta(&self, key: CandidateKey) -> f64 {
+        let Some(cand_roth_share_pct) = key.roth_401k_share_pct else {
+            return 0.0;
+        };
+        let working_years = f64::from(self.target_retirement_age.saturating_sub(self.current_age));
+        if working_years <= 0.0 {
+            return 0.0;
+        }
+        let delta_to_roth = self.delta_to_roth_for_share(cand_roth_share_pct);
+        if delta_to_roth.abs() <= 1e-6 {
+            return 0.0;
+        }
+        self.working_tax_delta_for_roth_shift(delta_to_roth) * working_years
+    }
+
     /// Computes economically honest after-tax-equivalent `(pre_tax, roth, taxable)` annual
     /// contributions for a candidate workplace 401(k) Roth share (%).
     ///
@@ -360,23 +396,14 @@ impl PreparedContext {
         &self,
         cand_roth_share_pct: u16,
     ) -> (f64, f64, f64) {
-        let w = self.annual_workplace_401k_total.max(0.0);
-        let s_curr = self.current_401k_roth_share_pct / 100.0;
-        let s_cand = (f64::from(cand_roth_share_pct) / 100.0).clamp(0.0, 1.0);
-        let raw_delta = w * (s_cand - s_curr);
-        if raw_delta.abs() <= 1e-6 {
+        let delta_to_roth = self.delta_to_roth_for_share(cand_roth_share_pct);
+        if delta_to_roth.abs() <= 1e-6 {
             return (
                 self.base_pre_tax_contrib,
                 self.base_roth_contrib,
                 self.base_taxable_contrib,
             );
         }
-
-        let delta_to_roth = if raw_delta > 0.0 {
-            raw_delta.min(self.base_pre_tax_contrib)
-        } else {
-            -(-raw_delta).min(self.base_roth_contrib)
-        };
         let tax_delta = self.working_tax_delta_for_roth_shift(delta_to_roth);
 
         if delta_to_roth > 0.0 {
@@ -712,5 +739,21 @@ mod tests {
             (tax_cost_hiked - tax_cost).abs() < 1e-9,
             "future tax hike must not alter today's working-age tax cost ({tax_cost_hiked} vs {tax_cost})"
         );
+
+        // Cumulative working-age tax delta scales across pre-retirement years (58 - 35 = 23).
+        let key_100 = CandidateKey {
+            roth_401k_share_pct: Some(100),
+            ..CandidateKey::BASELINE
+        };
+        assert_eq!(ctx_tx.cumulative_working_tax_delta(CandidateKey::BASELINE), 0.0);
+        let cum_cost = ctx_tx.cumulative_working_tax_delta(key_100);
+        assert!((cum_cost - tax_cost * 23.0).abs() < 1e-6);
+
+        let key_0 = CandidateKey {
+            roth_401k_share_pct: Some(0),
+            ..CandidateKey::BASELINE
+        };
+        let cum_saved = ctx_rev.cumulative_working_tax_delta(key_0);
+        assert!((cum_saved + tax_cost * 23.0).abs() < 1e-6);
     }
 }

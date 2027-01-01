@@ -69,7 +69,8 @@ pub(super) fn compute_deltas(
     let p10_85_base = series_p10_at_age(baseline, 85);
     let p50_90_cand = series_median_at_age(cand, 90);
     let p50_90_base = series_median_at_age(baseline, 90);
-    let tax_saved = total_lifetime_tax(baseline) - total_lifetime_tax(cand);
+    let working_tax_delta = ctx.cumulative_working_tax_delta(key);
+    let tax_saved = total_lifetime_tax(baseline) - total_lifetime_tax(cand) - working_tax_delta;
     let floor_mo = ctx.guaranteed_monthly_floor_at_70(key, cand, input);
     let spend = ctx.base_mc.annual_retirement_spend.max(1.0);
     let floor_pct = ((floor_mo * 12.0 / spend) * 1000.0).round() / 10.0;
