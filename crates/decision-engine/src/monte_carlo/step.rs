@@ -520,7 +520,9 @@ impl SimPaths {
             years_remaining,
             config: None,
         });
-        let adjusted = eval_res.adjusted_real_spend.max(setup.guardrail_spend_floor);
+        let adjusted = eval_res
+            .adjusted_real_spend
+            .max(setup.guardrail_spend_floor);
         gr.current_real_spend[s] = adjusted;
         gr.ret_years_observed[s] = gr.ret_years_observed[s].saturating_add(1);
         gr.total_spend_accum[s] += adjusted;

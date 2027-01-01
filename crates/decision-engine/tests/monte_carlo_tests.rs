@@ -637,7 +637,9 @@ fn monte_carlo_block_bootstrap_fixed_and_guardrails_match_typescript() {
         skip_sensitivity: true,
         ..Default::default()
     });
-    let early_gr = early_underfunded.guardrails.expect("early guardrails summary present");
+    let early_gr = early_underfunded
+        .guardrails
+        .expect("early guardrails summary present");
     assert!(
         early_gr.p10_annual_spending_floor >= 90_000.0 - 1.0,
         "guardrails P10 floor must never cut below essential_annual_spend ($90k), got {}",
