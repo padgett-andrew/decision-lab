@@ -13,6 +13,7 @@ mod strategies;
 mod tax_solvers;
 mod types;
 
+pub(crate) use engine::run_monte_carlo_retirement_with_pv_tax;
 pub use engine::{
     apply_after_tax_withdrawal, project_pre_retirement_buckets,
     project_pre_retirement_buckets_with_solver, resolve_initial_tax_buckets,

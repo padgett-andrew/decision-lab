@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::error::EngineError;
 use crate::monte_carlo::retire_age::{find_earliest_threshold_age, resolve_age_bounds};
-use crate::monte_carlo::{run_monte_carlo_retirement, MonteCarloResult};
+use crate::monte_carlo::{run_monte_carlo_retirement_with_pv_tax, MonteCarloResult};
 use crate::social_security::{
     evaluate_social_security_lab, BridgeFundingMode, PartnerSsInput, SocialSecurityLabInput,
 };
@@ -157,18 +157,29 @@ fn eval_screen_cached(
     ctx: &PreparedContext,
     input: &JointOptimizerInput,
     screen_base: &MonteCarloResult,
+    screen_base_pv_tax: f64,
 ) -> f64 {
     if let Some(&cached) = cache.get(&key) {
         return cached;
     }
     let mc_in = ctx.build_mc_input(key, input, ctx.screen_sims, true);
-    let res = run_monte_carlo_retirement(&mc_in);
-    let deltas = compute_deltas(ctx, key, &res, screen_base, input);
+    let (res, cand_pv_tax) = run_monte_carlo_retirement_with_pv_tax(&mc_in);
+    let deltas = compute_deltas(
+        ctx,
+        key,
+        &res,
+        cand_pv_tax,
+        screen_base,
+        screen_base_pv_tax,
+        input,
+    );
     let score = score_candidate(
         input.goal,
         key,
         &res,
         screen_base,
+        screen_base_pv_tax,
+        ctx.end_horizon_growth_factor(),
         &deltas,
         ctx.base_mc.annual_retirement_spend,
         ctx.base_mc.current_invested_assets,
@@ -201,19 +212,24 @@ fn select_top_n<T: Copy + PartialEq>(
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn summarize_candidate(
     ctx: &PreparedContext,
     key: CandidateKey,
     res: &MonteCarloResult,
+    cand_pv_tax: f64,
     baseline: &MonteCarloResult,
+    base_pv_tax: f64,
     input: &JointOptimizerInput,
 ) -> JointOptimizerCandidate {
-    let deltas = compute_deltas(ctx, key, res, baseline, input);
+    let deltas = compute_deltas(ctx, key, res, cand_pv_tax, baseline, base_pv_tax, input);
     let score = score_candidate(
         input.goal,
         key,
         res,
         baseline,
+        base_pv_tax,
+        ctx.end_horizon_growth_factor(),
         &deltas,
         ctx.base_mc.annual_retirement_spend,
         ctx.base_mc.current_invested_assets,
@@ -244,13 +260,15 @@ pub fn optimize_joint_strategy(
 
     // Stage 1: Fast paired-CRN screening (`skip_series: true`)
     let screen_base_in = ctx.build_mc_input(CandidateKey::BASELINE, input, ctx.screen_sims, true);
-    let screen_base = run_monte_carlo_retirement(&screen_base_in);
+    let (screen_base, screen_base_pv_tax) = run_monte_carlo_retirement_with_pv_tax(&screen_base_in);
     let mut screen_cache: BTreeMap<CandidateKey, f64> = BTreeMap::new();
     let base_deltas = compute_deltas(
         &ctx,
         CandidateKey::BASELINE,
         &screen_base,
+        screen_base_pv_tax,
         &screen_base,
+        screen_base_pv_tax,
         input,
     );
     screen_cache.insert(
@@ -260,6 +278,8 @@ pub fn optimize_joint_strategy(
             CandidateKey::BASELINE,
             &screen_base,
             &screen_base,
+            screen_base_pv_tax,
+            ctx.end_horizon_growth_factor(),
             &base_deltas,
             ctx.base_mc.annual_retirement_spend,
             ctx.base_mc.current_invested_assets,
@@ -281,7 +301,14 @@ pub fn optimize_joint_strategy(
             };
             (
                 ss,
-                eval_screen_cached(key, &mut screen_cache, &ctx, input, &screen_base),
+                eval_screen_cached(
+                    key,
+                    &mut screen_cache,
+                    &ctx,
+                    input,
+                    &screen_base,
+                    screen_base_pv_tax,
+                ),
             )
         })
         .collect();
@@ -294,7 +321,14 @@ pub fn optimize_joint_strategy(
             };
             (
                 r,
-                eval_screen_cached(key, &mut screen_cache, &ctx, input, &screen_base),
+                eval_screen_cached(
+                    key,
+                    &mut screen_cache,
+                    &ctx,
+                    input,
+                    &screen_base,
+                    screen_base_pv_tax,
+                ),
             )
         })
         .collect();
@@ -308,7 +342,14 @@ pub fn optimize_joint_strategy(
             };
             (
                 (bps, age),
-                eval_screen_cached(key, &mut screen_cache, &ctx, input, &screen_base),
+                eval_screen_cached(
+                    key,
+                    &mut screen_cache,
+                    &ctx,
+                    input,
+                    &screen_base,
+                    screen_base_pv_tax,
+                ),
             )
         })
         .collect();
@@ -321,7 +362,14 @@ pub fn optimize_joint_strategy(
             };
             (
                 mix,
-                eval_screen_cached(key, &mut screen_cache, &ctx, input, &screen_base),
+                eval_screen_cached(
+                    key,
+                    &mut screen_cache,
+                    &ctx,
+                    input,
+                    &screen_base,
+                    screen_base_pv_tax,
+                ),
             )
         })
         .collect();
@@ -356,7 +404,14 @@ pub fn optimize_joint_strategy(
                         spia_purchase_age: age,
                         roth_401k_share_pct: mix,
                     };
-                    eval_screen_cached(key, &mut screen_cache, &ctx, input, &screen_base);
+                    eval_screen_cached(
+                        key,
+                        &mut screen_cache,
+                        &ctx,
+                        input,
+                        &screen_base,
+                        screen_base_pv_tax,
+                    );
                 }
             }
         }
@@ -369,14 +424,28 @@ pub fn optimize_joint_strategy(
                 ss_ages: ss,
                 ..best_key
             };
-            eval_screen_cached(k, &mut screen_cache, &ctx, input, &screen_base);
+            eval_screen_cached(
+                k,
+                &mut screen_cache,
+                &ctx,
+                input,
+                &screen_base,
+                screen_base_pv_tax,
+            );
         }
         for &r in &roth_grid {
             let k = CandidateKey {
                 roth_bracket_pct: r,
                 ..best_key
             };
-            eval_screen_cached(k, &mut screen_cache, &ctx, input, &screen_base);
+            eval_screen_cached(
+                k,
+                &mut screen_cache,
+                &ctx,
+                input,
+                &screen_base,
+                screen_base_pv_tax,
+            );
         }
         for &(bps, age) in &spia_grid {
             let k = CandidateKey {
@@ -384,14 +453,28 @@ pub fn optimize_joint_strategy(
                 spia_purchase_age: age,
                 ..best_key
             };
-            eval_screen_cached(k, &mut screen_cache, &ctx, input, &screen_base);
+            eval_screen_cached(
+                k,
+                &mut screen_cache,
+                &ctx,
+                input,
+                &screen_base,
+                screen_base_pv_tax,
+            );
         }
         for &mix in &mix_grid {
             let k = CandidateKey {
                 roth_401k_share_pct: mix,
                 ..best_key
             };
-            eval_screen_cached(k, &mut screen_cache, &ctx, input, &screen_base);
+            eval_screen_cached(
+                k,
+                &mut screen_cache,
+                &ctx,
+                input,
+                &screen_base,
+                screen_base_pv_tax,
+            );
         }
     }
 
@@ -410,27 +493,39 @@ pub fn optimize_joint_strategy(
 
     // Stage 2: Full-precision paired-CRN finalist verification (`skip_series: false`)
     let baseline_in = ctx.build_mc_input(CandidateKey::BASELINE, input, ctx.verify_sims, false);
-    let baseline = run_monte_carlo_retirement(&baseline_in);
+    let (baseline, base_pv_tax) = run_monte_carlo_retirement_with_pv_tax(&baseline_in);
 
-    let mut verified: Vec<(CandidateKey, MonteCarloResult, JointOptimizerCandidate)> =
+    let mut verified: Vec<(CandidateKey, MonteCarloResult, f64, JointOptimizerCandidate)> =
         Vec::with_capacity(finalist_keys.len() + 1);
     for key in finalist_keys {
-        let res = if key == CandidateKey::BASELINE {
-            baseline.clone()
+        let (res, cand_pv_tax) = if key == CandidateKey::BASELINE {
+            (baseline.clone(), base_pv_tax)
         } else {
             let mc_in = ctx.build_mc_input(key, input, ctx.verify_sims, false);
-            run_monte_carlo_retirement(&mc_in)
+            run_monte_carlo_retirement_with_pv_tax(&mc_in)
         };
-        let cand = summarize_candidate(&ctx, key, &res, &baseline, input);
-        verified.push((key, res, cand));
+        let cand = summarize_candidate(&ctx, key, &res, cand_pv_tax, &baseline, base_pv_tax, input);
+        verified.push((key, res, cand_pv_tax, cand));
     }
     if !verified
         .iter()
-        .any(|(k, _, _)| *k == CandidateKey::BASELINE)
+        .any(|(k, _, _, _)| *k == CandidateKey::BASELINE)
     {
-        let base_cand =
-            summarize_candidate(&ctx, CandidateKey::BASELINE, &baseline, &baseline, input);
-        verified.push((CandidateKey::BASELINE, baseline.clone(), base_cand));
+        let base_cand = summarize_candidate(
+            &ctx,
+            CandidateKey::BASELINE,
+            &baseline,
+            base_pv_tax,
+            &baseline,
+            base_pv_tax,
+            input,
+        );
+        verified.push((
+            CandidateKey::BASELINE,
+            baseline.clone(),
+            base_pv_tax,
+            base_cand,
+        ));
     }
 
     let (_, _, min_ret_age, max_ret_age) = resolve_age_bounds(&ctx.base_mc, None, None);
@@ -438,7 +533,7 @@ pub fn optimize_joint_strategy(
     let mut earliest_90_cache: BTreeMap<CandidateKey, (Option<u16>, Option<f64>)> = BTreeMap::new();
 
     if input.goal == JointOptimizationGoal::EarlyRetirement {
-        for (key, _, cand) in &mut verified {
+        for (key, _, _, cand) in &mut verified {
             let mc_in = ctx.build_mc_input(*key, input, early_sims, true);
             let (int_age, frac_age) = find_earliest_threshold_age(
                 &mc_in,
@@ -454,12 +549,12 @@ pub fn optimize_joint_strategy(
         }
     }
 
-    verified.sort_by(|a, b| b.2.score.total_cmp(&a.2.score).then_with(|| a.0.cmp(&b.0)));
+    verified.sort_by(|a, b| b.3.score.total_cmp(&a.3.score).then_with(|| a.0.cmp(&b.0)));
     verified.truncate(MAX_RANKED_CANDIDATES);
 
     let (is_close_call, runner_up_gap_pct) = if verified.len() >= 2 {
-        let top_score = verified[0].2.score;
-        let second_score = verified[1].2.score;
+        let top_score = verified[0].3.score;
+        let second_score = verified[1].3.score;
         let denom = top_score.abs().max(1.0);
         let gap_pct = (((top_score - second_score).max(0.0) / denom) * 10_000.0).round() / 100.0;
         (gap_pct < CLOSE_CALL_GAP_THRESHOLD_PCT, gap_pct)
@@ -467,7 +562,7 @@ pub fn optimize_joint_strategy(
         (false, 0.0)
     };
 
-    let (opt_key, optimal, opt_summary) = verified[0].clone();
+    let (opt_key, optimal, opt_pv_tax, opt_summary) = verified[0].clone();
 
     let earliest_retirement_age_baseline = match earliest_90_cache.get(&CandidateKey::BASELINE) {
         Some(&(age, _)) => age,
@@ -498,8 +593,16 @@ pub fn optimize_joint_strategy(
         age
     };
 
-    let ranked_candidates = verified.into_iter().map(|(_, _, c)| c).collect();
-    let lever_breakdown = build_lever_breakdown(&ctx, input, opt_key, &optimal, &baseline);
+    let ranked_candidates = verified.into_iter().map(|(_, _, _, c)| c).collect();
+    let lever_breakdown = build_lever_breakdown(
+        &ctx,
+        input,
+        opt_key,
+        &optimal,
+        opt_pv_tax,
+        &baseline,
+        base_pv_tax,
+    );
     let comparison_series = build_comparison_series(&baseline, &optimal, ctx.target_retirement_age);
 
     Ok(JointOptimizerResult {
