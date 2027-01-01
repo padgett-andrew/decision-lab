@@ -260,8 +260,7 @@ pub fn optimize_joint_strategy(
 
     // Stage 1: Fast paired-CRN screening (`skip_series: true`)
     let screen_base_in = ctx.build_mc_input(CandidateKey::BASELINE, input, ctx.screen_sims, true);
-    let (screen_base, screen_base_pv_tax) =
-        run_monte_carlo_retirement_with_pv_tax(&screen_base_in);
+    let (screen_base, screen_base_pv_tax) = run_monte_carlo_retirement_with_pv_tax(&screen_base_in);
     let mut screen_cache: BTreeMap<CandidateKey, f64> = BTreeMap::new();
     let base_deltas = compute_deltas(
         &ctx,
