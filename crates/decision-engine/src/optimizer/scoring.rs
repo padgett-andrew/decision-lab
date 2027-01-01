@@ -745,7 +745,10 @@ mod tests {
             roth_401k_share_pct: Some(100),
             ..CandidateKey::BASELINE
         };
-        assert_eq!(ctx_tx.cumulative_working_tax_delta(CandidateKey::BASELINE), 0.0);
+        assert_eq!(
+            ctx_tx.cumulative_working_tax_delta(CandidateKey::BASELINE),
+            0.0
+        );
         let cum_cost = ctx_tx.cumulative_working_tax_delta(key_100);
         assert!((cum_cost - tax_cost * 23.0).abs() < 1e-6);
 
