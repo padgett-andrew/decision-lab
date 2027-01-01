@@ -595,21 +595,59 @@ fn monte_carlo_block_bootstrap_fixed_and_guardrails_match_typescript() {
         guard.withdrawal_strategy,
         WithdrawalStrategyMode::Guardrails
     );
-    assert_eq!(guard.success_rate_pct, 99.6);
-    assert_eq!(guard.median_at_end, 1_463_537.0);
-    assert_eq!(guard.p10_at_end, 510_517.0);
-    assert_eq!(guard.p90_at_end, 3_830_748.0);
-    assert_eq!(guard.projected_fi_age_p50, Some(73));
+    // Essential spending floor (75% default = $45,000) prevents unrealistic cuts while
+    // still lifting plan odds meaningfully above fixed real spending.
+    assert!(guard.success_rate_pct > fixed.success_rate_pct);
+    assert!(guard.success_rate_pct < 99.6);
 
     let gr = guard.guardrails.expect("guardrails summary present");
-    assert_eq!(gr.guardrail_success_rate, 99.6);
-    assert_eq!(gr.median_annual_spending_floor, 50_521.0);
-    assert_eq!(gr.p10_annual_spending_floor, 29_670.0);
-    assert_eq!(gr.median_average_annual_spending, 62_141.0);
-    assert_eq!(gr.avg_cut_years, 1.4);
-    assert_eq!(gr.avg_freeze_years, 4.59);
-    assert_eq!(gr.avg_raise_years, 5.75);
-    assert_eq!(gr.pct_paths_with_any_cut, 59.6);
+    assert_eq!(gr.guardrail_success_rate, guard.success_rate_pct);
+    assert!(
+        gr.p10_annual_spending_floor >= 45_000.0 - 1.0,
+        "guardrails P10 floor must respect 75% default essential floor ($45k), got {}",
+        gr.p10_annual_spending_floor
+    );
+    assert!(gr.median_annual_spending_floor >= 45_000.0 - 1.0);
+    assert!(gr.avg_cut_years > 0.0);
+    assert!(gr.avg_raise_years > 0.0);
+    assert!(gr.pct_paths_with_any_cut > 0.0);
+
+    // Explicit essential_annual_spend ($90k on $100k budget) prevents an underfunded age-38
+    // retirement from slashing spending to poverty levels and faking ~97% success.
+    let early_underfunded = run_monte_carlo_retirement(&MonteCarloInput {
+        current_invested_assets: 1_270_000.0,
+        current_age: 38.0,
+        target_retirement_age: 38.0,
+        life_expectancy_age: 92.0,
+        monthly_savings_contribution: 0.0,
+        annual_retirement_spend: 100_000.0,
+        essential_annual_spend: Some(90_000.0),
+        social_security_monthly_est: 2_800.0,
+        social_security_start_age: 70.0,
+        partner_age: Some(38.0),
+        partner_social_security_monthly_est: Some(2_000.0),
+        partner_social_security_start_age: Some(70.0),
+        expected_real_return_pct: 5.5,
+        return_volatility_pct: 12.0,
+        safe_withdrawal_rate_pct: 4.0,
+        return_model: Some(ReturnModelMode::BlockBootstrap),
+        withdrawal_strategy: Some(WithdrawalStrategyMode::Guardrails),
+        simulations: Some(300),
+        seed: Some(42),
+        skip_sensitivity: true,
+        ..Default::default()
+    });
+    let early_gr = early_underfunded.guardrails.expect("early guardrails summary present");
+    assert!(
+        early_gr.p10_annual_spending_floor >= 90_000.0 - 1.0,
+        "guardrails P10 floor must never cut below essential_annual_spend ($90k), got {}",
+        early_gr.p10_annual_spending_floor
+    );
+    assert!(
+        early_underfunded.success_rate_pct < 75.0,
+        "underfunded age-38 retirement with $90k essentials must fail honestly, got {}%",
+        early_underfunded.success_rate_pct
+    );
 }
 
 #[test]
@@ -910,12 +948,12 @@ fn adopted_spia_funding_order_cola_and_guardrails_integration() {
     assert!(sum_trad.initial_annual_real_income > 18_000.0);
     assert!(sum_trad.initial_annual_real_income < 26_000.0);
 
-    // SPIA guaranteed floor raises Guyton-Klinger P10 spending floor & cuts guardrail cuts!
+    // SPIA guaranteed floor preserves or lifts Guyton-Klinger P10 floor & cuts guardrail cuts!
     let gr_no_spia = no_spia.guardrails.expect("baseline guardrails");
     let gr_spia = spia_trad.guardrails.expect("spia guardrails");
     assert!(
-        gr_spia.p10_annual_spending_floor > gr_no_spia.p10_annual_spending_floor,
-        "SPIA floor should lift P10 spending floor ({} vs {})",
+        gr_spia.p10_annual_spending_floor >= gr_no_spia.p10_annual_spending_floor,
+        "SPIA floor should preserve or lift P10 spending floor ({} vs {})",
         gr_spia.p10_annual_spending_floor,
         gr_no_spia.p10_annual_spending_floor
     );

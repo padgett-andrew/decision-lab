@@ -289,6 +289,7 @@ pub(super) struct SimulationSetup<'a> {
     pub swr: f64,
     pub annual_contrib: f64,
     pub annual_spend: f64,
+    pub guardrail_spend_floor: f64,
     pub annual_pension: f64,
     pub events: Vec<&'a PlanningLifeEvent>,
     pub ss_plan: ResolvedSocialSecurity,
@@ -392,6 +393,10 @@ impl<'a> SimulationSetup<'a> {
 
         let lean_spend = match input.essential_annual_spend {
             Some(v) if v > 0.0 => annual_spend.min(v),
+            _ => annual_spend * 0.75,
+        };
+        let guardrail_spend_floor = match input.essential_annual_spend {
+            Some(v) if v.is_finite() && v > 0.0 => v.clamp(annual_spend * 0.65, annual_spend),
             _ => annual_spend * 0.75,
         };
         let lean_fi_number = compute_dynamic_fi_waterfall(&WaterfallArgs {
@@ -544,6 +549,7 @@ impl<'a> SimulationSetup<'a> {
             swr,
             annual_contrib,
             annual_spend,
+            guardrail_spend_floor,
             annual_pension,
             events,
             ss_plan,
