@@ -508,8 +508,9 @@ impl SimPaths {
         let Some(gr) = self.guardrails_tracker.as_mut() else {
             return setup.annual_spend;
         };
+        let prev_spend = gr.current_real_spend[s];
         let eval_res = evaluate_guyton_klinger_year(&GuardrailYearInput {
-            current_real_spend: gr.current_real_spend[s],
+            current_real_spend: prev_spend,
             base_annual_spend: Some(gr.base_annual_spend),
             guaranteed_income: total_guaranteed_income,
             portfolio_balance: post_growth_balance,
@@ -519,22 +520,25 @@ impl SimPaths {
             years_remaining,
             config: None,
         });
-        gr.current_real_spend[s] = eval_res.adjusted_real_spend;
+        let adjusted = eval_res
+            .adjusted_real_spend
+            .max(setup.guardrail_spend_floor);
+        gr.current_real_spend[s] = adjusted;
         gr.ret_years_observed[s] = gr.ret_years_observed[s].saturating_add(1);
-        gr.total_spend_accum[s] += eval_res.adjusted_real_spend;
-        if eval_res.adjusted_real_spend < gr.min_annual_spend[s] {
-            gr.min_annual_spend[s] = eval_res.adjusted_real_spend;
+        gr.total_spend_accum[s] += adjusted;
+        if adjusted < gr.min_annual_spend[s] {
+            gr.min_annual_spend[s] = adjusted;
         }
-        if eval_res.capital_preservation_cut {
+        if eval_res.capital_preservation_cut && adjusted < prev_spend - 1e-6 {
             gr.cut_years[s] = gr.cut_years[s].saturating_add(1);
         }
-        if eval_res.inflation_frozen {
+        if eval_res.inflation_frozen && adjusted < prev_spend - 1e-6 {
             gr.freeze_years[s] = gr.freeze_years[s].saturating_add(1);
         }
-        if eval_res.prosperity_raise {
+        if eval_res.prosperity_raise && adjusted > prev_spend + 1e-6 {
             gr.raise_years[s] = gr.raise_years[s].saturating_add(1);
         }
-        eval_res.adjusted_real_spend
+        adjusted
     }
 
     #[allow(clippy::too_many_arguments)]
