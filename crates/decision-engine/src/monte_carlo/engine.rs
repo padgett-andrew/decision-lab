@@ -199,6 +199,34 @@ pub fn run_monte_carlo_retirement(input: &MonteCarloInput) -> MonteCarloResult {
     }
 }
 
+/// Runs the Monte Carlo engine and also returns the median present-value (start-age real)
+/// lifetime tax across paths for time-value-consistent optimizer comparisons.
+pub(crate) fn run_monte_carlo_retirement_with_pv_tax(
+    input: &MonteCarloInput,
+) -> (MonteCarloResult, f64) {
+    let tax_mode = input
+        .tax_config
+        .as_ref()
+        .map_or(TaxRegimeMode::Flat, |c| c.regime_mode);
+    let solver: &dyn AnnualTaxSolver = match tax_mode {
+        TaxRegimeMode::Progressive => &ProgressiveTaxSolver,
+        TaxRegimeMode::Flat => &FlatTaxSolver,
+    };
+    let spia_pricer = DefaultSpiaPricer::default();
+    let setup = SimulationSetup::build(input, &spia_pricer);
+    if input.skip_simulation {
+        return (setup.into_skip_simulation_result(), 0.0);
+    }
+
+    let mut paths = SimPaths::new(input, &setup);
+    for y in 1..=setup.years {
+        paths.step_year(y, &setup, solver);
+    }
+    let median_pv_tax = paths.tax_tracker.median_pv_total_tax();
+    let res = finalize_monte_carlo_result(input, &setup, paths, solver, &spia_pricer);
+    (res, median_pv_tax)
+}
+
 /// Runs the Monte Carlo engine with a pluggable [`AnnualTaxSolver`] and [`DefaultSpiaPricer`].
 #[must_use]
 pub fn run_monte_carlo_retirement_with_solver(

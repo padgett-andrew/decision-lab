@@ -58,19 +58,22 @@ pub(super) fn total_lifetime_tax(res: &MonteCarloResult) -> f64 {
     res.tax_summary.map_or(0.0, |t| t.median_total_lifetime_tax)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn compute_deltas(
     ctx: &PreparedContext,
     key: CandidateKey,
     cand: &MonteCarloResult,
+    cand_pv_tax: f64,
     baseline: &MonteCarloResult,
+    base_pv_tax: f64,
     input: &JointOptimizerInput,
 ) -> JointOptimizerDeltas {
     let p10_85_cand = series_p10_at_age(cand, 85);
     let p10_85_base = series_p10_at_age(baseline, 85);
     let p50_90_cand = series_median_at_age(cand, 90);
     let p50_90_base = series_median_at_age(baseline, 90);
-    let working_tax_delta = ctx.cumulative_working_tax_delta(key);
-    let tax_saved = total_lifetime_tax(baseline) - total_lifetime_tax(cand) - working_tax_delta;
+    let pv_working_tax = ctx.pv_working_tax_delta(key);
+    let tax_saved = base_pv_tax - cand_pv_tax - pv_working_tax;
     let floor_mo = ctx.guaranteed_monthly_floor_at_70(key, cand, input);
     let spend = ctx.base_mc.annual_retirement_spend.max(1.0);
     let floor_pct = ((floor_mo * 12.0 / spend) * 1000.0).round() / 10.0;
@@ -101,6 +104,8 @@ pub(super) fn score_candidate(
     key: CandidateKey,
     cand: &MonteCarloResult,
     baseline: &MonteCarloResult,
+    base_pv_tax: f64,
+    end_growth_factor: f64,
     deltas: &JointOptimizerDeltas,
     annual_spend: f64,
     invested_assets: f64,
@@ -117,7 +122,7 @@ pub(super) fn score_candidate(
     let p10_end = (cand.p10_at_end / scale) * 100.0;
     let p50_90 = (series_median_at_age(cand, 90) / scale) * 100.0;
     let p50_end = (cand.median_at_end / scale) * 100.0;
-    let tax_saved = (deltas.lifetime_tax_saved / scale) * 100.0;
+    let tax_saved = ((deltas.lifetime_tax_saved * end_growth_factor) / scale) * 100.0;
     let floor_cap = deltas.guaranteed_floor_pct_of_spend.min(150.0);
     let spia_share = key.spia_share();
 
@@ -148,7 +153,7 @@ pub(super) fn score_candidate(
         JointOptimizationGoal::TaxEfficiency => {
             let sr_floor = baseline.success_rate_pct.min(88.0);
             let shortfall_penalty = (sr_floor - sr).max(0.0) * 4.0;
-            let tax_scale = total_lifetime_tax(baseline).max(scale * 0.15).max(50_000.0);
+            let tax_scale = base_pv_tax.max(annual_spend * 2.0).max(25_000.0);
             let tax_saved_pct = (deltas.lifetime_tax_saved / tax_scale) * 100.0;
             2.8 * tax_saved_pct + 0.80 * p50_end + 0.35 * p10_end + 0.40 * sr
                 - shortfall_penalty

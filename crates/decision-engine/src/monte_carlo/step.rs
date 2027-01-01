@@ -35,6 +35,7 @@ pub(super) struct TaxPathTracker {
     pub rmd_total: Vec<f64>,
     pub roth_converted: Vec<f64>,
     pub hit_irmaa: Vec<bool>,
+    pub pv_total_tax: Vec<f64>,
 }
 
 impl TaxPathTracker {
@@ -48,13 +49,15 @@ impl TaxPathTracker {
             rmd_total: vec![0.0; sims],
             roth_converted: vec![0.0; sims],
             hit_irmaa: vec![false; sims],
+            pv_total_tax: vec![0.0; sims],
         }
     }
 
-    pub(super) fn record(&mut self, s: usize, out: &AnnualTaxYearOutcome) {
+    pub(super) fn record(&mut self, s: usize, out: &AnnualTaxYearOutcome, pv_factor: f64) {
         self.fed_tax[s] += out.federal_tax;
         self.state_tax[s] += out.state_tax;
         self.irmaa[s] += out.irmaa;
+        self.pv_total_tax[s] += (out.federal_tax + out.state_tax + out.irmaa) * pv_factor;
         self.gross_income[s] += out.gross_income;
         if out.marginal_rate > self.peak_marginal[s] {
             self.peak_marginal[s] = out.marginal_rate;
@@ -64,6 +67,12 @@ impl TaxPathTracker {
         if out.hit_irmaa {
             self.hit_irmaa[s] = true;
         }
+    }
+
+    pub(super) fn median_pv_total_tax(&self) -> f64 {
+        let mut pv = self.pv_total_tax.clone();
+        pv.sort_by(f64::total_cmp);
+        js_round(sorted_percentile(&pv, 0.5))
     }
 
     pub(super) fn summarize(&self) -> MonteCarloTaxSummary {
@@ -149,6 +158,7 @@ struct YearStepCtx<'a> {
     rmd_due: bool,
     spia_purchased_this_year: bool,
     spia_survivor_mult: f64,
+    pv_factor: f64,
 }
 
 impl SimPaths {
@@ -224,7 +234,12 @@ impl SimPaths {
         }
     }
 
-    fn execute_spia_purchases(&mut self, setup: &SimulationSetup<'_>, prev_age: i32) -> bool {
+    fn execute_spia_purchases(
+        &mut self,
+        setup: &SimulationSetup<'_>,
+        prev_age: i32,
+        pv_factor: f64,
+    ) -> bool {
         let Some(sp_setup) = setup.spia_exec_setup else {
             return false;
         };
@@ -272,6 +287,8 @@ impl SimPaths {
             let realized_gain = contract.funded_taxable * gain_share;
             self.tax_tracker.fed_tax[s] += contract.upfront_fed_tax;
             self.tax_tracker.state_tax[s] += contract.upfront_state_tax;
+            self.tax_tracker.pv_total_tax[s] +=
+                (contract.upfront_fed_tax + contract.upfront_state_tax) * pv_factor;
             self.tax_tracker.gross_income[s] += realized_gain;
             self.spia_ltcg_this_year[s] = realized_gain;
             self.spia_contracts[s] = contract;
@@ -287,7 +304,8 @@ impl SimPaths {
     ) {
         let prev_age = setup.start_age + y as i32 - 1;
         let age = prev_age + 1;
-        let spia_purchased_this_year = self.execute_spia_purchases(setup, prev_age);
+        let pv_factor = (1.0 + setup.discount_rate).powi(-(y as i32));
+        let spia_purchased_this_year = self.execute_spia_purchases(setup, prev_age, pv_factor);
 
         sample_year_returns(
             setup.sims,
@@ -328,6 +346,7 @@ impl SimPaths {
                 && age >= setup.rmd_trigger_age,
             spia_purchased_this_year,
             spia_survivor_mult,
+            pv_factor,
         };
 
         let mut path_tax_cfg = setup.tax_cfg.clone();
@@ -450,7 +469,7 @@ impl SimPaths {
             };
             let out = solver.solve_year(&req);
             bal = out.balances;
-            self.tax_tracker.record(s, &out);
+            self.tax_tracker.record(s, &out, ctx.pv_factor);
             self.irmaa_buffers[s].record_year(out.magi + extra_magi);
         } else {
             self.step_accumulation_path(
@@ -604,7 +623,7 @@ impl SimPaths {
             } else if bal.taxable > t_before {
                 self.taxable_basis[s] += bal.taxable - t_before;
             }
-            self.tax_tracker.record(s, &out);
+            self.tax_tracker.record(s, &out, ctx.pv_factor);
             self.irmaa_buffers[s].record_year(out.magi + extra_magi);
         } else {
             if spia_ord + spia_free > 0.0 {

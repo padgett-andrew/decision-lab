@@ -64,6 +64,7 @@ pub(super) struct PreparedContext {
     pub is_couple: bool,
     pub current_age: u16,
     pub target_retirement_age: u16,
+    pub end_age: u16,
     pub partner_age_diff: i32,
     pub primary_pia_monthly: f64,
     pub partner_pia_monthly: f64,
@@ -275,6 +276,7 @@ impl PreparedContext {
             is_couple,
             current_age,
             target_retirement_age,
+            end_age,
             partner_age_diff,
             primary_pia_monthly,
             partner_pia_monthly,
@@ -363,25 +365,36 @@ impl PreparedContext {
         }
     }
 
-    /// Cumulative real working-age incremental federal + state tax delta across all
-    /// pre-retirement working years (`target_retirement_age - current_age`) for a candidate's
-    /// workplace 401(k) Roth share relative to the household's current baseline mix.
+    /// Present-value (start-age real dollars) working-age incremental federal + state tax delta
+    /// across all pre-retirement working years (`target_retirement_age - current_age`),
+    /// discounted at the portfolio's expected real return so upfront working-year taxes and
+    /// future retirement taxes are compared on an exact time-value-of-money basis.
     ///
     /// Positive when shifting Pre-Tax -> Roth (extra working-year taxes paid);
     /// negative when shifting Roth -> Pre-Tax (working-year taxes saved).
-    pub(super) fn cumulative_working_tax_delta(&self, key: CandidateKey) -> f64 {
+    pub(super) fn pv_working_tax_delta(&self, key: CandidateKey) -> f64 {
         let Some(cand_roth_share_pct) = key.roth_401k_share_pct else {
             return 0.0;
         };
-        let working_years = f64::from(self.target_retirement_age.saturating_sub(self.current_age));
-        if working_years <= 0.0 {
+        let working_years = self.target_retirement_age.saturating_sub(self.current_age);
+        if working_years == 0 {
             return 0.0;
         }
         let delta_to_roth = self.delta_to_roth_for_share(cand_roth_share_pct);
         if delta_to_roth.abs() <= 1e-6 {
             return 0.0;
         }
-        self.working_tax_delta_for_roth_shift(delta_to_roth) * working_years
+        let r = (self.base_mc.expected_real_return_pct / 100.0).max(0.005);
+        let pv_annuity = (1.0 - (1.0 + r).powi(-i32::from(working_years))) / r;
+        self.working_tax_delta_for_roth_shift(delta_to_roth) * pv_annuity
+    }
+
+    /// Real compounding factor from `current_age` to `end_age` for converting present-value
+    /// tax savings to the same end-of-horizon scale as `median_at_end`.
+    pub(super) fn end_horizon_growth_factor(&self) -> f64 {
+        let r = (self.base_mc.expected_real_return_pct / 100.0).max(0.005);
+        let years = self.end_age.saturating_sub(self.current_age);
+        (1.0 + r).powi(i32::from(years))
     }
 
     /// Computes economically honest after-tax-equivalent `(pre_tax, roth, taxable)` annual
@@ -740,23 +753,22 @@ mod tests {
             "future tax hike must not alter today's working-age tax cost ({tax_cost_hiked} vs {tax_cost})"
         );
 
-        // Cumulative working-age tax delta scales across pre-retirement years (58 - 35 = 23).
+        // Present-value working-age tax delta discounts across pre-retirement years (58 - 35 = 23).
         let key_100 = CandidateKey {
             roth_401k_share_pct: Some(100),
             ..CandidateKey::BASELINE
         };
-        assert_eq!(
-            ctx_tx.cumulative_working_tax_delta(CandidateKey::BASELINE),
-            0.0
-        );
-        let cum_cost = ctx_tx.cumulative_working_tax_delta(key_100);
-        assert!((cum_cost - tax_cost * 23.0).abs() < 1e-6);
+        assert_eq!(ctx_tx.pv_working_tax_delta(CandidateKey::BASELINE), 0.0);
+        let r = (ctx_tx.base_mc.expected_real_return_pct / 100.0).max(0.005);
+        let pv_annuity = (1.0 - (1.0 + r).powi(-23)) / r;
+        let pv_cost = ctx_tx.pv_working_tax_delta(key_100);
+        assert!((pv_cost - tax_cost * pv_annuity).abs() < 1e-6);
 
         let key_0 = CandidateKey {
             roth_401k_share_pct: Some(0),
             ..CandidateKey::BASELINE
         };
-        let cum_saved = ctx_rev.cumulative_working_tax_delta(key_0);
-        assert!((cum_saved + tax_cost * 23.0).abs() < 1e-6);
+        let pv_saved = ctx_rev.pv_working_tax_delta(key_0);
+        assert!((pv_saved + tax_cost * pv_annuity).abs() < 1e-6);
     }
 }

@@ -1,10 +1,8 @@
 //! Leave-one-out 3- or 4-lever incremental attribution and baseline-vs-combined comparison series.
 
-use crate::monte_carlo::{run_monte_carlo_retirement, MonteCarloResult};
+use crate::monte_carlo::{run_monte_carlo_retirement_with_pv_tax, MonteCarloResult};
 
-use super::scoring::{
-    series_median_at_age, series_p10_at_age, total_lifetime_tax, CandidateKey, PreparedContext,
-};
+use super::scoring::{series_median_at_age, series_p10_at_age, CandidateKey, PreparedContext};
 use super::types::{
     JointComparisonPoint, JointLeverAttribution, JointLeverId, JointOptimizerInput,
 };
@@ -73,24 +71,27 @@ fn format_primary_impact(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn build_lever_breakdown(
     ctx: &PreparedContext,
     input: &JointOptimizerInput,
     opt_key: CandidateKey,
     opt_res: &MonteCarloResult,
+    opt_pv_tax: f64,
     base_res: &MonteCarloResult,
+    base_pv_tax: f64,
 ) -> Vec<JointLeverAttribution> {
     let opt_p10_85 = series_p10_at_age(opt_res, 85);
     let opt_p50_90 = series_median_at_age(opt_res, 90);
-    let opt_tax = total_lifetime_tax(opt_res) + ctx.cumulative_working_tax_delta(opt_key);
+    let opt_tax = opt_pv_tax + ctx.pv_working_tax_delta(opt_key);
     let opt_floor = ctx.guaranteed_monthly_floor_at_70(opt_key, opt_res, input);
 
-    let run_without = |wo_key: CandidateKey| -> MonteCarloResult {
+    let run_without = |wo_key: CandidateKey| -> (MonteCarloResult, f64) {
         if wo_key == CandidateKey::BASELINE {
-            base_res.clone()
+            (base_res.clone(), base_pv_tax)
         } else {
             let mc_in = ctx.build_mc_input(wo_key, input, ctx.verify_sims, false);
-            run_monte_carlo_retirement(&mc_in)
+            run_monte_carlo_retirement_with_pv_tax(&mc_in)
         }
     };
 
@@ -116,9 +117,9 @@ pub(super) fn build_lever_breakdown(
                 primary_impact_summary: inactive_msg.to_string(),
             };
         }
-        let wo = run_without(wo_key);
+        let (wo, wo_pv_tax) = run_without(wo_key);
         let odds_d = ((opt_res.success_rate_pct - wo.success_rate_pct) * 10.0).round() / 10.0;
-        let wo_tax = total_lifetime_tax(&wo) + ctx.cumulative_working_tax_delta(wo_key);
+        let wo_tax = wo_pv_tax + ctx.pv_working_tax_delta(wo_key);
         let tax_saved = wo_tax - opt_tax;
         let p10_d = opt_p10_85 - series_p10_at_age(&wo, 85);
         let p50_d = opt_p50_90 - series_median_at_age(&wo, 90);
