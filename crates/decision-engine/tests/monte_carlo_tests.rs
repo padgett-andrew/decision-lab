@@ -612,16 +612,16 @@ fn monte_carlo_block_bootstrap_fixed_and_guardrails_match_typescript() {
     assert!(gr.avg_raise_years > 0.0);
     assert!(gr.pct_paths_with_any_cut > 0.0);
 
-    // Explicit essential_annual_spend ($90k on $100k budget) prevents an underfunded age-38
-    // retirement from slashing spending to poverty levels and faking ~97% success.
-    let early_underfunded = run_monte_carlo_retirement(&MonteCarloInput {
+    // Both explicit essential_annual_spend ($90k) and the 75% default floor ($75k) prevent
+    // an underfunded age-38 retirement from slashing spending to poverty levels and faking
+    // ~97% success.
+    let early_base = MonteCarloInput {
         current_invested_assets: 1_270_000.0,
         current_age: 38.0,
         target_retirement_age: 38.0,
         life_expectancy_age: 92.0,
         monthly_savings_contribution: 0.0,
         annual_retirement_spend: 100_000.0,
-        essential_annual_spend: Some(90_000.0),
         social_security_monthly_est: 2_800.0,
         social_security_start_age: 70.0,
         partner_age: Some(38.0),
@@ -636,19 +636,45 @@ fn monte_carlo_block_bootstrap_fixed_and_guardrails_match_typescript() {
         seed: Some(42),
         skip_sensitivity: true,
         ..Default::default()
-    });
-    let early_gr = early_underfunded
-        .guardrails
-        .expect("early guardrails summary present");
+    };
+    let early_default_floor = run_monte_carlo_retirement(&early_base);
     assert!(
-        early_gr.p10_annual_spending_floor >= 90_000.0 - 1.0,
-        "guardrails P10 floor must never cut below essential_annual_spend ($90k), got {}",
-        early_gr.p10_annual_spending_floor
+        early_default_floor.success_rate_pct < 75.0,
+        "underfunded age-38 retirement with default 75% floor must fail honestly, got {}%",
+        early_default_floor.success_rate_pct
+    );
+    let early_explicit_floor = run_monte_carlo_retirement(&MonteCarloInput {
+        essential_annual_spend: Some(90_000.0),
+        ..early_base.clone()
+    });
+    assert!(
+        early_explicit_floor.success_rate_pct < early_default_floor.success_rate_pct,
+        "higher essential floor ($90k vs $75k default) should further lower odds: {} vs {}",
+        early_explicit_floor.success_rate_pct,
+        early_default_floor.success_rate_pct
+    );
+
+    // On a surviving plan, explicit essential_annual_spend ($90k on $100k) strictly bounds
+    // guardrail spending cuts at or above the essential floor.
+    let funded_explicit = run_monte_carlo_retirement(&MonteCarloInput {
+        current_invested_assets: 2_800_000.0,
+        current_age: 48.0,
+        target_retirement_age: 48.0,
+        essential_annual_spend: Some(90_000.0),
+        ..early_base
+    });
+    let funded_gr = funded_explicit
+        .guardrails
+        .expect("funded guardrails summary present");
+    assert!(
+        funded_explicit.success_rate_pct >= 90.0,
+        "funded age-48 plan should survive P10, got {}%",
+        funded_explicit.success_rate_pct
     );
     assert!(
-        early_underfunded.success_rate_pct < 75.0,
-        "underfunded age-38 retirement with $90k essentials must fail honestly, got {}%",
-        early_underfunded.success_rate_pct
+        funded_gr.p10_annual_spending_floor >= 90_000.0 - 1.0,
+        "surviving guardrails P10 floor must never cut below essential_annual_spend ($90k), got {}",
+        funded_gr.p10_annual_spending_floor
     );
 }
 
